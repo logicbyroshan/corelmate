@@ -5,6 +5,8 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
+using CorelMate.Core;
 using CorelMate.HindiConverter.Core;
 
 namespace CorelMate.UI;
@@ -40,35 +42,6 @@ internal sealed class DockerApplySummary
     public string Message { get; set; } = string.Empty;
 }
 
-internal sealed class IdCardFieldItem
-{
-    public int Index { get; set; }
-    public int PageIndex { get; set; }
-    public int StaticId { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string Text { get; set; } = string.Empty;
-    public string Font { get; set; } = string.Empty;
-    public double SizePt { get; set; }
-    public double XMm { get; set; }
-    public double YMm { get; set; }
-    public double WidthMm { get; set; }
-    public double HeightMm { get; set; }
-    public string ColorHex { get; set; } = "#000000";
-
-    public string DisplayTitle => string.IsNullOrWhiteSpace(Name) ? $"Text #{StaticId}" : Name;
-
-    public string PreviewText
-    {
-        get
-        {
-            var single = (Text ?? string.Empty).Replace("\r", " ").Replace("\n", " ").Trim();
-            return single.Length <= 42 ? single : single.Substring(0, 41) + "…";
-        }
-    }
-
-    public string MetaLine => $"{(string.IsNullOrWhiteSpace(Font) ? "Default" : Font)} • {SizePt:0.#} pt";
-}
-
 internal sealed class IdCardDocumentSnapshot
 {
     public bool CorelConnected { get; set; }
@@ -81,7 +54,7 @@ internal sealed class IdCardDocumentSnapshot
     public double PageWidthMm { get; set; }
     public double PageHeightMm { get; set; }
     public string StatusMessage { get; set; } = string.Empty;
-    public List<IdCardFieldItem> Fields { get; } = new();
+    public IdCardTemplatePlan Plan { get; set; } = new();
 }
 
 internal sealed class IdCardExportResult
@@ -130,9 +103,16 @@ internal sealed class CurveFontsResult
 internal static class CorelDrawDockerBridge
 {
     private const int CdrMillimeter = 3;
+    private const int CdrRectangleShape = 1;
+    private const int CdrEllipseShape = 2;
+    private const int CdrCurveShape = 3;
+    private const int CdrPolygonShape = 4;
+    private const int CdrBitmapShape = 5;
     private const int CdrTextShape = 6;
     private const int CdrGroupShape = 7;
+    private const int CdrNoFill = 0;
     private const int CdrUniformFill = 1;
+    private const int CdrNoOutline = 0;
     private const int PdfWholeDocument = 0;
     private const int PdfCurrentPage = 1;
     private const int PdfColorNative = 3;
@@ -378,7 +358,7 @@ internal static class CorelDrawDockerBridge
         }
     }
 
-    public static IdCardDocumentSnapshot InspectActiveDocumentForIdCard(bool allPages)
+    public static IdCardDocumentSnapshot InspectActiveDocumentForIdCard()
     {
         var snapshot = new IdCardDocumentSnapshot();
         var app = TryConnectRunningCorelDraw();
@@ -407,29 +387,19 @@ internal static class CorelDrawDockerBridge
             dynamic? activePage = doc.ActivePage;
             snapshot.ActivePageIndex = activePage != null ? Math.Max(1, ReadInt(() => (int)activePage.Index, 1)) : 1;
 
-            if (activePage != null)
+            if (activePage == null)
             {
-                snapshot.PageWidthMm = ToMillimeters(doc, ReadDouble(() => (double)activePage.SizeWidth));
-                snapshot.PageHeightMm = ToMillimeters(doc, ReadDouble(() => (double)activePage.SizeHeight));
+                snapshot.StatusMessage = "No active page.";
+                return snapshot;
             }
 
-            var index = 0;
-            if (allPages)
-            {
-                for (var p = 1; p <= snapshot.PageCount; p++)
-                {
-                    dynamic? page = null;
-                    try { page = doc.Pages(p); } catch { continue; }
-                    if (page == null) continue;
-                    CollectPageFields(doc, page, p, snapshot.Fields, ref index);
-                }
-            }
-            else if (activePage != null)
-            {
-                CollectPageFields(doc, activePage, snapshot.ActivePageIndex, snapshot.Fields, ref index);
-            }
+            snapshot.PageWidthMm = ToMillimeters(doc, ReadDouble(() => (double)activePage.SizeWidth));
+            snapshot.PageHeightMm = ToMillimeters(doc, ReadDouble(() => (double)activePage.SizeHeight));
 
-            snapshot.StatusMessage = $"{snapshot.DocumentName} • Page {snapshot.ActivePageIndex}/{snapshot.PageCount} ({snapshot.PageWidthMm:0.#} × {snapshot.PageHeightMm:0.#} mm)";
+            var analysisInput = CollectPageAnalysisInput(doc, activePage, snapshot.BaseName, snapshot.ActivePageIndex);
+            snapshot.Plan = IdCardTemplateAnalyzer.AnalyzePage(analysisInput);
+
+            snapshot.StatusMessage = $"{snapshot.DocumentName} • {snapshot.PageWidthMm:0.#} × {snapshot.PageHeightMm:0.#} mm ({snapshot.Plan.Orientation})";
         }
         catch (Exception ex)
         {
@@ -452,16 +422,12 @@ internal static class CorelDrawDockerBridge
             dynamic? page = doc.ActivePage;
             if (page == null) return false;
 
-            var shapes = new List<dynamic>();
-            CollectTextShapesRecursive(page.Shapes.All(), shapes, new HashSet<int>());
-            foreach (dynamic shape in shapes)
+            var shape = FindShapeByStaticIdRecursive(page.Shapes.All(), staticId, new HashSet<int>());
+            if (shape != null)
             {
-                if (ReadInt(() => (int)shape.StaticID) == staticId)
-                {
-                    shape.CreateSelection();
-                    try { app.Refresh(); } catch { }
-                    return true;
-                }
+                shape.CreateSelection();
+                try { app.Refresh(); } catch { }
+                return true;
             }
         }
         catch
@@ -471,74 +437,12 @@ internal static class CorelDrawDockerBridge
         return false;
     }
 
-    public static bool RenameShapeOnActivePage(int staticId, string newName, out string message)
-    {
-        if (staticId <= 0 || string.IsNullOrWhiteSpace(newName))
-        {
-            message = "Select a field and enter a non-empty name.";
-            return false;
-        }
-
-        var app = TryConnectRunningCorelDraw();
-        if (app == null)
-        {
-            message = "CorelDRAW is not running.";
-            return false;
-        }
-
-        try
-        {
-            dynamic? doc = app.ActiveDocument;
-            if (doc == null)
-            {
-                message = "No active document.";
-                return false;
-            }
-
-            dynamic? page = doc.ActivePage;
-            if (page == null)
-            {
-                message = "No active page.";
-                return false;
-            }
-
-            var shapes = new List<dynamic>();
-            CollectTextShapesRecursive(page.Shapes.All(), shapes, new HashSet<int>());
-            foreach (dynamic shape in shapes)
-            {
-                if (ReadInt(() => (int)shape.StaticID) == staticId)
-                {
-                    doc.BeginCommandGroup("CorelMate: Rename Field");
-                    try
-                    {
-                        shape.Name = newName.Trim();
-                    }
-                    finally
-                    {
-                        doc.EndCommandGroup();
-                        try { app.Refresh(); } catch { }
-                    }
-
-                    message = $"Renamed field to '{newName.Trim()}'.";
-                    return true;
-                }
-            }
-
-            message = "Selected field no longer exists on the active page.";
-            return false;
-        }
-        catch (Exception ex)
-        {
-            message = $"Rename error: {ex.Message}";
-            return false;
-        }
-    }
-
-    public static IdCardExportResult ExportIdCardTemplate(
+    public static IdCardExportResult GenerateIdCardTemplate(
+        IdCardDocumentSnapshot snapshot,
         string outputDirectory,
         bool exportPdf,
         bool exportJson,
-        bool allPages)
+        bool useMappingTagsInPdf)
     {
         var result = new IdCardExportResult();
         if (!exportPdf && !exportJson)
@@ -563,49 +467,77 @@ internal static class CorelDrawDockerBridge
                 return result;
             }
 
+            dynamic? activePage = doc.ActivePage;
+            if (activePage == null)
+            {
+                result.Message = "No active page.";
+                return result;
+            }
+
+            IdCardTemplateAnalyzer.RebalanceAfterOverrides(snapshot.Plan);
+
             var outDir = string.IsNullOrWhiteSpace(outputDirectory)
                 ? ReadDefaultOutputDir(doc)
                 : outputDirectory.Trim();
             Directory.CreateDirectory(outDir);
 
-            var snapshot = InspectActiveDocumentForIdCard(allPages);
             var pdfPath = Path.Combine(outDir, $"{snapshot.BaseName}_Template.pdf");
             var jsonPath = Path.Combine(outDir, $"{snapshot.BaseName}_Fields.json");
 
             if (exportJson)
             {
-                var json = BuildIdCardFieldsJson(snapshot);
+                var json = IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(snapshot.Plan);
                 File.WriteAllText(jsonPath, json, new UTF8Encoding(false));
                 result.JsonPath = jsonPath;
             }
 
             if (exportPdf)
             {
-                dynamic pdf = doc.PDFSettings;
-                pdf.Reset();
-                pdf.PublishRange = allPages && snapshot.PageCount > 1 ? PdfWholeDocument : PdfCurrentPage;
-                if (!allPages || snapshot.PageCount <= 1)
+                var dirtyTempMutations = false;
+                doc.BeginCommandGroup("CorelMate: Temporary ID Card Template Export");
+                try
                 {
-                    pdf.PageRange = snapshot.ActivePageIndex.ToString(CultureInfo.InvariantCulture);
+                    dirtyTempMutations = ApplyTemporaryTemplateMutations(activePage, snapshot.Plan, useMappingTagsInPdf);
                 }
-                pdf.ColorMode = PdfColorNative;
-                pdf.TextAsCurves = false;
-                pdf.EmbedBaseFonts = true;
-                pdf.EmbedFonts = true;
-                pdf.Linearize = false;
-                doc.PublishToPDF(pdfPath);
-                result.PdfPath = pdfPath;
+                finally
+                {
+                    doc.EndCommandGroup();
+                }
+
+                try
+                {
+                    dynamic pdf = doc.PDFSettings;
+                    pdf.Reset();
+                    pdf.PublishRange = PdfCurrentPage;
+                    pdf.PageRange = snapshot.Plan.PageIndex.ToString(CultureInfo.InvariantCulture);
+                    pdf.ColorMode = PdfColorNative;
+                    pdf.TextAsCurves = false;
+                    pdf.EmbedBaseFonts = true;
+                    pdf.EmbedFonts = true;
+                    pdf.Linearize = false;
+                    doc.PublishToPDF(pdfPath);
+                    result.PdfPath = pdfPath;
+                }
+                finally
+                {
+                    if (dirtyTempMutations)
+                    {
+                        try { doc.Undo(); } catch { }
+                        try { app.Refresh(); } catch { }
+                    }
+                }
             }
 
             result.Success = true;
-            result.FieldCount = snapshot.Fields.Count;
-            result.Message = $"Exported {snapshot.Fields.Count} field(s) to {Path.GetFileName(outDir)}.";
+            result.FieldCount = snapshot.Plan.DynamicFields.Count;
+            var pdfKind = useMappingTagsInPdf ? "Tagged PDF" : "Clean Empty PDF";
+            result.Message = $"Generated {(exportPdf ? pdfKind + " + " : string.Empty)}PrintFlow JSON ({result.FieldCount} dynamic field(s)).";
             return result;
         }
         catch (Exception ex)
         {
             result.Success = false;
-            result.Message = $"Export failed: {ex.Message}";
+            result.Message = $"Template generation failed: {ex.Message}";
             return result;
         }
     }
@@ -930,104 +862,405 @@ internal static class CorelDrawDockerBridge
         return result;
     }
 
-    private static void CollectPageFields(dynamic doc, dynamic page, int pageIndex, List<IdCardFieldItem> fields, ref int runningIndex)
+    private static IdCardPageAnalysisInput CollectPageAnalysisInput(
+        dynamic doc,
+        dynamic page,
+        string docBaseName,
+        int pageIndex)
     {
+        var pageWidthMm = ToMillimeters(doc, ReadDouble(() => (double)page.SizeWidth));
+        var pageHeightMm = ToMillimeters(doc, ReadDouble(() => (double)page.SizeHeight));
+        var pageLeftX = ReadDouble(() => (double)page.LeftX);
+        var pageTopY = ReadDouble(() => (double)page.TopY);
+
+        var input = new IdCardPageAnalysisInput
+        {
+            DocumentName = docBaseName,
+            PageIndex = pageIndex,
+            PageWidthMm = pageWidthMm,
+            PageHeightMm = pageHeightMm
+        };
+
         var shapes = new List<dynamic>();
-        CollectTextShapesRecursive(page.Shapes.All(), shapes, new HashSet<int>());
+        CollectAllPageShapesRecursive(page.Shapes.All(), shapes, new HashSet<int>(), includeGroupContainers: true);
 
         foreach (dynamic shape in shapes)
         {
-            runningIndex++;
             var id = ReadInt(() => (int)shape.StaticID);
+            if (id == 0) continue;
+
             var name = ReadString(() => (string)(shape.Name ?? string.Empty));
-            var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty));
-            var font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
-            var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
-            var xMm = ToMillimeters(doc, ReadDouble(() => (double)shape.PositionX));
-            var yMm = ToMillimeters(doc, ReadDouble(() => (double)shape.PositionY));
+            var shapeType = ReadInt(() => (int)shape.Type);
+
+            var leftX = ReadDouble(() => (double)shape.LeftX);
+            var topY = ReadDouble(() => (double)shape.TopY);
+            var xMm = ToMillimeters(doc, leftX - pageLeftX);
+            var yMm = ToMillimeters(doc, pageTopY - topY);
             var wMm = ToMillimeters(doc, ReadDouble(() => (double)shape.SizeWidth));
             var hMm = ToMillimeters(doc, ReadDouble(() => (double)shape.SizeHeight));
 
-            fields.Add(new IdCardFieldItem
+            if (shapeType == CdrTextShape)
             {
-                Index = runningIndex,
+                var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty));
+                var font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
+                var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
+                var bold = ReadBool(() => (bool)shape.Text.Story.Bold);
+                var italic = ReadBool(() => (bool)shape.Text.Story.Italic);
+                var alignInt = ReadInt(() => (int)shape.Text.AlignProperties.Alignment, 1);
+
+                input.TextShapes.Add(new IdCardTextShapeInput
+                {
+                    PageIndex = pageIndex,
+                    StaticId = id,
+                    Name = name,
+                    Text = text,
+                    Font = font,
+                    SizePt = sizePt,
+                    Bold = bold,
+                    Italic = italic,
+                    Alignment = MapAlignmentName(alignInt),
+                    ColorHex = ReadShapeRgbHex(shape),
+                    XMm = xMm,
+                    YMm = yMm,
+                    WidthMm = wMm,
+                    HeightMm = hMm
+                });
+                continue;
+            }
+
+            if (shapeType == CdrGroupShape)
+            {
+                // Groups only contribute sample portrait group bounds inside photo slot
+                input.GraphicShapes.Add(new IdCardGraphicShapeInput
+                {
+                    PageIndex = pageIndex,
+                    StaticId = id,
+                    Name = name,
+                    ShapeType = "group",
+                    XMm = xMm,
+                    YMm = yMm,
+                    WidthMm = wMm,
+                    HeightMm = hMm
+                });
+                continue;
+            }
+
+            var hasPowerClip = false;
+            try { hasPowerClip = shape.PowerClip != null; } catch { }
+
+            var hasOutline = false;
+            var borderColor = "#000000";
+            var borderWidthMm = 0.0;
+            try
+            {
+                if ((int)shape.Outline.Type != CdrNoOutline)
+                {
+                    hasOutline = true;
+                    borderWidthMm = ToMillimeters(doc, ReadDouble(() => (double)shape.Outline.Width));
+                    borderColor = ReadColorRgbHex(shape.Outline.Color);
+                }
+            }
+            catch { }
+
+            var hasFill = false;
+            try { hasFill = (int)shape.Fill.Type != CdrNoFill; } catch { }
+
+            double cornerRadiusMm = 0;
+            var mappedType = MapGraphicShapeType(shapeType);
+            if (shapeType == CdrRectangleShape)
+            {
+                try
+                {
+                    var r = ToMillimeters(doc, ReadDouble(() => (double)shape.Rectangle.RadiusUpperLeft));
+                    if (r > 0.1)
+                    {
+                        cornerRadiusMm = r;
+                        mappedType = "roundedRectangle";
+                    }
+                }
+                catch { }
+            }
+
+            input.GraphicShapes.Add(new IdCardGraphicShapeInput
+            {
                 PageIndex = pageIndex,
                 StaticId = id,
                 Name = name,
-                Text = text,
-                Font = font,
-                SizePt = sizePt,
+                ShapeType = mappedType,
+                HasPowerClip = hasPowerClip,
+                HasOutline = hasOutline,
+                BorderColorHex = borderColor,
+                BorderWidthMm = borderWidthMm,
+                CornerRadiusMm = cornerRadiusMm,
+                HasFill = hasFill,
+                FillColorHex = hasFill ? ReadShapeRgbHex(shape) : string.Empty,
                 XMm = xMm,
                 YMm = yMm,
                 WidthMm = wMm,
-                HeightMm = hMm,
-                ColorHex = ReadShapeRgbHex(shape)
+                HeightMm = hMm
             });
         }
+
+        return input;
     }
 
-    internal static string BuildIdCardFieldsJson(IdCardDocumentSnapshot snapshot)
+    private static bool ApplyTemporaryTemplateMutations(
+        dynamic page,
+        IdCardTemplatePlan plan,
+        bool useMappingTagsInPdf)
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("{");
-        sb.Append("  \"document\": \"").Append(EscapeJson(snapshot.BaseName)).AppendLine("\",");
-        sb.Append("  \"pageIndex\": ").Append(snapshot.ActivePageIndex.ToString(CultureInfo.InvariantCulture)).AppendLine(",");
-        sb.Append("  \"pageWidthMm\": ").Append(snapshot.PageWidthMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
-        sb.Append("  \"pageHeightMm\": ").Append(snapshot.PageHeightMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
-        sb.AppendLine("  \"fields\": [");
+        var anyMutation = false;
 
-        for (var i = 0; i < snapshot.Fields.Count; i++)
+        // 1. Strip sample photo inside PowerClip container if PhotoSlot has PowerClip
+        if (plan.PhotoSlot.Found && plan.PhotoSlot.HasPowerClip)
         {
-            var f = snapshot.Fields[i];
-            var cleanText = (f.Text ?? string.Empty).Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ");
-            sb.AppendLine("    {");
-            sb.Append("      \"page\": ").Append(f.PageIndex.ToString(CultureInfo.InvariantCulture)).AppendLine(",");
-            sb.Append("      \"name\": \"").Append(EscapeJson(f.Name)).AppendLine("\",");
-            sb.Append("      \"text\": \"").Append(EscapeJson(cleanText)).AppendLine("\",");
-            sb.Append("      \"font\": \"").Append(EscapeJson(f.Font)).AppendLine("\",");
-            sb.Append("      \"sizePt\": ").Append(f.SizePt.ToString("0.0", CultureInfo.InvariantCulture)).AppendLine(",");
-            sb.Append("      \"xMm\": ").Append(f.XMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
-            sb.Append("      \"yMm\": ").Append(f.YMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
-            sb.Append("      \"widthMm\": ").Append(f.WidthMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
-            sb.Append("      \"heightMm\": ").Append(f.HeightMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
-            sb.Append("      \"color\": \"").Append(EscapeJson(f.ColorHex)).AppendLine("\"");
-            sb.Append("    }");
-            sb.AppendLine(i < snapshot.Fields.Count - 1 ? "," : string.Empty);
-        }
-
-        sb.AppendLine("  ]");
-        sb.Append("}");
-        return sb.ToString();
-    }
-
-    private static string EscapeJson(string? value)
-    {
-        if (string.IsNullOrEmpty(value)) return string.Empty;
-        var sb = new StringBuilder(value!.Length + 8);
-        foreach (var ch in value)
-        {
-            switch (ch)
+            var frameShape = FindShapeByStaticIdRecursive(page.Shapes.All(), plan.PhotoSlot.ShapeStaticId, new HashSet<int>());
+            if (frameShape != null)
             {
-                case '\\': sb.Append("\\\\"); break;
-                case '"': sb.Append("\\\""); break;
-                case '\b': sb.Append("\\b"); break;
-                case '\f': sb.Append("\\f"); break;
-                case '\n': sb.Append("\\n"); break;
-                case '\r': sb.Append("\\r"); break;
-                case '\t': sb.Append("\\t"); break;
-                default:
-                    if (ch < ' ')
+                try
+                {
+                    dynamic? pcObj = frameShape.PowerClip;
+                    if (pcObj != null)
                     {
-                        sb.Append("\\u").Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
+                        dynamic pc = pcObj;
+                        if ((int)pc.Shapes.Count > 0)
+                        {
+                            pc.EnterEditMode();
+                            try
+                            {
+                                while ((int)pc.Shapes.Count > 0)
+                                {
+                                    dynamic child = pc.Shapes(1);
+                                    try { if ((bool)child.Locked) child.Locked = false; } catch { }
+                                    child.Delete();
+                                    anyMutation = true;
+                                }
+                            }
+                            finally
+                            {
+                                pc.LeaveEditMode();
+                            }
+                        }
                     }
-                    else
-                    {
-                        sb.Append(ch);
-                    }
-                    break;
+                }
+                catch { }
             }
         }
-        return sb.ToString();
+
+        // 2. Delete standalone sample bitmap / vector portrait objects overlapping photo frame
+        if (plan.PhotoSlot.Found && plan.PhotoSlot.SampleContentShapeIds.Count > 0)
+        {
+            foreach (var sampleId in plan.PhotoSlot.SampleContentShapeIds)
+            {
+                var sampleShape = FindShapeByStaticIdRecursive(page.Shapes.All(), sampleId, new HashSet<int>());
+                if (sampleShape == null) continue;
+                try
+                {
+                    try { if ((bool)sampleShape.Locked) sampleShape.Locked = false; } catch { }
+                    sampleShape.Delete();
+                    anyMutation = true;
+                }
+                catch { }
+            }
+        }
+
+        // 3. Process dynamic fields grouped by ShapeStaticId
+        var byShape = new Dictionary<int, List<IdCardFieldPlanItem>>();
+        foreach (var field in plan.DynamicFields)
+        {
+            if (field.ShapeStaticId <= 0) continue;
+            if (!byShape.TryGetValue(field.ShapeStaticId, out var list))
+            {
+                list = new List<IdCardFieldPlanItem>();
+                byShape[field.ShapeStaticId] = list;
+            }
+            list.Add(field);
+        }
+
+        foreach (var kvp in byShape)
+        {
+            var shape = FindShapeByStaticIdRecursive(page.Shapes.All(), kvp.Key, new HashSet<int>());
+            if (shape == null) continue;
+
+            try { if ((bool)shape.Locked) shape.Locked = false; } catch { }
+
+            var itemsForShape = kvp.Value;
+            if (itemsForShape.Exists(f => f.IsInlineKeyValuePart))
+            {
+                var updatedText = BuildUpdatedInlineCompositeText(
+                    ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty)),
+                    itemsForShape,
+                    useMappingTagsInPdf);
+                ApplyPreservingFormatting(shape, updatedText, string.Empty);
+                anyMutation = true;
+            }
+            else
+            {
+                var primary = itemsForShape[0];
+                if (useMappingTagsInPdf)
+                {
+                    var tag = string.IsNullOrWhiteSpace(primary.Placeholder) ? "<<Field>>" : primary.Placeholder;
+                    ApplyPreservingFormatting(shape, tag, string.Empty);
+                    anyMutation = true;
+                }
+                else
+                {
+                    shape.Delete();
+                    anyMutation = true;
+                }
+            }
+        }
+
+        return anyMutation;
+    }
+
+    private static string BuildUpdatedInlineCompositeText(
+        string originalStoryText,
+        List<IdCardFieldPlanItem> inlineItems,
+        bool useMappingTagsInPdf)
+    {
+        var sep = originalStoryText.Contains("\r\n") ? "\r\n" :
+                  originalStoryText.Contains("\r") ? "\r" : "\n";
+        var lines = originalStoryText.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
+
+        var replacedLines = new List<string>(lines.Length);
+        var skipUntilExclusive = -1;
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (i < skipUntilExclusive)
+            {
+                continue;
+            }
+
+            var matchItem = inlineItems.Find(f => i >= f.InlineLineStart && i < f.InlineLineStart + f.InlineLineCount);
+            if (matchItem == null)
+            {
+                replacedLines.Add(lines[i]);
+                continue;
+            }
+
+            var line = lines[i];
+            var colonIdx = line.IndexOf(':');
+            if (colonIdx >= 0)
+            {
+                var prefix = line.Substring(0, colonIdx + 1);
+                var replacement = useMappingTagsInPdf
+                    ? " " + (string.IsNullOrWhiteSpace(matchItem.Placeholder) ? "<<Field>>" : matchItem.Placeholder)
+                    : string.Empty;
+                replacedLines.Add(prefix + replacement);
+                skipUntilExclusive = matchItem.InlineLineStart + matchItem.InlineLineCount;
+            }
+            else
+            {
+                replacedLines.Add(lines[i]);
+            }
+        }
+
+        return string.Join(sep, replacedLines);
+    }
+
+    private static void CollectAllPageShapesRecursive(
+        dynamic? range,
+        List<dynamic> output,
+        HashSet<int> visited,
+        bool includeGroupContainers)
+    {
+        if (range == null) return;
+
+        int count;
+        try { count = (int)range.Count; } catch { return; }
+
+        for (var i = 1; i <= count; i++)
+        {
+            dynamic? shape = null;
+            try { shape = range.Item(i); } catch { continue; }
+            if (shape == null) continue;
+
+            var id = ReadInt(() => (int)shape.StaticID);
+            if (id != 0 && !visited.Add(id)) continue;
+
+            var type = ReadInt(() => (int)shape.Type);
+            if (type == CdrGroupShape)
+            {
+                if (includeGroupContainers) output.Add(shape);
+                try { CollectAllPageShapesRecursive(shape.Shapes.All(), output, visited, includeGroupContainers); } catch { }
+            }
+            else
+            {
+                output.Add(shape);
+            }
+        }
+    }
+
+    private static dynamic? FindShapeByStaticIdRecursive(dynamic? range, int staticId, HashSet<int> visited)
+    {
+        if (range == null) return null;
+        int count;
+        try { count = (int)range.Count; } catch { return null; }
+
+        for (var i = 1; i <= count; i++)
+        {
+            dynamic? shape = null;
+            try { shape = range.Item(i); } catch { continue; }
+            if (shape == null) continue;
+
+            var id = ReadInt(() => (int)shape.StaticID);
+            if (id != 0 && !visited.Add(id)) continue;
+            if (id == staticId) return shape;
+
+            var type = ReadInt(() => (int)shape.Type);
+            if (type == CdrGroupShape)
+            {
+                try
+                {
+                    var found = FindShapeByStaticIdRecursive(shape.Shapes.All(), staticId, visited);
+                    if (found != null) return found;
+                }
+                catch { }
+            }
+        }
+
+        return null;
+    }
+
+    private static string MapGraphicShapeType(int cdrShapeType) => cdrShapeType switch
+    {
+        CdrRectangleShape => "rectangle",
+        CdrEllipseShape => "ellipse",
+        CdrPolygonShape => "polygon",
+        CdrCurveShape => "curve",
+        CdrBitmapShape => "bitmap",
+        _ => "custom"
+    };
+
+    private static string MapAlignmentName(int cdrAlignment) => cdrAlignment switch
+    {
+        2 => "right",
+        3 => "center",
+        4 => "justify",
+        5 => "justify",
+        _ => "left"
+    };
+
+    private static string ReadColorRgbHex(dynamic color)
+    {
+        try
+        {
+            var r = Math.Max(0, Math.Min(255, ReadInt(() => (int)color.RGBRed)));
+            var g = Math.Max(0, Math.Min(255, ReadInt(() => (int)color.RGBGreen)));
+            var b = Math.Max(0, Math.Min(255, ReadInt(() => (int)color.RGBBlue)));
+            return $"#{r:X2}{g:X2}{b:X2}";
+        }
+        catch
+        {
+            return "#000000";
+        }
+    }
+
+    private static bool ReadBool(Func<bool> getter, bool fallback = false)
+    {
+        try { return getter(); } catch { return fallback; }
     }
 
     private static void ApplyPreservingFormatting(dynamic shape, string newText, string destinationFontName)

@@ -1,0 +1,1132 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace CorelMate.Core;
+
+public enum IdCardItemRole
+{
+    DynamicValue,
+    StaticKept,
+    PhotoFrame,
+    SamplePhotoContent
+}
+
+public sealed class IdCardTextShapeInput
+{
+    public int PageIndex { get; set; } = 1;
+    public int StaticId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
+    public string Font { get; set; } = string.Empty;
+    public double SizePt { get; set; } = 10.0;
+    public bool Bold { get; set; }
+    public bool Italic { get; set; }
+    public string Alignment { get; set; } = "left";
+    public string ColorHex { get; set; } = "#000000";
+    public double XMm { get; set; }
+    public double YMm { get; set; }
+    public double WidthMm { get; set; }
+    public double HeightMm { get; set; }
+
+    public double RightMm => XMm + WidthMm;
+    public double BottomMm => YMm + HeightMm;
+    public double CenterXMm => XMm + WidthMm / 2.0;
+    public double CenterYMm => YMm + HeightMm / 2.0;
+}
+
+public sealed class IdCardGraphicShapeInput
+{
+    public int PageIndex { get; set; } = 1;
+    public int StaticId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string ShapeType { get; set; } = "rectangle"; // rectangle, roundedRectangle, ellipse, polygon, curve, bitmap, group
+    public bool HasPowerClip { get; set; }
+    public bool HasOutline { get; set; }
+    public string BorderColorHex { get; set; } = "#000000";
+    public double BorderWidthMm { get; set; }
+    public double CornerRadiusMm { get; set; }
+    public string FillColorHex { get; set; } = string.Empty;
+    public bool HasFill { get; set; }
+    public double XMm { get; set; }
+    public double YMm { get; set; }
+    public double WidthMm { get; set; }
+    public double HeightMm { get; set; }
+
+    public double RightMm => XMm + WidthMm;
+    public double BottomMm => YMm + HeightMm;
+    public double CenterXMm => XMm + WidthMm / 2.0;
+    public double CenterYMm => YMm + HeightMm / 2.0;
+    public double AreaMm2 => Math.Max(0, WidthMm) * Math.Max(0, HeightMm);
+}
+
+public sealed class IdCardPageAnalysisInput
+{
+    public string DocumentName { get; set; } = "Untitled_IDCard";
+    public int PageIndex { get; set; } = 1;
+    public double PageWidthMm { get; set; }
+    public double PageHeightMm { get; set; }
+    public List<IdCardTextShapeInput> TextShapes { get; } = new List<IdCardTextShapeInput>();
+    public List<IdCardGraphicShapeInput> GraphicShapes { get; } = new List<IdCardGraphicShapeInput>();
+}
+
+public sealed class IdCardPhotoSlotPlan
+{
+    public bool Found { get; set; }
+    public int ShapeStaticId { get; set; }
+    public string ShapeType { get; set; } = "rectangle";
+    public double XMm { get; set; }
+    public double YMm { get; set; }
+    public double WidthMm { get; set; }
+    public double HeightMm { get; set; }
+    public double CornerRadiusMm { get; set; }
+    public string BorderColorHex { get; set; } = "#000000";
+    public double BorderWidthMm { get; set; }
+    public bool HasPowerClip { get; set; }
+    public bool IsStandaloneBitmap { get; set; }
+    public List<int> SampleContentShapeIds { get; } = new List<int>();
+
+    public double RightMm => XMm + WidthMm;
+    public double BottomMm => YMm + HeightMm;
+}
+
+public sealed class IdCardFieldPlanItem
+{
+    public string Id { get; set; } = string.Empty;
+    public int PageIndex { get; set; } = 1;
+    public int ShapeStaticId { get; set; }
+    public string ShapeName { get; set; } = string.Empty;
+    public IdCardItemRole Role { get; set; } = IdCardItemRole.StaticKept;
+    public string Key { get; set; } = string.Empty;
+    public string Placeholder { get; set; } = string.Empty;
+    public string Label { get; set; } = string.Empty;
+    public string ValueType { get; set; } = "text";
+    public string PairingMode { get; set; } = "static";
+    public string OriginalText { get; set; } = string.Empty;
+    public string SampleValue { get; set; } = string.Empty;
+    public bool MultiLine { get; set; }
+    public bool IsInlineKeyValuePart { get; set; }
+    public int InlineLineStart { get; set; }
+    public int InlineLineCount { get; set; }
+    public double XMm { get; set; }
+    public double YMm { get; set; }
+    public double WidthMm { get; set; }
+    public double HeightMm { get; set; }
+    public double CenterYMm => YMm + HeightMm / 2.0;
+    public string Alignment { get; set; } = "left";
+    public string Font { get; set; } = string.Empty;
+    public double SizePt { get; set; }
+    public bool Bold { get; set; }
+    public bool Italic { get; set; }
+    public string ColorHex { get; set; } = "#000000";
+
+    public string DisplayTitle =>
+        Role == IdCardItemRole.PhotoFrame ? "Photo Frame" :
+        Role == IdCardItemRole.DynamicValue ? (!string.IsNullOrWhiteSpace(Placeholder) ? Placeholder : Label) :
+        (!string.IsNullOrWhiteSpace(ShapeName) ? ShapeName : SingleLinePreview(OriginalText, 24));
+
+    public string RoleBadge => Role switch
+    {
+        IdCardItemRole.DynamicValue => "Dynamic",
+        IdCardItemRole.PhotoFrame => "Photo",
+        IdCardItemRole.SamplePhotoContent => "SampleImg",
+        _ => "Static"
+    };
+
+    public string PreviewLine =>
+        Role == IdCardItemRole.PhotoFrame
+            ? $"{WidthMm:0.#} × {HeightMm:0.#} mm"
+            : SingleLinePreview(!string.IsNullOrWhiteSpace(SampleValue) ? SampleValue : OriginalText, 38);
+
+    public string MetaLine =>
+        Role == IdCardItemRole.PhotoFrame
+            ? $"{Placeholder} ({(string.IsNullOrWhiteSpace(Label) ? "photo" : Label)})"
+            : $"{(string.IsNullOrWhiteSpace(Font) ? "Default" : Font)} • {SizePt:0.#} pt" +
+              (Role == IdCardItemRole.DynamicValue && !string.IsNullOrWhiteSpace(Label) ? $" • {Label}" : string.Empty);
+
+    private static string SingleLinePreview(string? s, int maxLen)
+    {
+        var single = (s ?? string.Empty).Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ").Trim();
+        return single.Length <= maxLen ? single : single.Substring(0, maxLen - 1) + "…";
+    }
+}
+
+public sealed class IdCardTemplatePlan
+{
+    public string DocumentName { get; set; } = "Untitled_IDCard";
+    public int PageIndex { get; set; } = 1;
+    public double PageWidthMm { get; set; }
+    public double PageHeightMm { get; set; }
+    public string Orientation { get; set; } = "portrait";
+    public bool IsIdCardDetected { get; set; }
+    public int DetectionConfidence { get; set; }
+    public List<string> DetectionReasons { get; } = new List<string>();
+    public List<string> FontsUsed { get; } = new List<string>();
+    public IdCardPhotoSlotPlan PhotoSlot { get; set; } = new IdCardPhotoSlotPlan();
+    public List<IdCardFieldPlanItem> DynamicFields { get; } = new List<IdCardFieldPlanItem>();
+    public List<IdCardFieldPlanItem> StaticElements { get; } = new List<IdCardFieldPlanItem>();
+    public List<IdCardFieldPlanItem> AllItems { get; } = new List<IdCardFieldPlanItem>();
+}
+
+/// <summary>
+/// Pure heuristic analyzer that determines whether a page contains an ID Card template,
+/// locates the photo frame (and sample photo artwork inside it), differentiates static labels/headers/footers
+/// from dynamic placeholder values (inline, horizontal, stacked key-over-value, and standalone Name/Designation),
+/// and produces normalized PrintFlow v2.0 JSON metadata.
+/// </summary>
+public static class IdCardTemplateAnalyzer
+{
+    private static readonly Regex FillerMaskRegex = new Regex(
+        "^(?:[Xx\\*#\\?\\._-]{3,}|[Xx\\?]{2}[-/][Xx\\?]{2}[-/][Xx\\?]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4}|(?:\\+?91[\\s-]?)?[Xx90\\*#-]{3,}(?:[\\s-/]+[Xx0-9\\*#-]{2,})*|0{4,}|<<[^>]+>>|\\{\\{[^}]+\\}\\}|\\[[^\\]]+\\]|\\s+)$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex InlineColonLineRegex = new Regex(
+        "^([^:\\r\\n]{2,36}?)\\s*:\\s*(.*)$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex InlineMaskContentRegex = new Regex(
+        "(?:[Xx]{3,}|_{3,}|[Xx]{2}[-/][Xx]{2}[-/][Xx]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4}|<<[^>]+>>|\\{\\{[^}]+\\}\\}|\\[[^\\]]+\\])",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly HashSet<string> StandaloneDynamicKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "NAME", "FULL NAME", "STUDENT NAME", "EMPLOYEE NAME", "STAFF NAME", "MEMBER NAME",
+        "DESIGNATION", "POST", "ROLE", "JOB TITLE", "DEPARTMENT", "DEPT", "CLASS", "GRADE",
+        "SECTION", "BLOOD GROUP", "ROLL NO", "ID NO", "EMP CODE"
+    };
+
+    private static readonly HashSet<string> StaticCardKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "ID CARD", "IDENTITY CARD", "STAFF", "STUDENT", "EMPLOYEE", "DESIGNATION",
+        "DATE OF BIRTH", "DATE OF BITH", "DOB", "D.O.B", "DATE OF JOINING", "DOJ",
+        "FATHER", "FATHER/HUS.", "FATHER HUSB NAME", "BLOOD GR.", "BLOOD GROUP",
+        "MOBILE NO", "ADDRESS", "AUTHORIZED SIGNATORY", "AUTHORISED SIGNATORY", "VALID UPTO"
+    };
+
+    private static readonly HashSet<string> StaticFooterIndicators = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "AUTHORIZED SIGNATORY", "AUTHORISED SIGNATORY", "PRINCIPAL", "DIRECTOR", "REGISTRAR", "ISSUING AUTHORITY"
+    };
+
+    public static IdCardTemplatePlan AnalyzePage(IdCardPageAnalysisInput input)
+    {
+        if (input == null) throw new ArgumentNullException(nameof(input));
+
+        var plan = new IdCardTemplatePlan
+        {
+            DocumentName = string.IsNullOrWhiteSpace(input.DocumentName) ? "Untitled_IDCard" : input.DocumentName,
+            PageIndex = Math.Max(1, input.PageIndex),
+            PageWidthMm = input.PageWidthMm,
+            PageHeightMm = input.PageHeightMm,
+            Orientation = input.PageWidthMm >= input.PageHeightMm ? "landscape" : "portrait"
+        };
+
+        var fontSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var ts in input.TextShapes)
+        {
+            if (!string.IsNullOrWhiteSpace(ts.Font) && fontSet.Add(ts.Font.Trim()))
+            {
+                plan.FontsUsed.Add(ts.Font.Trim());
+            }
+        }
+
+        // 1. Detect Photo Frame + any inner/overlapping sample portrait objects
+        plan.PhotoSlot = DetectPhotoSlot(input);
+
+        // 2. Inspect text shapes -> split composite "KEY : VALUE" lines OR classify full shape
+        var dynamicCandidates = new List<IdCardFieldPlanItem>();
+        var candidateLabelShapes = new List<IdCardTextShapeInput>();
+        var consumedLabelIds = new HashSet<int>();
+        var rawStaticTexts = new List<IdCardTextShapeInput>();
+
+        foreach (var ts in input.TextShapes)
+        {
+            var rawText = (ts.Text ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(rawText)) continue;
+
+            if (TryAnalyzeCompositeInlineLines(ts, input.PageHeightMm, out var inlineFields, out var staticLabelSummary))
+            {
+                dynamicCandidates.AddRange(inlineFields);
+                if (!string.IsNullOrWhiteSpace(staticLabelSummary))
+                {
+                    consumedLabelIds.Add(ts.StaticId);
+                    rawStaticTexts.Add(new IdCardTextShapeInput
+                    {
+                        PageIndex = ts.PageIndex,
+                        StaticId = ts.StaticId,
+                        Name = ts.Name,
+                        Text = staticLabelSummary,
+                        Font = ts.Font,
+                        SizePt = ts.SizePt,
+                        Bold = ts.Bold,
+                        Italic = ts.Italic,
+                        Alignment = ts.Alignment,
+                        ColorHex = ts.ColorHex,
+                        XMm = ts.XMm,
+                        YMm = ts.YMm,
+                        WidthMm = ts.WidthMm,
+                        HeightMm = ts.HeightMm
+                    });
+                }
+                continue;
+            }
+
+            if (IsPlaceholderValueText(rawText) || IsStandaloneDynamicRoleKeyword(ts, input.PageHeightMm))
+            {
+                dynamicCandidates.Add(CreateDynamicItemFromWholeShape(ts, rawText));
+            }
+            else
+            {
+                candidateLabelShapes.Add(ts);
+                rawStaticTexts.Add(ts);
+            }
+        }
+
+        // 3. Pair dynamic value objects with left-aligned (Image 1) or stacked-above (Image 2) labels
+        PairDynamicFieldsWithLabels(dynamicCandidates, candidateLabelShapes, plan.PhotoSlot, input, consumedLabelIds);
+
+        // 4. Assign clean deduplicated mapping keys (<<Name>>, <<DOB>>, etc.)
+        AssignUniquePlaceholders(dynamicCandidates);
+
+        // 5. Sort dynamic fields top-to-bottom, left-to-right
+        dynamicCandidates.Sort((a, b) =>
+        {
+            var yDiff = a.YMm.CompareTo(b.YMm);
+            if (Math.Abs(a.YMm - b.YMm) > 2.5) return yDiff;
+            return a.XMm.CompareTo(b.XMm);
+        });
+        for (var i = 0; i < dynamicCandidates.Count; i++)
+        {
+            dynamicCandidates[i].Id = $"field_{i + 1}";
+        }
+
+        plan.DynamicFields.AddRange(dynamicCandidates);
+
+        // 6. Add remaining static elements (including labels kept in PDF)
+        foreach (var st in rawStaticTexts)
+        {
+            var roleTag = st.YMm <= input.PageHeightMm * 0.25 ? "static_header" :
+                          st.YMm >= input.PageHeightMm * 0.80 ? "static_footer" :
+                          consumedLabelIds.Contains(st.StaticId) ? "field_label" : "static_text";
+
+            plan.StaticElements.Add(new IdCardFieldPlanItem
+            {
+                Id = $"static_{st.StaticId}",
+                PageIndex = st.PageIndex,
+                ShapeStaticId = st.StaticId,
+                ShapeName = st.Name,
+                Role = IdCardItemRole.StaticKept,
+                Label = roleTag,
+                PairingMode = roleTag,
+                OriginalText = st.Text,
+                SampleValue = st.Text,
+                XMm = st.XMm,
+                YMm = st.YMm,
+                WidthMm = st.WidthMm,
+                HeightMm = st.HeightMm,
+                Alignment = st.Alignment,
+                Font = st.Font,
+                SizePt = st.SizePt,
+                Bold = st.Bold,
+                Italic = st.Italic,
+                ColorHex = st.ColorHex
+            });
+        }
+
+        // Build unified AllItems list for UI (Photo first, then Dynamic, then Static)
+        if (plan.PhotoSlot.Found)
+        {
+            plan.AllItems.Add(new IdCardFieldPlanItem
+            {
+                Id = "photo_slot",
+                PageIndex = plan.PageIndex,
+                ShapeStaticId = plan.PhotoSlot.ShapeStaticId,
+                ShapeName = "Photo Frame",
+                Role = IdCardItemRole.PhotoFrame,
+                Key = "photo",
+                Placeholder = "<<Photo>>",
+                Label = plan.PhotoSlot.ShapeType,
+                ValueType = "image",
+                PairingMode = plan.PhotoSlot.HasPowerClip ? "powerclip_frame" : "box_frame",
+                XMm = plan.PhotoSlot.XMm,
+                YMm = plan.PhotoSlot.YMm,
+                WidthMm = plan.PhotoSlot.WidthMm,
+                HeightMm = plan.PhotoSlot.HeightMm,
+                ColorHex = plan.PhotoSlot.BorderColorHex
+            });
+        }
+
+        plan.AllItems.AddRange(plan.DynamicFields);
+        plan.AllItems.AddRange(plan.StaticElements);
+
+        // 7. Compute ID Card confidence score & reasons
+        EvaluateIsIdCardDesign(input, plan);
+
+        return plan;
+    }
+
+    public static void RebalanceAfterOverrides(IdCardTemplatePlan plan)
+    {
+        if (plan == null) return;
+        plan.DynamicFields.Clear();
+        plan.StaticElements.Clear();
+
+        foreach (var item in plan.AllItems)
+        {
+            if (item.Role == IdCardItemRole.PhotoFrame)
+            {
+                plan.PhotoSlot.Found = true;
+                plan.PhotoSlot.ShapeStaticId = item.ShapeStaticId;
+                plan.PhotoSlot.XMm = item.XMm;
+                plan.PhotoSlot.YMm = item.YMm;
+                plan.PhotoSlot.WidthMm = item.WidthMm;
+                plan.PhotoSlot.HeightMm = item.HeightMm;
+            }
+            else if (item.Role == IdCardItemRole.DynamicValue)
+            {
+                plan.DynamicFields.Add(item);
+            }
+            else if (item.Role == IdCardItemRole.StaticKept)
+            {
+                plan.StaticElements.Add(item);
+            }
+        }
+
+        for (var i = 0; i < plan.DynamicFields.Count; i++)
+        {
+            plan.DynamicFields[i].Id = $"field_{i + 1}";
+        }
+    }
+
+    public static string NormalizePlaceholderFromLabel(string labelText, out string canonicalKey, out string valueType)
+    {
+        var upper = Regex.Replace((labelText ?? string.Empty).ToUpperInvariant(), "[^A-Z0-9\\s/]+", " ");
+        upper = Regex.Replace(upper, "\\s+", " ").Trim();
+
+        if (ContainsAny(upper, "DATE OF BIRTH", "DATE OF BITH", "D O B", "DOB", "BIRTH"))
+        {
+            canonicalKey = "dob";
+            valueType = "date";
+            return "<<DOB>>";
+        }
+        if (ContainsAny(upper, "DATE OF JOINING", "D O J", "DOJ", "JOINING"))
+        {
+            canonicalKey = "doj";
+            valueType = "date";
+            return "<<DOJ>>";
+        }
+        if (ContainsAny(upper, "VALID UPTO", "VALIDITY", "EXPIRY", "ISSUE DATE"))
+        {
+            canonicalKey = "valid_upto";
+            valueType = "date";
+            return "<<ValidUpto>>";
+        }
+        if (ContainsAny(upper, "FATHER", "HUS", "GUARDIAN", "S/O", "D/O", "W/O"))
+        {
+            canonicalKey = "father_husband_name";
+            valueType = "text";
+            return "<<FatherHusbandName>>";
+        }
+        if (ContainsAny(upper, "MOTHER"))
+        {
+            canonicalKey = "mother_name";
+            valueType = "text";
+            return "<<MotherName>>";
+        }
+        if (ContainsAny(upper, "BLOOD", "B G", "BG"))
+        {
+            canonicalKey = "blood_group";
+            valueType = "blood_group";
+            return "<<BloodGroup>>";
+        }
+        if (ContainsAny(upper, "EMERG"))
+        {
+            canonicalKey = "emergency_contact";
+            valueType = "phone";
+            return "<<EmergencyContact>>";
+        }
+        if (ContainsAny(upper, "MOBILE", "MOB", "PHONE", "CONTACT", "CELL", "WHATSAPP", "TEL"))
+        {
+            canonicalKey = "mobile";
+            valueType = "phone";
+            return "<<Mobile>>";
+        }
+        if (ContainsAny(upper, "ADDRESS", "ADD", "RESIDENCE", "LOCATION"))
+        {
+            canonicalKey = "address";
+            valueType = "address";
+            return "<<Address>>";
+        }
+        if (ContainsAny(upper, "DESIGNATION", "POST", "ROLE", "JOB TITLE"))
+        {
+            canonicalKey = "designation";
+            valueType = "text";
+            return "<<Designation>>";
+        }
+        if (ContainsAny(upper, "DEPARTMENT", "DEPT", "BRANCH", "STREAM"))
+        {
+            canonicalKey = "department";
+            valueType = "text";
+            return "<<Department>>";
+        }
+        if (ContainsAny(upper, "CLASS", "STANDARD", "STD", "GRADE", "SECTION"))
+        {
+            canonicalKey = "class_section";
+            valueType = "text";
+            return "<<Class>>";
+        }
+        if (ContainsAny(upper, "ROLL", "ADMISSION", "EMP ID", "EMP CODE", "STAFF ID", "ID NO", "CARD NO", "REG NO", "SR NO"))
+        {
+            canonicalKey = "id_number";
+            valueType = "text";
+            return "<<IdNumber>>";
+        }
+        if (ContainsAny(upper, "EMAIL", "MAIL"))
+        {
+            canonicalKey = "email";
+            valueType = "email";
+            return "<<Email>>";
+        }
+        if (ContainsAny(upper, "NAME"))
+        {
+            canonicalKey = "name";
+            valueType = "text";
+            return "<<Name>>";
+        }
+
+        // Custom unknown key -> sanitize cleanly into snake_case & PascalCase tag
+        var words = upper.Split(new[] { ' ', '/' }, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0)
+        {
+            canonicalKey = "field";
+            valueType = "text";
+            return "<<Field>>";
+        }
+
+        var keySb = new StringBuilder();
+        var tagSb = new StringBuilder("<<");
+        for (var i = 0; i < words.Length && i < 4; i++)
+        {
+            var w = words[i].ToLowerInvariant();
+            if (i > 0) keySb.Append('_');
+            keySb.Append(w);
+            tagSb.Append(char.ToUpperInvariant(w[0]));
+            if (w.Length > 1) tagSb.Append(w.Substring(1));
+        }
+        tagSb.Append(">>");
+        canonicalKey = keySb.ToString();
+        valueType = "text";
+        return tagSb.ToString();
+    }
+
+    public static string BuildPrintFlowTemplateJson(IdCardTemplatePlan plan)
+    {
+        if (plan == null) throw new ArgumentNullException(nameof(plan));
+
+        var sb = new StringBuilder();
+        sb.AppendLine("{");
+        sb.AppendLine("  \"schemaVersion\": \"2.0\",");
+        sb.AppendLine("  \"generator\": \"CorelMate\",");
+        sb.Append("  \"document\": \"").Append(EscapeJson(plan.DocumentName)).AppendLine("\",");
+        sb.Append("  \"pageIndex\": ").Append(plan.PageIndex.ToString(CultureInfo.InvariantCulture)).AppendLine(",");
+        sb.Append("  \"isIdCardDetected\": ").Append(plan.IsIdCardDetected ? "true" : "false").AppendLine(",");
+        sb.Append("  \"detectionConfidence\": ").Append(plan.DetectionConfidence.ToString(CultureInfo.InvariantCulture)).AppendLine(",");
+
+        sb.Append("  \"detectionReasons\": [");
+        for (var i = 0; i < plan.DetectionReasons.Count; i++)
+        {
+            if (i > 0) sb.Append(", ");
+            sb.Append('"').Append(EscapeJson(plan.DetectionReasons[i])).Append('"');
+        }
+        sb.AppendLine("],");
+
+        sb.AppendLine("  \"card\": {");
+        sb.Append("    \"widthMm\": ").Append(plan.PageWidthMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+        sb.Append("    \"heightMm\": ").Append(plan.PageHeightMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+        sb.Append("    \"orientation\": \"").Append(EscapeJson(plan.Orientation)).AppendLine("\",");
+        sb.AppendLine("    \"unit\": \"mm\",");
+        sb.AppendLine("    \"origin\": \"top-left\"");
+        sb.AppendLine("  },");
+
+        sb.Append("  \"fontsUsed\": [");
+        for (var i = 0; i < plan.FontsUsed.Count; i++)
+        {
+            if (i > 0) sb.Append(", ");
+            sb.Append('"').Append(EscapeJson(plan.FontsUsed[i])).Append('"');
+        }
+        sb.AppendLine("],");
+
+        sb.AppendLine("  \"photoSlot\": {");
+        sb.Append("    \"found\": ").Append(plan.PhotoSlot.Found ? "true" : "false").AppendLine(",");
+        sb.Append("    \"shapeId\": ").Append(plan.PhotoSlot.ShapeStaticId.ToString(CultureInfo.InvariantCulture)).AppendLine(",");
+        sb.Append("    \"shapeType\": \"").Append(EscapeJson(plan.PhotoSlot.ShapeType)).AppendLine("\",");
+        sb.Append("    \"xMm\": ").Append(plan.PhotoSlot.XMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+        sb.Append("    \"yMm\": ").Append(plan.PhotoSlot.YMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+        sb.Append("    \"widthMm\": ").Append(plan.PhotoSlot.WidthMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+        sb.Append("    \"heightMm\": ").Append(plan.PhotoSlot.HeightMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+        sb.Append("    \"cornerRadiusMm\": ").Append(plan.PhotoSlot.CornerRadiusMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+        sb.Append("    \"borderColor\": \"").Append(EscapeJson(plan.PhotoSlot.BorderColorHex)).AppendLine("\",");
+        sb.Append("    \"borderWidthMm\": ").Append(plan.PhotoSlot.BorderWidthMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+        sb.Append("    \"hasSampleImageStripped\": ").Append((plan.PhotoSlot.HasPowerClip || plan.PhotoSlot.SampleContentShapeIds.Count > 0) ? "true" : "false").AppendLine();
+        sb.AppendLine("  },");
+
+        sb.AppendLine("  \"dynamicFields\": [");
+        for (var i = 0; i < plan.DynamicFields.Count; i++)
+        {
+            var f = plan.DynamicFields[i];
+            sb.AppendLine("    {");
+            sb.Append("      \"id\": \"").Append(EscapeJson(f.Id)).AppendLine("\",");
+            sb.Append("      \"shapeId\": ").Append(f.ShapeStaticId.ToString(CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"page\": ").Append(f.PageIndex.ToString(CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"key\": \"").Append(EscapeJson(f.Key)).AppendLine("\",");
+            sb.Append("      \"placeholder\": \"").Append(EscapeJson(f.Placeholder)).AppendLine("\",");
+            sb.Append("      \"label\": \"").Append(EscapeJson(f.Label)).AppendLine("\",");
+            sb.Append("      \"valueType\": \"").Append(EscapeJson(f.ValueType)).AppendLine("\",");
+            sb.Append("      \"pairingMode\": \"").Append(EscapeJson(f.PairingMode)).AppendLine("\",");
+            sb.Append("      \"sampleValue\": \"").Append(EscapeJson(SingleLine(f.SampleValue))).AppendLine("\",");
+            sb.Append("      \"multiLine\": ").Append(f.MultiLine ? "true" : "false").AppendLine(",");
+            sb.Append("      \"xMm\": ").Append(f.XMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"yMm\": ").Append(f.YMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"widthMm\": ").Append(f.WidthMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"heightMm\": ").Append(f.HeightMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"alignment\": \"").Append(EscapeJson(f.Alignment)).AppendLine("\",");
+            sb.Append("      \"font\": \"").Append(EscapeJson(f.Font)).AppendLine("\",");
+            sb.Append("      \"sizePt\": ").Append(f.SizePt.ToString("0.0", CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"bold\": ").Append(f.Bold ? "true" : "false").AppendLine(",");
+            sb.Append("      \"italic\": ").Append(f.Italic ? "true" : "false").AppendLine(",");
+            sb.Append("      \"color\": \"").Append(EscapeJson(f.ColorHex)).AppendLine("\"");
+            sb.Append("    }");
+            sb.AppendLine(i < plan.DynamicFields.Count - 1 ? "," : string.Empty);
+        }
+        sb.AppendLine("  ],");
+
+        sb.AppendLine("  \"staticElements\": [");
+        for (var i = 0; i < plan.StaticElements.Count; i++)
+        {
+            var s = plan.StaticElements[i];
+            sb.AppendLine("    {");
+            sb.Append("      \"shapeId\": ").Append(s.ShapeStaticId.ToString(CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"page\": ").Append(s.PageIndex.ToString(CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"role\": \"").Append(EscapeJson(s.Label)).AppendLine("\",");
+            sb.Append("      \"text\": \"").Append(EscapeJson(SingleLine(s.OriginalText))).AppendLine("\",");
+            sb.Append("      \"xMm\": ").Append(s.XMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"yMm\": ").Append(s.YMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"widthMm\": ").Append(s.WidthMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"heightMm\": ").Append(s.HeightMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"font\": \"").Append(EscapeJson(s.Font)).AppendLine("\",");
+            sb.Append("      \"sizePt\": ").Append(s.SizePt.ToString("0.0", CultureInfo.InvariantCulture)).AppendLine(",");
+            sb.Append("      \"color\": \"").Append(EscapeJson(s.ColorHex)).AppendLine("\"");
+            sb.Append("    }");
+            sb.AppendLine(i < plan.StaticElements.Count - 1 ? "," : string.Empty);
+        }
+        sb.AppendLine("  ]");
+        sb.Append("}");
+        return sb.ToString();
+    }
+
+    private static IdCardPhotoSlotPlan DetectPhotoSlot(IdCardPageAnalysisInput input)
+    {
+        var result = new IdCardPhotoSlotPlan();
+        var cardW = Math.Max(1.0, input.PageWidthMm);
+        var cardH = Math.Max(1.0, input.PageHeightMm);
+
+        IdCardGraphicShapeInput? bestFrame = null;
+        var bestScore = int.MinValue;
+
+        foreach (var gs in input.GraphicShapes)
+        {
+            // Exclude full-card backgrounds/borders and tiny decorative shapes
+            if (gs.WidthMm >= cardW * 0.72 && gs.HeightMm >= cardH * 0.72) continue;
+            if (gs.WidthMm < 10.0 || gs.HeightMm < 11.0 || gs.AreaMm2 < 140.0) continue;
+
+            var aspect = gs.WidthMm / Math.Max(0.1, gs.HeightMm);
+            if (aspect < 0.40 || aspect > 2.20) continue;
+
+            var isFrameType = gs.ShapeType == "rectangle" ||
+                              gs.ShapeType == "roundedRectangle" ||
+                              gs.ShapeType == "ellipse" ||
+                              gs.ShapeType == "polygon" ||
+                              gs.ShapeType == "curve";
+
+            var score = 0;
+            if (isFrameType) score += 20;
+            else if (gs.ShapeType == "bitmap") score += 8;
+            else continue; // standalone generic group without container shouldn't steal frame identity
+
+            if (gs.HasPowerClip) score += 45;
+
+            var hasInnerContent = input.GraphicShapes.Any(other =>
+                other.StaticId != gs.StaticId &&
+                other.WidthMm <= gs.WidthMm * 1.12 &&
+                other.HeightMm <= gs.HeightMm * 1.12 &&
+                other.AreaMm2 >= gs.AreaMm2 * 0.15 &&
+                IsCenterInside(other, gs));
+            if (hasInnerContent) score += 35;
+
+            if (gs.HasOutline) score += 25;
+            if (aspect >= 0.65 && aspect <= 1.35) score += 20;
+            else if (aspect >= 0.50 && aspect <= 1.60) score += 10;
+
+            if (gs.WidthMm >= 15.0 && gs.WidthMm <= 38.0 && gs.HeightMm >= 17.0 && gs.HeightMm <= 46.0)
+            {
+                score += 25;
+            }
+
+            if (cardH >= cardW)
+            {
+                // Portrait card: photo typically sits centered horizontally in upper-mid band
+                if (Math.Abs(gs.CenterXMm - cardW / 2.0) <= cardW * 0.18) score += 20;
+                if (gs.YMm <= cardH * 0.18 && gs.HeightMm <= cardH * 0.22) score -= 35; // top logo/badge header
+                if (gs.YMm >= cardH * 0.70) score -= 35; // bottom signature/stamp
+            }
+            else
+            {
+                // Landscape card: photo usually sits in middle Y band on left or right side
+                if (gs.YMm >= cardH * 0.12 && gs.BottomMm <= cardH * 0.90) score += 15;
+            }
+
+            if (score > bestScore && score >= 45)
+            {
+                bestScore = score;
+                bestFrame = gs;
+            }
+        }
+
+        if (bestFrame == null) return result;
+
+        result.Found = true;
+        result.ShapeStaticId = bestFrame.StaticId;
+        result.ShapeType = bestFrame.ShapeType;
+        result.XMm = bestFrame.XMm;
+        result.YMm = bestFrame.YMm;
+        result.WidthMm = bestFrame.WidthMm;
+        result.HeightMm = bestFrame.HeightMm;
+        result.CornerRadiusMm = bestFrame.CornerRadiusMm;
+        result.BorderColorHex = bestFrame.HasOutline ? bestFrame.BorderColorHex : "#000000";
+        result.BorderWidthMm = bestFrame.BorderWidthMm;
+        result.HasPowerClip = bestFrame.HasPowerClip;
+        result.IsStandaloneBitmap = bestFrame.ShapeType == "bitmap";
+
+        if (result.IsStandaloneBitmap)
+        {
+            result.SampleContentShapeIds.Add(bestFrame.StaticId);
+        }
+
+        foreach (var gs in input.GraphicShapes)
+        {
+            if (gs.StaticId == bestFrame.StaticId) continue;
+            if (gs.WidthMm <= bestFrame.WidthMm * 1.15 &&
+                gs.HeightMm <= bestFrame.HeightMm * 1.15 &&
+                IsCenterInside(gs, bestFrame))
+            {
+                result.SampleContentShapeIds.Add(gs.StaticId);
+            }
+        }
+
+        return result;
+    }
+
+    private static bool TryAnalyzeCompositeInlineLines(
+        IdCardTextShapeInput ts,
+        double pageHeightMm,
+        out List<IdCardFieldPlanItem> inlineFields,
+        out string staticLabelsJoined)
+    {
+        inlineFields = new List<IdCardFieldPlanItem>();
+        staticLabelsJoined = string.Empty;
+
+        var lines = (ts.Text ?? string.Empty).Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
+        var hasColonPlaceholderLine = false;
+        foreach (var line in lines)
+        {
+            var m = InlineColonLineRegex.Match(line.Trim());
+            if (!m.Success) continue;
+            var rhs = m.Groups[2].Value.Trim();
+            if (!string.IsNullOrEmpty(rhs) && IsPlaceholderValueText(rhs))
+            {
+                hasColonPlaceholderLine = true;
+                break;
+            }
+        }
+
+        if (!hasColonPlaceholderLine) return false;
+
+        // Protect footer lines containing concrete real school/company addresses (not masks).
+        if (ts.YMm >= pageHeightMm * 0.80 && !InlineMaskContentRegex.IsMatch(ts.Text ?? string.Empty))
+        {
+            return false;
+        }
+
+        var lineCount = Math.Max(1, lines.Length);
+        var lineHeightMm = ts.HeightMm / lineCount;
+        var labelLines = new List<string>();
+        IdCardFieldPlanItem? currentInline = null;
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var lineText = lines[i].Trim();
+            if (string.IsNullOrEmpty(lineText)) continue;
+
+            var m = InlineColonLineRegex.Match(lineText);
+            if (m.Success)
+            {
+                var labelPart = m.Groups[1].Value.Trim();
+                var rhsPart = m.Groups[2].Value.Trim();
+                if (!string.IsNullOrEmpty(rhsPart) && IsPlaceholderValueText(rhsPart))
+                {
+                    var keyPlaceholder = NormalizePlaceholderFromLabel(labelPart, out var key, out var valueType);
+                    var colonOffsetFraction = Math.Min(0.65, Math.Max(0.22, (labelPart.Length + 2.0) / Math.Max(8.0, lineText.Length)));
+                    var estX = ts.XMm + ts.WidthMm * colonOffsetFraction;
+                    var estW = Math.Max(8.0, ts.WidthMm - ts.WidthMm * colonOffsetFraction);
+
+                    currentInline = new IdCardFieldPlanItem
+                    {
+                        PageIndex = ts.PageIndex,
+                        ShapeStaticId = ts.StaticId,
+                        ShapeName = ts.Name,
+                        Role = IdCardItemRole.DynamicValue,
+                        Key = key,
+                        Placeholder = keyPlaceholder,
+                        Label = labelPart,
+                        ValueType = valueType,
+                        PairingMode = "inline_key_value",
+                        OriginalText = lineText,
+                        SampleValue = rhsPart,
+                        IsInlineKeyValuePart = true,
+                        InlineLineStart = i,
+                        InlineLineCount = 1,
+                        XMm = estX,
+                        YMm = ts.YMm + i * lineHeightMm,
+                        WidthMm = estW,
+                        HeightMm = lineHeightMm,
+                        Alignment = ts.Alignment,
+                        Font = ts.Font,
+                        SizePt = ts.SizePt,
+                        Bold = ts.Bold,
+                        Italic = ts.Italic,
+                        ColorHex = ts.ColorHex
+                    };
+                    inlineFields.Add(currentInline);
+                    labelLines.Add(labelPart);
+                    continue;
+                }
+            }
+
+            if (currentInline != null && IsPlaceholderValueText(lineText))
+            {
+                currentInline.MultiLine = true;
+                currentInline.InlineLineCount++;
+                currentInline.HeightMm += lineHeightMm;
+                currentInline.SampleValue += " " + lineText;
+            }
+            else
+            {
+                currentInline = null;
+                labelLines.Add(lineText);
+            }
+        }
+
+        staticLabelsJoined = string.Join(" | ", labelLines);
+        return inlineFields.Count > 0;
+    }
+
+    private static IdCardFieldPlanItem CreateDynamicItemFromWholeShape(IdCardTextShapeInput ts, string rawText)
+    {
+        var lineCount = rawText.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n')
+            .Count(l => !string.IsNullOrWhiteSpace(l));
+
+        var item = new IdCardFieldPlanItem
+        {
+            PageIndex = ts.PageIndex,
+            ShapeStaticId = ts.StaticId,
+            ShapeName = ts.Name,
+            Role = IdCardItemRole.DynamicValue,
+            OriginalText = ts.Text,
+            SampleValue = rawText,
+            MultiLine = lineCount > 1,
+            XMm = ts.XMm,
+            YMm = ts.YMm,
+            WidthMm = ts.WidthMm,
+            HeightMm = ts.HeightMm,
+            Alignment = ts.Alignment,
+            Font = ts.Font,
+            SizePt = ts.SizePt,
+            Bold = ts.Bold,
+            Italic = ts.Italic,
+            ColorHex = ts.ColorHex
+        };
+
+        // Handle explicit <<Placeholder>> written directly by designer
+        var explicitMatch = Regex.Match(rawText, "^(?:<<|\\{\\{|\\[)\\s*([^>\\}\\]]+?)\\s*(?:>>|\\}\\}|\\])$");
+        if (explicitMatch.Success)
+        {
+            var inner = explicitMatch.Groups[1].Value.Trim();
+            item.Placeholder = NormalizePlaceholderFromLabel(inner, out var key, out var valType);
+            item.Key = key;
+            item.ValueType = valType;
+            item.Label = inner;
+            item.PairingMode = "explicit_tag";
+        }
+        else if (StandaloneDynamicKeywords.Contains(rawText))
+        {
+            item.Placeholder = NormalizePlaceholderFromLabel(rawText, out var key, out var valType);
+            item.Key = key;
+            item.ValueType = valType;
+            item.Label = rawText;
+            item.PairingMode = "keyword_standalone";
+        }
+
+        return item;
+    }
+
+    private static void PairDynamicFieldsWithLabels(
+        List<IdCardFieldPlanItem> dynamicCandidates,
+        List<IdCardTextShapeInput> candidateLabels,
+        IdCardPhotoSlotPlan photoSlot,
+        IdCardPageAnalysisInput input,
+        HashSet<int> consumedLabelIds)
+    {
+        foreach (var dyn in dynamicCandidates)
+        {
+            if (dyn.IsInlineKeyValuePart || !string.IsNullOrEmpty(dyn.Key)) continue;
+
+            // 1. Look to the LEFT on same baseline/center row (Image 1 style)
+            var horizontalMatch = candidateLabels
+                .Where(lbl => !consumedLabelIds.Contains(lbl.StaticId))
+                .Where(lbl => !IsPurePunctuation(lbl.Text))
+                .Where(lbl => lbl.YMm >= (photoSlot.Found ? photoSlot.YMm - 5.0 : input.PageHeightMm * 0.16))
+                .Where(lbl => lbl.YMm < input.PageHeightMm * 0.88)
+                .Where(lbl => lbl.CenterXMm < dyn.XMm && lbl.RightMm <= dyn.XMm + 8.0)
+                .Where(lbl =>
+                    Math.Abs(lbl.CenterYMm - dyn.CenterYMm) <= Math.Max(lbl.HeightMm, 4.0) * 0.85 ||
+                    Math.Abs(lbl.YMm - dyn.YMm) <= 3.5)
+                .OrderByDescending(lbl => lbl.RightMm)
+                .FirstOrDefault();
+
+            if (horizontalMatch != null)
+            {
+                var cleanLbl = CleanLabelText(horizontalMatch.Text);
+                dyn.Label = cleanLbl;
+                dyn.Placeholder = NormalizePlaceholderFromLabel(cleanLbl, out var key, out var valType);
+                dyn.Key = key;
+                dyn.ValueType = valType;
+                dyn.PairingMode = "horizontal_key_value";
+                consumedLabelIds.Add(horizontalMatch.StaticId);
+                continue;
+            }
+
+            // 2. Look directly ABOVE (Stacked Key-over-Value, Image 2 style)
+            var stackedMatch = candidateLabels
+                .Where(lbl => !consumedLabelIds.Contains(lbl.StaticId))
+                .Where(lbl => !IsPurePunctuation(lbl.Text))
+                .Where(lbl => !StaticFooterIndicators.Contains(CleanLabelText(lbl.Text)))
+                .Where(lbl => lbl.Text.Trim().Length <= 32)
+                .Where(lbl => dyn.YMm - lbl.BottomMm >= -1.8 && dyn.YMm - lbl.BottomMm <= 6.5)
+                .Select(lbl => new
+                {
+                    Label = lbl,
+                    Overlap = HorizontalOverlapMm(lbl.XMm, lbl.RightMm, dyn.XMm, dyn.XMm + dyn.WidthMm),
+                    LeftDiff = Math.Abs(lbl.XMm - dyn.XMm),
+                    CenterDiff = Math.Abs(lbl.CenterXMm - (dyn.XMm + dyn.WidthMm / 2.0)),
+                    VertGap = Math.Abs(dyn.YMm - lbl.BottomMm)
+                })
+                .Where(x => x.Overlap > 0.5 || x.LeftDiff <= 6.0 || x.CenterDiff <= 6.0)
+                .OrderBy(x => x.LeftDiff <= 6.0 ? x.VertGap : x.VertGap + 2.0)
+                .ThenBy(x => x.LeftDiff)
+                .FirstOrDefault();
+
+            if (stackedMatch != null)
+            {
+                var cleanLbl = CleanLabelText(stackedMatch.Label.Text);
+                dyn.Label = cleanLbl;
+                dyn.Placeholder = NormalizePlaceholderFromLabel(cleanLbl, out var key, out var valType);
+                dyn.Key = key;
+                dyn.ValueType = valType;
+                dyn.PairingMode = "stacked_key_above_value";
+                consumedLabelIds.Add(stackedMatch.Label.StaticId);
+                continue;
+            }
+
+            // 3. Unkeyed inference (prominent Name below Photo Frame, date pattern, or phone mask)
+            var isBelowPhoto = photoSlot.Found &&
+                               dyn.YMm >= photoSlot.BottomMm - 2.0 &&
+                               dyn.YMm <= photoSlot.BottomMm + 16.0 &&
+                               !dynamicCandidates.Any(d => d.Key == "name");
+
+            if (isBelowPhoto)
+            {
+                dyn.Key = "name";
+                dyn.Placeholder = "<<Name>>";
+                dyn.Label = "Name";
+                dyn.ValueType = "text";
+                dyn.PairingMode = "inferred_below_photo";
+            }
+            else if (Regex.IsMatch(dyn.SampleValue, "^(?:[Xx]{2}[-/][Xx]{2}[-/][Xx]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4})$"))
+            {
+                dyn.Key = "date";
+                dyn.Placeholder = "<<Date>>";
+                dyn.Label = "Date";
+                dyn.ValueType = "date";
+                dyn.PairingMode = "inferred_date_mask";
+            }
+            else if (Regex.IsMatch(dyn.SampleValue, "^(?:\\+?91[\\s-]?)?[Xx09]{10,}$"))
+            {
+                dyn.Key = "mobile";
+                dyn.Placeholder = "<<Mobile>>";
+                dyn.Label = "Mobile";
+                dyn.ValueType = "phone";
+                dyn.PairingMode = "inferred_phone_mask";
+            }
+            else
+            {
+                dyn.Key = "custom_field";
+                dyn.Placeholder = "<<Field>>";
+                dyn.Label = "Custom Field";
+                dyn.ValueType = "text";
+                dyn.PairingMode = "inferred_unkeyed";
+            }
+        }
+    }
+
+    private static void AssignUniquePlaceholders(List<IdCardFieldPlanItem> dynamicFields)
+    {
+        var usedKeys = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in dynamicFields)
+        {
+            var baseKey = string.IsNullOrWhiteSpace(f.Key) ? "field" : f.Key;
+            var baseTag = string.IsNullOrWhiteSpace(f.Placeholder) ? "<<Field>>" : f.Placeholder;
+
+            if (!usedKeys.TryGetValue(baseKey, out var count))
+            {
+                usedKeys[baseKey] = 1;
+                f.Key = baseKey;
+                f.Placeholder = baseTag;
+            }
+            else
+            {
+                count++;
+                usedKeys[baseKey] = count;
+                f.Key = $"{baseKey}_{count}";
+                f.Placeholder = baseTag.EndsWith(">>", StringComparison.Ordinal)
+                    ? baseTag.Substring(0, baseTag.Length - 2) + count + ">>"
+                    : baseTag + count;
+            }
+        }
+    }
+
+    private static void EvaluateIsIdCardDesign(IdCardPageAnalysisInput input, IdCardTemplatePlan plan)
+    {
+        var score = 0;
+        var w = input.PageWidthMm;
+        var h = input.PageHeightMm;
+        var longSide = Math.Max(w, h);
+        var shortSide = Math.Min(w, h);
+
+        if (shortSide >= 45.0 && shortSide <= 78.0 && longSide >= 72.0 && longSide <= 120.0)
+        {
+            score += 40;
+            plan.DetectionReasons.Add($"{(plan.Orientation == "portrait" ? "Portrait" : "Landscape")} ID card dimensions ({w:0.#} × {h:0.#} mm)");
+        }
+
+        if (plan.PhotoSlot.Found)
+        {
+            score += 25;
+            plan.DetectionReasons.Add($"Photo frame detected ({plan.PhotoSlot.ShapeType})");
+        }
+
+        if (plan.DynamicFields.Count > 0)
+        {
+            score += Math.Min(30, plan.DynamicFields.Count * 8);
+            plan.DetectionReasons.Add($"{plan.DynamicFields.Count} dynamic field(s) mapped");
+        }
+
+        var keywordHits = input.TextShapes.Count(ts =>
+            StaticCardKeywords.Any(kw => (ts.Text ?? string.Empty).IndexOf(kw, StringComparison.OrdinalIgnoreCase) >= 0));
+        if (keywordHits > 0)
+        {
+            score += Math.Min(20, keywordHits * 6);
+        }
+
+        plan.DetectionConfidence = Math.Min(100, score);
+        plan.IsIdCardDetected = score >= 45;
+    }
+
+    private static bool IsPlaceholderValueText(string rawText)
+    {
+        var lines = rawText.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n')
+            .Select(l => l.Trim())
+            .Where(l => l.Length > 0)
+            .ToList();
+
+        if (lines.Count == 0) return false;
+
+        // Every non-empty line must look like placeholder filler (e.g. XXXXX, XX-XX-XXXX, _____, <<Tag>>)
+        return lines.All(l => FillerMaskRegex.IsMatch(l));
+    }
+
+    private static bool IsStandaloneDynamicRoleKeyword(IdCardTextShapeInput ts, double pageHeightMm)
+    {
+        var clean = CleanLabelText(ts.Text);
+        if (!StandaloneDynamicKeywords.Contains(clean)) return false;
+
+        // Ensure top header keywords ("STAFF") aren't hijacked unless listed in StandaloneDynamicKeywords
+        return ts.YMm >= pageHeightMm * 0.25 && ts.YMm <= pageHeightMm * 0.85;
+    }
+
+    private static bool IsCenterInside(IdCardGraphicShapeInput inner, IdCardGraphicShapeInput outer)
+        => inner.CenterXMm >= outer.XMm &&
+           inner.CenterXMm <= outer.RightMm &&
+           inner.CenterYMm >= outer.YMm &&
+           inner.CenterYMm <= outer.BottomMm;
+
+    private static double HorizontalOverlapMm(double aStart, double aEnd, double bStart, double bEnd)
+        => Math.Max(0, Math.Min(aEnd, bEnd) - Math.Max(aStart, bStart));
+
+    private static bool IsPurePunctuation(string? text)
+    {
+        var t = (text ?? string.Empty).Trim();
+        return t == ":" || t == "-" || t == "|" || t == "/";
+    }
+
+    private static string CleanLabelText(string? raw)
+        => Regex.Replace((raw ?? string.Empty).Replace("\r", " ").Replace("\n", " "), "[\\s:]+$", string.Empty).Trim();
+
+    private static bool ContainsAny(string haystack, params string[] needles)
+        => needles.Any(n => haystack.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0);
+
+    private static string SingleLine(string? text)
+        => (text ?? string.Empty).Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ").Trim();
+
+    private static string EscapeJson(string? value)
+    {
+        if (string.IsNullOrEmpty(value)) return string.Empty;
+        var sb = new StringBuilder(value!.Length + 8);
+        foreach (var ch in value)
+        {
+            switch (ch)
+            {
+                case '\\': sb.Append("\\\\"); break;
+                case '"': sb.Append("\\\""); break;
+                case '\b': sb.Append("\\b"); break;
+                case '\f': sb.Append("\\f"); break;
+                case '\n': sb.Append("\\n"); break;
+                case '\r': sb.Append("\\r"); break;
+                case '\t': sb.Append("\\t"); break;
+                default:
+                    if (ch < ' ')
+                    {
+                        sb.Append("\\u").Append(((int)ch).ToString("x4", CultureInfo.InvariantCulture));
+                    }
+                    else
+                    {
+                        sb.Append(ch);
+                    }
+                    break;
+            }
+        }
+        return sb.ToString();
+    }
+}

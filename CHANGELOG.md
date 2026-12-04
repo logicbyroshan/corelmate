@@ -16,6 +16,17 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 18) - Smart ID Card Template Analyzer & PrintFlow PDF/JSON Generator
+
+- **Smart ID Card Detection & PrintFlow v2.0 Analyzer (`IdCardTemplateAnalyzer`)**:
+  - Automatically checks whether the active CorelDRAW page is an ID Card design (`portrait` / `landscape` CR80 proportions, photo frame presence, dynamic mask patterns, card keywords -> `isIdCardDetected`, `detectionConfidence`).
+  - Identifies the **Photo Frame** across shapes (`rectangle`, `roundedRectangle` with corner radius, `ellipse`, `polygon`, `curve`) and detects inner PowerClip or overlapping sample portraits/avatars while excluding top-corner logos and bottom signatures.
+  - Differentiates **Static vs Dynamic** elements across all 3 real designer layouts: inline composite `KEY : XXXX` lines (preserving labels in PDF), separate horizontal `KEY` `[:]` `XXXX` rows (including multi-line `ADDRESS`), stacked `KEY`-over-`VALUE` rows (including 2-column `DATE OF BIRTH` + `DATE OF JOINING`), and unkeyed `XXXX` Name below photo / `DESIGNATION`, while protecting static institution titles and concrete address/phone footers.
+  - Maps normalized keys & tags (`<<Name>>`, `<<Designation>>`, `<<DOB>>`, `<<DOJ>>`, `<<FatherHusbandName>>`, `<<BloodGroup>>`, `<<Mobile>>`, `<<Address>>`, etc.) into a top-left millimeter **PrintFlow v2.0 JSON** schema (`card`, `fontsUsed`, `photoSlot`, `dynamicFields`, `staticElements`).
+- **Non-Destructive `Generate Template` Docker Workflow (`IdCardDockerPanel`, `CorelDrawDockerBridge`)**:
+  - Added interactive **Role** (`DynamicValue` / `StaticKept` / `PhotoFrame`) and **Mapping Tag** (`<<...>>`) overrides directly inside the `IDCard` Docker.
+  - Supports **Clean Empty PDF (Recommended)** (strips dynamic `XXXX`/placeholders and sample portraits while leaving static art & key labels crisp) and **Mapping Tags PDF (`<<Name>>`, ...)** via atomic temporary `BeginCommandGroup` + `PublishToPDF` + immediate `doc.Undo()` so the user's open `.cdr` remains untouched.
+
 ## CorelMate 1.18.1 (Update 17) - Missing Google Fonts Auto-Installer & Pre-Open Curve Docker
 
 - **Dedicated `Fonts` Right-Side WPF Docker (`FontsDockerPanel`, `{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}`)**:
