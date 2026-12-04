@@ -25,7 +25,8 @@ internal sealed class DockerFormatOption
 
 public partial class HindiDockerPanel : UserControl
 {
-    private readonly ConversionEngine _engine = new();
+    private readonly ConversionEngine _fontMapEngine = new(EncodingRegistry.CreateDefault());
+    private readonly ConversionEngine _bilingualEngine = new(EncodingRegistry.CreateWithEnglishPhonetic());
     private readonly HashSet<string> _installedFonts;
     private string? _loadedFontHint;
     private bool _suppressEvents;
@@ -37,9 +38,13 @@ public partial class HindiDockerPanel : UserControl
     {
         _installedFonts = LoadInstalledFonts();
         InitializeComponent();
-        InitializeDropdowns();
+        InitializeDropdowns(preserveSelection: false);
         Loaded += (_, _) => TryLoadCorelSelection(silentIfEmpty: true);
     }
+
+    private bool IsEnglishHindiMode => EnglishHindiModeCheckBox?.IsChecked == true;
+
+    private ConversionEngine ActiveEngine => IsEnglishHindiMode ? _bilingualEngine : _fontMapEngine;
 
     private static HashSet<string> LoadInstalledFonts()
     {
@@ -62,39 +67,101 @@ public partial class HindiDockerPanel : UserControl
         return set;
     }
 
-    private void InitializeDropdowns()
+    private void InitializeDropdowns(bool preserveSelection)
     {
+        var prevSrc = SourceFormatCombo.SelectedValue as string;
+        var prevDst = DestinationFormatCombo.SelectedValue as string;
+
         _suppressEvents = true;
 
-        var sourceItems = new List<DockerFormatOption>
-        {
-            new("auto", "Auto Detect")
-        };
+        var sourceItems = new List<DockerFormatOption>();
         var destItems = new List<DockerFormatOption>();
 
-        foreach (var profile in _engine.Registry.GetAllProfiles())
+        if (IsEnglishHindiMode)
         {
-            if (profile.VerificationStatus == VerificationStatus.UnverifiedUnsupported)
+            sourceItems.Add(new DockerFormatOption(EnglishPhoneticProfile.ProfileId, "English (Phonetic)"));
+            sourceItems.Add(new DockerFormatOption("auto", "Auto Detect (Hindi)"));
+            foreach (var profile in _bilingualEngine.Registry.GetAllProfiles())
             {
-                continue;
+                if (profile.Id == EnglishPhoneticProfile.ProfileId || profile.VerificationStatus == VerificationStatus.UnverifiedUnsupported)
+                {
+                    continue;
+                }
+
+                if (profile.SupportsDecode)
+                {
+                    sourceItems.Add(new DockerFormatOption(profile.Id, profile.DisplayName));
+                }
+
+                if (profile.SupportsEncode)
+                {
+                    destItems.Add(new DockerFormatOption(profile.Id, profile.DisplayName));
+                }
+            }
+            destItems.Add(new DockerFormatOption(EnglishPhoneticProfile.ProfileId, "English (Phonetic)"));
+
+            SourceFormatCombo.ItemsSource = sourceItems;
+            DestinationFormatCombo.ItemsSource = destItems;
+
+            var inputText = InputTextBox?.Text ?? string.Empty;
+            var hasDevanagari = inputText.Any(UnicodeNormalizer.IsDevanagariChar);
+            var hintHindiProfile = !string.IsNullOrWhiteSpace(_loadedFontHint)
+                ? _bilingualEngine.Registry.FindByFontName(_loadedFontHint!)
+                : null;
+            if (hintHindiProfile?.Id == EnglishPhoneticProfile.ProfileId)
+            {
+                hintHindiProfile = null;
             }
 
-            if (profile.SupportsDecode)
+            if (hasDevanagari)
             {
-                sourceItems.Add(new DockerFormatOption(profile.Id, profile.DisplayName));
+                SourceFormatCombo.SelectedValue = UnicodeDevanagariProfile.ProfileId;
+                DestinationFormatCombo.SelectedValue = EnglishPhoneticProfile.ProfileId;
             }
-
-            if (profile.SupportsEncode)
+            else if (hintHindiProfile != null)
             {
-                destItems.Add(new DockerFormatOption(profile.Id, profile.DisplayName));
+                SourceFormatCombo.SelectedValue = hintHindiProfile.Id;
+                DestinationFormatCombo.SelectedValue = EnglishPhoneticProfile.ProfileId;
+            }
+            else
+            {
+                SourceFormatCombo.SelectedValue = EnglishPhoneticProfile.ProfileId;
+                DestinationFormatCombo.SelectedValue = preserveSelection && destItems.Any(d => d.Id == prevDst) && prevDst != EnglishPhoneticProfile.ProfileId
+                    ? prevDst
+                    : UnicodeDevanagariProfile.ProfileId;
             }
         }
+        else
+        {
+            sourceItems.Add(new DockerFormatOption("auto", "Auto Detect"));
+            foreach (var profile in _fontMapEngine.Registry.GetAllProfiles())
+            {
+                if (profile.VerificationStatus == VerificationStatus.UnverifiedUnsupported)
+                {
+                    continue;
+                }
 
-        SourceFormatCombo.ItemsSource = sourceItems;
-        SourceFormatCombo.SelectedValue = "auto";
+                if (profile.SupportsDecode)
+                {
+                    sourceItems.Add(new DockerFormatOption(profile.Id, profile.DisplayName));
+                }
 
-        DestinationFormatCombo.ItemsSource = destItems;
-        DestinationFormatCombo.SelectedValue = UnicodeDevanagariProfile.ProfileId;
+                if (profile.SupportsEncode)
+                {
+                    destItems.Add(new DockerFormatOption(profile.Id, profile.DisplayName));
+                }
+            }
+
+            SourceFormatCombo.ItemsSource = sourceItems;
+            DestinationFormatCombo.ItemsSource = destItems;
+
+            SourceFormatCombo.SelectedValue = preserveSelection && sourceItems.Any(s => s.Id == prevSrc)
+                ? prevSrc
+                : "auto";
+            DestinationFormatCombo.SelectedValue = preserveSelection && destItems.Any(d => d.Id == prevDst)
+                ? prevDst
+                : UnicodeDevanagariProfile.ProfileId;
+        }
 
         _suppressEvents = false;
         PopulateDestinationFonts();
@@ -104,7 +171,7 @@ public partial class HindiDockerPanel : UserControl
     private void PopulateDestinationFonts()
     {
         var destId = DestinationFormatCombo.SelectedValue as string ?? UnicodeDevanagariProfile.ProfileId;
-        var profile = _engine.Registry.GetById(destId);
+        var profile = ActiveEngine.Registry.GetById(destId);
         if (profile == null) return;
 
         var presets = new List<string>(profile.FontPresets);
@@ -143,7 +210,14 @@ public partial class HindiDockerPanel : UserControl
     private void UpdateOutputFontPreview()
     {
         if (OutputTextBox == null) return;
+        var destId = DestinationFormatCombo.SelectedValue as string ?? UnicodeDevanagariProfile.ProfileId;
         var fontName = (DestinationFontCombo.Text ?? string.Empty).Trim();
+
+        if (destId == EnglishPhoneticProfile.ProfileId)
+        {
+            OutputTextBox.FontFamily = new FontFamily("Segoe UI");
+            return;
+        }
 
         if (PreviewTargetFontCheck.IsChecked == true &&
             !string.IsNullOrWhiteSpace(fontName) &&
@@ -178,20 +252,13 @@ public partial class HindiDockerPanel : UserControl
 
         _loadedFontHint = distinctFonts.Count == 1 ? distinctFonts[0] : null;
 
-        _suppressEvents = true;
+        string loadedText;
         if (snapshot.TextObjects.Count == 1)
         {
             var obj = snapshot.TextObjects[0];
-            InputTextBox.Text = obj.OriginalText;
+            loadedText = obj.OriginalText;
             var fontDisplay = string.IsNullOrWhiteSpace(obj.FontName) ? "Unknown" : obj.FontName;
             SelectionStatusText.Text = $"{obj.Name} ({fontDisplay})";
-            SelectionStatusText.ToolTip = SelectionStatusText.Text;
-
-            var byFont = _engine.Registry.FindByFontName(obj.FontName);
-            if (byFont != null && byFont.VerificationStatus != VerificationStatus.UnverifiedUnsupported)
-            {
-                SourceFormatCombo.SelectedValue = byFont.Id;
-            }
         }
         else
         {
@@ -202,13 +269,58 @@ public partial class HindiDockerPanel : UserControl
                 sb.Append(snapshot.TextObjects[i].OriginalText);
             }
 
-            InputTextBox.Text = sb.ToString();
+            loadedText = sb.ToString();
             var fontList = distinctFonts.Count > 0 ? string.Join(", ", distinctFonts.Take(2)) : "Mixed";
             SelectionStatusText.Text = $"{snapshot.TextObjects.Count} items ({fontList})";
-            SelectionStatusText.ToolTip = SelectionStatusText.Text;
+        }
+        SelectionStatusText.ToolTip = SelectionStatusText.Text;
+
+        _suppressEvents = true;
+        InputTextBox.Text = loadedText;
+
+        var matchedHindiProfile = !string.IsNullOrWhiteSpace(_loadedFontHint)
+            ? _fontMapEngine.Registry.FindByFontName(_loadedFontHint!)
+            : null;
+        var hasDevanagari = loadedText.Any(UnicodeNormalizer.IsDevanagariChar);
+
+        if (IsEnglishHindiMode)
+        {
+            if (hasDevanagari)
+            {
+                SourceFormatCombo.SelectedValue = UnicodeDevanagariProfile.ProfileId;
+                if (DestinationFormatCombo.SelectedValue as string == UnicodeDevanagariProfile.ProfileId)
+                {
+                    DestinationFormatCombo.SelectedValue = EnglishPhoneticProfile.ProfileId;
+                }
+            }
+            else if (matchedHindiProfile != null && matchedHindiProfile.VerificationStatus != VerificationStatus.UnverifiedUnsupported)
+            {
+                SourceFormatCombo.SelectedValue = matchedHindiProfile.Id;
+                if (DestinationFormatCombo.SelectedValue as string == matchedHindiProfile.Id)
+                {
+                    DestinationFormatCombo.SelectedValue = EnglishPhoneticProfile.ProfileId;
+                }
+            }
+            else
+            {
+                SourceFormatCombo.SelectedValue = EnglishPhoneticProfile.ProfileId;
+                if (DestinationFormatCombo.SelectedValue as string == EnglishPhoneticProfile.ProfileId)
+                {
+                    DestinationFormatCombo.SelectedValue = UnicodeDevanagariProfile.ProfileId;
+                }
+            }
+        }
+        else if (matchedHindiProfile != null && matchedHindiProfile.VerificationStatus != VerificationStatus.UnverifiedUnsupported)
+        {
+            SourceFormatCombo.SelectedValue = matchedHindiProfile.Id;
+        }
+        else if (hasDevanagari)
+        {
+            SourceFormatCombo.SelectedValue = UnicodeDevanagariProfile.ProfileId;
         }
 
         _suppressEvents = false;
+        PopulateDestinationFonts();
         UpdateCounts();
         RunConversion(allowUncertainAutoDetect: false, interactivePrompt: false);
     }
@@ -228,14 +340,17 @@ public partial class HindiDockerPanel : UserControl
         {
             OutputTextBox.Text = string.Empty;
             UpdateCounts();
-            SetStatus("normal", "Ready — supports Unicode, Kruti Dev 010, DevLys 010, Shree Dev 0714, and Shree Lipi.");
+            SetStatus("normal", IsEnglishHindiMode
+                ? "English ↔ Hindi mode — type English/Hinglish → Unicode/Font, or Hindi → English."
+                : "Font Map mode — supports Unicode, Kruti Dev 010, DevLys 010, Shree Dev 0714, Shree Lipi.");
             return;
         }
 
+        var engine = ActiveEngine;
         var srcId = SourceFormatCombo.SelectedValue as string ?? "auto";
         var dstId = DestinationFormatCombo.SelectedValue as string ?? UnicodeDevanagariProfile.ProfileId;
 
-        var res = _engine.Convert(new ConversionRequest
+        var res = engine.Convert(new ConversionRequest
         {
             InputText = input,
             SourceProfileId = srcId,
@@ -246,7 +361,7 @@ public partial class HindiDockerPanel : UserControl
 
         if (!res.Success && res.Report.Issues.Any(i => i.Code == "AUTO_DETECT_AMBIGUOUS"))
         {
-            var previewRes = _engine.Convert(new ConversionRequest
+            var previewRes = engine.Convert(new ConversionRequest
             {
                 InputText = input,
                 SourceProfileId = srcId,
@@ -277,13 +392,13 @@ public partial class HindiDockerPanel : UserControl
                 UpdateCounts();
                 UpdateOutputFontPreview();
 
-                var topName = _engine.Registry.GetById(previewRes.ResolvedSourceProfileId)?.DisplayName ?? previewRes.ResolvedSourceProfileId;
-                var targetName = _engine.Registry.GetById(previewRes.ResolvedDestinationProfileId)?.DisplayName ?? previewRes.ResolvedDestinationProfileId;
+                var topName = engine.Registry.GetById(previewRes.ResolvedSourceProfileId)?.DisplayName ?? previewRes.ResolvedSourceProfileId;
+                var targetName = engine.Registry.GetById(previewRes.ResolvedDestinationProfileId)?.DisplayName ?? previewRes.ResolvedDestinationProfileId;
                 SetStatus("warning", $"Preview ({topName} → {targetName}) — pick exact 'From' before applying.");
                 return;
             }
 
-            SetStatus("warning", "Select exact 'From' encoding (Kruti Dev 010, DevLys 010, Shree Dev 0714, Shree Lipi, Unicode).");
+            SetStatus("warning", "Select exact 'From' encoding.");
             return;
         }
 
@@ -297,13 +412,17 @@ public partial class HindiDockerPanel : UserControl
             return;
         }
 
-        var srcName = _engine.Registry.GetById(res.ResolvedSourceProfileId)?.DisplayName ?? res.ResolvedSourceProfileId;
-        var dstName = _engine.Registry.GetById(res.ResolvedDestinationProfileId)?.DisplayName ?? res.ResolvedDestinationProfileId;
+        var srcName = engine.Registry.GetById(res.ResolvedSourceProfileId)?.DisplayName ?? res.ResolvedSourceProfileId;
+        var dstName = engine.Registry.GetById(res.ResolvedDestinationProfileId)?.DisplayName ?? res.ResolvedDestinationProfileId;
 
         if (res.Report.HasWarnings)
         {
             var detail = string.Join(" • ", res.Report.Issues.Select(i => i.Message));
             SetStatus("warning", $"{srcName} → {dstName} ({res.Report.UnmappedCharacterCount} unmapped) — {detail}", detail);
+        }
+        else if (srcId == EnglishPhoneticProfile.ProfileId && dstId != UnicodeDevanagariProfile.ProfileId && dstId != EnglishPhoneticProfile.ProfileId && !string.IsNullOrWhiteSpace(res.CanonicalUnicode))
+        {
+            SetStatus("success", $"Hindi: {Truncate(res.CanonicalUnicode.Replace("\r", " ").Replace("\n", " "), 36)} → {dstName}", res.CanonicalUnicode);
         }
         else
         {
@@ -325,6 +444,23 @@ public partial class HindiDockerPanel : UserControl
         };
     }
 
+    private void ModeCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, FontMapModeCheckBox))
+        {
+            FontMapModeCheckBox.IsChecked = true;
+            EnglishHindiModeCheckBox.IsChecked = false;
+        }
+        else
+        {
+            EnglishHindiModeCheckBox.IsChecked = true;
+            FontMapModeCheckBox.IsChecked = false;
+        }
+
+        InitializeDropdowns(preserveSelection: true);
+        RunConversion(allowUncertainAutoDetect: false, interactivePrompt: false);
+    }
+
     private void LoadSelectionButton_Click(object sender, RoutedEventArgs e)
         => TryLoadCorelSelection(silentIfEmpty: false);
 
@@ -333,17 +469,18 @@ public partial class HindiDockerPanel : UserControl
 
     private void SwapButton_Click(object sender, RoutedEventArgs e)
     {
+        var engine = ActiveEngine;
         var currentSrc = SourceFormatCombo.SelectedValue as string ?? "auto";
         var currentDst = DestinationFormatCombo.SelectedValue as string ?? UnicodeDevanagariProfile.ProfileId;
-        var srcProfile = _engine.Registry.GetById(currentSrc);
+        var srcProfile = engine.Registry.GetById(currentSrc);
 
         _suppressEvents = true;
         if (string.Equals(currentSrc, "auto", StringComparison.OrdinalIgnoreCase) || srcProfile == null || !srcProfile.SupportsEncode)
         {
             SourceFormatCombo.SelectedValue = currentDst;
-            DestinationFormatCombo.SelectedValue = string.Equals(currentDst, UnicodeDevanagariProfile.ProfileId, StringComparison.OrdinalIgnoreCase)
-                ? KrutiDev010Profile.ProfileId
-                : UnicodeDevanagariProfile.ProfileId;
+            DestinationFormatCombo.SelectedValue = IsEnglishHindiMode
+                ? (currentDst == EnglishPhoneticProfile.ProfileId ? UnicodeDevanagariProfile.ProfileId : EnglishPhoneticProfile.ProfileId)
+                : (currentDst == UnicodeDevanagariProfile.ProfileId ? KrutiDev010Profile.ProfileId : UnicodeDevanagariProfile.ProfileId);
         }
         else
         {
@@ -402,23 +539,24 @@ public partial class HindiDockerPanel : UserControl
             return;
         }
 
+        var engine = ActiveEngine;
         var srcId = SourceFormatCombo.SelectedValue as string ?? "auto";
         var dstId = DestinationFormatCombo.SelectedValue as string ?? UnicodeDevanagariProfile.ProfileId;
         var dstFont = (DestinationFontCombo.Text ?? string.Empty).Trim();
         var allowUncertainApply = false;
 
         var previewItems = CorelDrawDockerBridge.BuildConversionPreview(
-            _engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: false);
+            engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: false);
         var readyCount = previewItems.Count(p => p.CanApply);
 
         if (readyCount == 0 && string.Equals(srcId, "auto", StringComparison.OrdinalIgnoreCase))
         {
             var uncertainItems = CorelDrawDockerBridge.BuildConversionPreview(
-                _engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: true);
+                engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: true);
             if (uncertainItems.Any(p => p.CanApply))
             {
                 var topId = uncertainItems.First(p => p.CanApply).ResolvedSourceProfileId;
-                var topName = _engine.Registry.GetById(topId)?.DisplayName ?? topId;
+                var topName = engine.Registry.GetById(topId)?.DisplayName ?? topId;
                 var ask = MessageBox.Show(
                     $"Auto Detect matched '{topName}', though multiple legacy layouts share keys.\n\nApply using '{topName}'?",
                     "Confirm Source Format",
@@ -448,7 +586,7 @@ public partial class HindiDockerPanel : UserControl
             : null;
 
         var result = CorelDrawDockerBridge.ApplyConvertedTextToSelection(
-            _engine, srcId, dstId, dstFont, singleOverride, allowUncertainApply);
+            engine, srcId, dstId, dstFont, singleOverride, allowUncertainApply);
 
         if (result.Success)
         {
@@ -505,4 +643,7 @@ public partial class HindiDockerPanel : UserControl
 
     private void PreviewTargetFontCheck_Changed(object sender, RoutedEventArgs e)
         => UpdateOutputFontPreview();
+
+    private static string Truncate(string s, int maxLen)
+        => s.Length <= maxLen ? s : s.Substring(0, maxLen - 1) + "…";
 }

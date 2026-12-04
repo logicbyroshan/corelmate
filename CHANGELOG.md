@@ -16,6 +16,14 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 14) - Dual-Mode Hindi Docker Checkboxes & Bidirectional Sanscript/Hinglish Engine
+
+- **2 Mode Checkboxes (`HindiDockerPanel`)**:
+  - **`Hindi Font Map` (Default)**: Strictly converts between the 5 verified Hindi font systems (`Unicode Hindi (Devanagari)`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) so words keep their exact Hindi meaning across font encodings (`रोशन डामोर` ↔ `jks'ku Mkeksj` ↔ `amoeZ S>m_moa` ↔ `am{eZ S>m_m{a`).
+  - **`English ↔ Hindi`**: Bidirectional mode letting users type or load English/Hinglish text to auto-convert into Unicode Hindi and chain into any target font map (e.g. `roshan damor` → `रोशन डामोर` → `DevLys 010`), or convert Unicode/legacy Hindi text back into readable Romanized English.
+- **Bidirectional Offline Transliteration Engine (`EnglishPhoneticProfile`, `ConversionEngine`)**:
+  - Upgraded to bidirectional Sanscript/ITRANS + Hinglish transliteration with Title-Case guard (`Roshan Damor`, `Anil Patel`), vocalic `ri`/`rri` handling (`priya` → `प्रिया`), Hindi schwa deletion (`रोशन डामोर` → `roshan damor`, `प्रकाश` → `prakash`, `सरकार` → `sarkar`), and curated DTP lexicon, registered separately via `EncodingRegistry.CreateWithEnglishPhonetic()` so `AutoDetector` in Font Map mode never misclassifies legacy Remington text.
+
 ## CorelMate 1.18.1 (Update 13) - Native CorelDRAW Right-Side Dockers (Hindi & IDCard) & Single-Word Menus
 
 - **Native Right-Side WPF Dockers (`CorelMate.UI`)**:

@@ -378,7 +378,99 @@ public static class HindiConverterTests
             throw new InvalidOperationException("Colon in Unicode->KrutiDev must map safely to '%' with ambiguity warning instead of rendering as रू.");
         }
 
-        Console.WriteLine($"All Universal Hindi Converter 5-profile tests passed ({HindiTestVectors.All.Count} vectors + verified TTF glyph fixes + ShreeDev/ShreeLipi round-trips + legacy-to-legacy + ambiguity guards).");
+        // 9. Font Map Meaning Preservation ("रोशन डामोर") + Bidirectional English <-> Hindi Transliteration Mode
+        var roshanUnicode = "रोशन डामोर";
+        foreach (var profileId in new[]
+        {
+            DevLys010Profile.ProfileId,
+            KrutiDev010Profile.ProfileId,
+            ShreeDev0714Profile.ProfileId,
+            ShreeLipiProfile.ProfileId
+        })
+        {
+            var encoded = engine.Convert(new ConversionRequest
+            {
+                InputText = roshanUnicode,
+                SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+                DestinationProfileId = profileId
+            });
+            var decoded = engine.Convert(new ConversionRequest
+            {
+                InputText = encoded.OutputText,
+                SourceProfileId = profileId,
+                DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+            });
+            AssertEqual($"Roshan Damor roundtrip via {profileId}", roshanUnicode, decoded.OutputText);
+        }
+
+        var bilingualEngine = new ConversionEngine(EncodingRegistry.CreateWithEnglishPhonetic());
+
+        // AutoDetector in bilingual registry must STILL never hijack Arial Remington input ('jks') as English!
+        var detBilingualArial = bilingualEngine.Detector.Detect("jks", "Arial");
+        if (detBilingualArial.RecommendedProfileId == EnglishPhoneticProfile.ProfileId)
+            throw new InvalidOperationException("AutoDetector must not falsely classify legacy Remington text as English when font hint is Arial.");
+
+        // English -> Unicode Hindi (Title Case, Lexicon, Clusters, Sanscript/ITRANS)
+        AssertEqual("English 'roshan damor' -> Unicode", "रोशन डामोर", bilingualEngine.Convert(new ConversionRequest
+        {
+            InputText = "roshan damor",
+            SourceProfileId = EnglishPhoneticProfile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText);
+
+        AssertEqual("English Title Case 'Roshan Damor' -> Unicode", "रोशन डामोर", bilingualEngine.Convert(new ConversionRequest
+        {
+            InputText = "Roshan Damor",
+            SourceProfileId = EnglishPhoneticProfile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText);
+
+        AssertEqual("English Title Case 'Anil Patel' -> Unicode", "अनिल पटेल", bilingualEngine.Convert(new ConversionRequest
+        {
+            InputText = "Anil Patel",
+            SourceProfileId = EnglishPhoneticProfile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText);
+
+        AssertEqual("English 'priya sharma' -> Unicode", "प्रिया शर्मा", bilingualEngine.Convert(new ConversionRequest
+        {
+            InputText = "priya sharma",
+            SourceProfileId = EnglishPhoneticProfile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText);
+
+        // English -> Unicode -> Legacy Font Map chaining
+        var engToDevLys = bilingualEngine.Convert(new ConversionRequest
+        {
+            InputText = "roshan damor",
+            SourceProfileId = EnglishPhoneticProfile.ProfileId,
+            DestinationProfileId = DevLys010Profile.ProfileId
+        });
+        AssertEqual("English 'roshan damor' -> DevLys010 'jks'ku Mkeksj'", "jks'ku Mkeksj", engToDevLys.OutputText);
+
+        // Hindi (Unicode & Legacy) -> English Romanization with Hindi schwa deletion
+        AssertEqual("Unicode 'रोशन डामोर' -> English 'roshan damor'", "roshan damor", bilingualEngine.Convert(new ConversionRequest
+        {
+            InputText = "रोशन डामोर",
+            SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+            DestinationProfileId = EnglishPhoneticProfile.ProfileId
+        }).OutputText);
+
+        AssertEqual("Unicode 'नमस्ते भारत सरकार प्रकाश कमल' -> English", "namaste bharat sarkar prakash kamal", bilingualEngine.Convert(new ConversionRequest
+        {
+            InputText = "नमस्ते भारत सरकार प्रकाश कमल",
+            SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+            DestinationProfileId = EnglishPhoneticProfile.ProfileId
+        }).OutputText);
+
+        AssertEqual("DevLys010 'jks'ku Mkeksj' -> English 'roshan damor'", "roshan damor", bilingualEngine.Convert(new ConversionRequest
+        {
+            InputText = "jks'ku Mkeksj",
+            SourceProfileId = DevLys010Profile.ProfileId,
+            DestinationProfileId = EnglishPhoneticProfile.ProfileId
+        }).OutputText);
+
+        Console.WriteLine($"All Universal Hindi Converter 5-profile + Bidirectional English<->Hindi tests passed ({HindiTestVectors.All.Count} vectors + verified TTF glyph fixes + ShreeDev/ShreeLipi round-trips + legacy-to-legacy + bilingual transliteration).");
     }
 
     private static void AssertEqual(string label, string expected, string actual)

@@ -385,3 +385,21 @@ What changed:
 Testing performed: Release build passed (0 warnings, 0 errors); `CorelMate.Tests` + `HindiConverterTests` passed; STA WPF smoke test passed for `HindiDockerPanel` and `IdCardDockerPanel`; `Install-Dev.ps1` deployed runtime binaries and patched workspace XML. Live CorelDRAW visual/COM test deferred until user closes and restarts running CorelDRAW.
 
 Follow-up: Re-run `scripts\Install-Dev.ps1` with CorelDRAW closed if CorelDRAW overwrites `_default.cdws` on exit, verify visually in CorelDRAW 2026, and re-save `assets/gms/CorelMate.gms` if GMS fallback macro needs `ToggleHindiDocker`/`ToggleIdCardDocker`.
+
+## 2026-12-04: Dual-Mode Hindi Docker Checkboxes & Bidirectional English-Hindi Transliteration
+
+Task: Add 2 mode checkboxes in the Hindi Docker (`Hindi Font Map` as default + `English ↔ Hindi` bidirectional mode) backed by a lightweight open-source-style Sanscript/ITRANS + Hindi schwa-deletion engine working cleanly for both typed text and CorelDRAW selection.
+
+Reason: Designers need Font Map mode by default so legacy Hindi conversions retain exact meaning across DevLys/Kruti/Shree fonts without Arial misdetection, plus an explicit mode to convert English/Hinglish -> Unicode Hindi -> DevLys/etc. and Hindi -> English.
+
+Files/areas affected: `src/CorelMate.HindiConverter/Profiles/EnglishPhoneticProfile.cs`, `src/CorelMate.HindiConverter/Core/EncodingRegistry.cs`, `src/CorelMate.HindiConverter/Core/ConversionEngine.cs`, `src/CorelMate.HindiConverter/Core/AutoDetector.cs`, `src/CorelMate.UI/HindiDockerPanel.*`, `tests/CorelMate.Tests/HindiConverterTests.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+- Upgraded `EnglishPhoneticProfile` with bidirectional Sanscript/ITRANS + natural Hinglish transliteration, Title-Case handling, vocalic `ri` context fix, DTP lexicon, and Devanagari -> Roman Hindi schwa deletion (`SupportsDecode = true`, `SupportsEncode = true`).
+- Added `EncodingRegistry.CreateWithEnglishPhonetic()` and excluded `english_phonetic` from `AutoDetector` font/legacy guessing so `Hindi Font Map` auto-detection remains pure.
+- Added `FontMapModeCheckBox` (default checked) and `EnglishHindiModeCheckBox` to `HindiDockerPanel` supporting both typed input and selected CorelDRAW objects.
+- Added automated round-trip and bilingual tests in `HindiConverterTests.cs`.
+
+Testing performed: Release solution build, `CorelMate.Tests` + `HindiConverterTests`, STA WPF smoke check, and local deployment via `Install-Dev.ps1`.
+
+Follow-up: Re-run `scripts\Install-Dev.ps1` with CorelDRAW closed if CorelDRAW is currently running, then merge via PR.

@@ -21,6 +21,13 @@ public sealed class EncodingRegistry
         return registry;
     }
 
+    public static EncodingRegistry CreateWithEnglishPhonetic()
+    {
+        var registry = CreateDefault();
+        registry.Register(EnglishPhoneticProfile.Create());
+        return registry;
+    }
+
     public void Register(EncodingProfile profile)
     {
         if (profile == null) throw new ArgumentNullException(nameof(profile));

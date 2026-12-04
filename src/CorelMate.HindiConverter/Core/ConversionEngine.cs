@@ -151,9 +151,20 @@ public sealed class ConversionEngine
         result.CanonicalUnicode = canonical;
 
         // 5. Encode Canonical Unicode -> Destination Format
-        var output = destinationProfile.IsUnicode
-            ? canonical
-            : EncodeFromCanonicalUnicode(canonical, destinationProfile, report);
+        string output;
+        if (string.Equals(destinationProfile.Id, Profiles.EnglishPhoneticProfile.ProfileId, StringComparison.OrdinalIgnoreCase))
+        {
+            output = Profiles.EnglishPhoneticProfile.TransliterateFromUnicode(canonical, out var romTokens);
+            report.MappedTokenCount += romTokens;
+        }
+        else if (destinationProfile.IsUnicode)
+        {
+            output = canonical;
+        }
+        else
+        {
+            output = EncodeFromCanonicalUnicode(canonical, destinationProfile, report);
+        }
 
         // 6. Validate Converted Text
         ValidationEngine.ValidateOutput(canonical, output, destinationProfile, report);
