@@ -421,3 +421,20 @@ What changed:
 Testing performed: Release build, full `CorelMate.Tests` + `HindiConverterTests`, STA WPF suggestion bar E2E test, and local deployment via `Install-Dev.ps1`.
 
 Follow-up: Re-run `Install-Dev.ps1` with CorelDRAW closed if CorelDRAW is open, then merge via PR.
+
+## 2026-12-04: Right-Tray '+' Dockers Menu Divider + Entries
+
+Task: Add a separator divider followed by `IDCard` and `Hindi` at the bottom of CorelDRAW's right-tray `+` Dockers popup list.
+
+Reason: Screenshot `media_1796381403131_b1352fa3.jpg` showed `Hindi` active on the right tray while the `+` popup list did not yet list `IDCard` and `Hindi` after `Learn`.
+
+Files/areas affected: `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+- Identified CorelDRAW's `+` Dockers commandBar GUID `3eaa9bbe-28fd-4672-9128-02974ee96332` (`nonLocalizableName="Dockers"`) from `DrawUI.xml` and `_default.cdws`.
+- Appended `SeparatorItemGuid` (`266435b4-6e53-460f-9fa7-f45be187d400`) + `CmdIdCardDockerGuid` (`IDCard`) + `CmdHindiConverterModalGuid` (`Hindi`) at the bottom of `3eaa9bbe-28fd-4672-9128-02974ee96332` in both `CorelWorkspacePatcher` and `CorelMenuIntegration` (`UserDraw.xslt`).
+- Updated XML assertions in `tests/CorelMate.Tests/Program.cs`.
+
+Testing performed: Release build, full `CorelMate.Tests` + `HindiConverterTests`, and local installation via `Install-Dev.ps1`.
+
+Follow-up: Re-run `Install-Dev.ps1` with CorelDRAW closed if running CorelDRAW held DLL/workspace locks, then merge via PR.

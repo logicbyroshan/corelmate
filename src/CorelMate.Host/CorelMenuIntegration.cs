@@ -145,6 +145,20 @@ public static class CorelMenuIntegration
     </xsl:if>
     <xsl:copy-of select="".""/>
   </xsl:template>
+
+  <!-- Append separator + IDCard + Hindi to the bottom of the right-tray '+' Dockers list (3eaa9bbe-28fd-4672-9128-02974ee96332) -->
+  <xsl:template match=""//commandBarData[@guid='3eaa9bbe-28fd-4672-9128-02974ee96332']/menu"">
+    <xsl:copy>
+      <xsl:apply-templates select=""node()|@*""/>
+      <xsl:if test=""not(./item[@guidRef='a63f9c4c-cmd-midcd-3a15c783d5e5'])"">
+        <item guidRef=""266435b4-6e53-460f-9fa7-f45be187d400""/>
+        <item guidRef=""a63f9c4c-cmd-midcd-3a15c783d5e5""/>
+      </xsl:if>
+      <xsl:if test=""not(./item[@guidRef='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
+        <item guidRef=""a63f9c4c-cmd-mhind-3a15c783d5e4""/>
+      </xsl:if>
+    </xsl:copy>
+  </xsl:template>
 </xsl:stylesheet>";
     }
 
