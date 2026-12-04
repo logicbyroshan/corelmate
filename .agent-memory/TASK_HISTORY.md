@@ -1,5 +1,15 @@
 # Task History
 
+## 2026-12-04: Align `/v1/systemone` Schema with `jaredpalmer/kev` & Add `Start-DecisionAI.ps1`
+
+Task: Set up local Decision AI (`jaredpalmer/kev-0.8b`) on this PC and align `SystemOneSchema` wire format with `kev/api.py` and `kev/serve.py`.
+
+Files/areas affected: `src/CorelMate.Core/SystemOneSchema.cs`, `scripts/Start-DecisionAI.ps1`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+1. Updated `SystemOneSchema` `noul` payload to `criteria` and added scalar `"noul"` + winning option `probabilities[choice]` extraction matching `kev/api.py`.
+2. Cloned `jaredpalmer/kev` into `%LOCALAPPDATA%\CorelMate\kev` and added `scripts/Start-DecisionAI.ps1` to launch local CPU inference on port `8000`.
+
 ## 2026-12-04: IDCard Predictability, Clean UI (Hidden Advanced), `+ Add Sel` / `Update`, Always-Latest Reset
 
 Task: Fix missed real-sample fields, prevent keys from ever being classified as dynamic values or fields appearing twice, add `+ Add Sel` and `Update`, clear stale state so the Docker always works on the latest page, gate actions cleanly behind checkboxes, and declutter the main IDCard UI by tucking API/Decision AI settings under a collapsed `Advanced` expander.

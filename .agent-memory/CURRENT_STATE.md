@@ -104,3 +104,5 @@ Updated 2026-09-16 during bootstrap.
     - Added optional `/v1/systemone` integration (`kev-0.8b` default for CPU/16GB hardware, `h2o-lightning-4b`, `kev-4b`, `jev-latest`, `pplx-decider-v1.2`) and **`AI Decide`** button inside `IdCardDockerPanel` to classify photo frames, static headers/footers, and real sample field values (`docs/SYSTEMONE_AI.md`).
   - Clean IDCard Docker UX, `+ Add Sel` / `Update`, Checkbox Gating & Key-vs-Value Predictability:
     - Added real-sample value promotion beside/below known keys, strict 1-to-1 shape/key uniqueness, Key-never-Value locks, `+ Add Sel` capture from CorelDRAW selection, fresh context reset on page/doc changes, checkbox-gated PDF/confirm actions, and collapsed `Advanced (PrintFlow / Decision AI)` section.
+  - Kev `/v1/systemone` Wire Alignment & Local Runner (`SystemOneSchema`, `scripts/Start-DecisionAI.ps1`):
+    - Aligned `noul` `criteria` + scalar `noul` response parsing and `probabilities[choice]` extraction with `jaredpalmer/kev` (`kev.api` / `kev.serve`), and added `scripts/Start-DecisionAI.ps1` to launch local `kev-0.8b` CPU inference on `localhost:8000`.
