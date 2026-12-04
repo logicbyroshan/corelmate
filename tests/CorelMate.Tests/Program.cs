@@ -535,6 +535,23 @@ try
 	{
 		throw new InvalidOperationException("PrintFlow API envelope JSON construction failed.");
 	}
+
+	// 15. Regression Tests: Photo Frame inside Group (Ancestor Exclusion) + STAFF Banner Protection
+	var groupedPhotoInput = new IdCardPageAnalysisInput { DocumentName = "GroupedPhotoTest", PageIndex = 1, PageWidthMm = 54.0, PageHeightMm = 86.0 };
+	groupedPhotoInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 100, ParentGroupStaticId = 0, ShapeType = "group", XMm = 17, YMm = 23, WidthMm = 20, HeightMm = 24 });
+	groupedPhotoInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 101, ParentGroupStaticId = 100, ShapeType = "rectangle", XMm = 17, YMm = 23, WidthMm = 20, HeightMm = 24, HasOutline = true });
+	groupedPhotoInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 102, ParentGroupStaticId = 100, ShapeType = "group", XMm = 18, YMm = 24, WidthMm = 18, HeightMm = 22 });
+	groupedPhotoInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 103, ParentGroupStaticId = 102, ShapeType = "curve", XMm = 19, YMm = 25, WidthMm = 16, HeightMm = 20 });
+	groupedPhotoInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 201, Text = "STAFF", XMm = 5, YMm = 30, WidthMm = 10, HeightMm = 3.5 });
+	groupedPhotoInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 202, Text = "XXXXXXXXXXXXXXXXX", XMm = 6, YMm = 49, WidthMm = 42, HeightMm = 4.0 });
+	var groupedPlan = IdCardTemplateAnalyzer.AnalyzePage(groupedPhotoInput);
+	if (!groupedPlan.PhotoSlot.Found || groupedPlan.PhotoSlot.ShapeStaticId != 101 ||
+		groupedPlan.PhotoSlot.SampleContentShapeIds.Contains(100) ||
+		!groupedPlan.PhotoSlot.SampleContentShapeIds.Contains(102) ||
+		groupedPlan.DynamicFields.Count != 1 || groupedPlan.DynamicFields[0].Placeholder != "<<Name>>")
+	{
+		throw new InvalidOperationException("Grouped photo ancestor exclusion or STAFF banner guard failed.");
+	}
 }
 finally
 {

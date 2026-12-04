@@ -881,10 +881,10 @@ internal static class CorelDrawDockerBridge
             PageHeightMm = pageHeightMm
         };
 
-        var shapes = new List<dynamic>();
-        CollectAllPageShapesRecursive(page.Shapes.All(), shapes, new HashSet<int>(), includeGroupContainers: true);
+        var shapes = new List<(dynamic Shape, int ParentGroupId)>();
+        CollectAllPageShapesWithParentRecursive(page.Shapes.All(), 0, shapes, new HashSet<int>());
 
-        foreach (dynamic shape in shapes)
+        foreach (var (shape, parentGroupId) in shapes)
         {
             var id = ReadInt(() => (int)shape.StaticID);
             if (id == 0) continue;
@@ -935,6 +935,7 @@ internal static class CorelDrawDockerBridge
                 {
                     PageIndex = pageIndex,
                     StaticId = id,
+                    ParentGroupStaticId = parentGroupId,
                     Name = name,
                     ShapeType = "group",
                     XMm = xMm,
@@ -985,6 +986,7 @@ internal static class CorelDrawDockerBridge
             {
                 PageIndex = pageIndex,
                 StaticId = id,
+                ParentGroupStaticId = parentGroupId,
                 Name = name,
                 ShapeType = mappedType,
                 HasPowerClip = hasPowerClip,
@@ -1160,11 +1162,11 @@ internal static class CorelDrawDockerBridge
         return string.Join(sep, replacedLines);
     }
 
-    private static void CollectAllPageShapesRecursive(
+    private static void CollectAllPageShapesWithParentRecursive(
         dynamic? range,
-        List<dynamic> output,
-        HashSet<int> visited,
-        bool includeGroupContainers)
+        int parentGroupId,
+        List<(dynamic Shape, int ParentGroupId)> output,
+        HashSet<int> visited)
     {
         if (range == null) return;
 
@@ -1183,12 +1185,12 @@ internal static class CorelDrawDockerBridge
             var type = ReadInt(() => (int)shape.Type);
             if (type == CdrGroupShape)
             {
-                if (includeGroupContainers) output.Add(shape);
-                try { CollectAllPageShapesRecursive(shape.Shapes.All(), output, visited, includeGroupContainers); } catch { }
+                output.Add((shape, parentGroupId));
+                try { CollectAllPageShapesWithParentRecursive(shape.Shapes.All(), id, output, visited); } catch { }
             }
             else
             {
-                output.Add(shape);
+                output.Add((shape, parentGroupId));
             }
         }
     }
@@ -1360,11 +1362,19 @@ internal static class CorelDrawDockerBridge
     {
         try
         {
-            return (double)doc.ToUnits(valueInDocUnits, CdrMillimeter);
+            // Document.FromUnits converts FROM Document.Unit TO target unit (cdrMillimeter = 3).
+            return (double)doc.FromUnits(valueInDocUnits, CdrMillimeter);
         }
         catch
         {
-            return valueInDocUnits;
+            try
+            {
+                return (double)doc.Application.ConvertUnits(valueInDocUnits, doc.Unit, CdrMillimeter);
+            }
+            catch
+            {
+                return valueInDocUnits;
+            }
         }
     }
 
