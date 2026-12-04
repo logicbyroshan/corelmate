@@ -16,6 +16,26 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 10) - Universal Hindi Font & Encoding Converter
+
+- **Modular Offline Hindi Conversion Engine (`CorelMate.HindiConverter`)**:
+  - Built an independent `netstandard2.0` engine (`ConversionEngine`, `EncodingRegistry`, `CharacterMapper`, `UnicodeNormalizer`, `MatraReordering`, `ConjunctHandler`, `ValidationEngine`, `AutoDetector`) routing all conversions—including legacy-to-legacy—through a canonical Unicode Devanagari intermediate representation.
+  - **Verified Profiles**:
+    - `Unicode Devanagari` (presets: Nirmala UI, Mangal, Kokila, Aparajita, Khand, Noto Sans/Serif Devanagari)
+    - `Kruti Dev 010` & `DevLys 010` (empirically verified 190/190 codepoint match against installed TTF files)
+    - `Shree Dev 0714` & `Shree Lipi (Classic V4/V6)` (independently verified with separate encoding tables)
+    - `Chanakya` (verified with CP1252 C1 half-consonant slots `0x81`, `0x8D`, `0x8F`, `0x90`)
+    - `Abbasi (Standard / Chanakya New)` & `Abbasi Akshar (Devanagari Digits)` (empirically verified partial profiles from installed TTF files)
+    - Explicit safe `Unsupported` detection and blocking for Symbol-PUA (`0xF020–0xF0FF`) Abbasi variants so unverified glyphs are never corrupted.
+  - **Loss-Aware Validation & Auto-Detection**: Preserves unmapped characters verbatim, reports unmapped/ambiguous mappings, and prompts for manual confirmation whenever overlapping legacy encodings make auto-detection uncertain.
+- **Hindi Text Converter UI & CorelDRAW Integration**:
+  - Added clean text-only **`Hindi Text Converter...`** item to the `CorelMate` navbar menu (alongside existing `Curves...`, `Export...`, and `Color...` tools).
+  - Built modeless `HindiConverterWindow` in `CorelMate.Dialogs` with Source/Destination format dropdowns, Swap, Destination Font selector with live installed-font detection & installation guidance, destination font output preview, Copy, Clear, Load Selected Text, safe previewed Apply to single or multiple CorelDRAW text objects (preserving formatting inside an atomic CommandGroup), and 1-click Undo.
+  - Added `CorelHindiConverterService` in `CorelMate.Host` and `CorelDrawTextBridge` in `CorelMate.Dialogs`.
+- **Testing & Documentation**:
+  - Added `HindiConverterTests` covering independent vowels, consonants, matras, half letters, conjuncts, reph, rakar, nukta, numbers, punctuation, multi-paragraph round-trips, legacy-to-legacy conversions, ambiguity/loss guards, and unsupported PUA blocking.
+  - Added user guide and full Conversion Compatibility Matrix in `docs/HINDI_CONVERTER.md`.
+
 ## CorelMate 1.18.1 (Update 9) - Clean Text-Only 3-Item Navbar Menu & Modern WPF Popup Modals
 
 - **Clean Text-Only Navbar Menu (No Icons)**: Removed duplicate/cluttered menu bitmaps and set CorelDRAW's native `noBmpOnMenu="true"` attribute across the `CorelMate` navbar menu and commands for a crisp, native menu appearance.

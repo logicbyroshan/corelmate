@@ -86,6 +86,21 @@ Public Sub OpenColorModal()
     End Select
 End Sub
 
+Public Sub OpenHindiConverterModal()
+    Dim exePath As String
+    exePath = FindDialogsExe()
+    If Len(exePath) = 0 Then
+        MsgBox "CorelMate Hindi Text Converter UI host (CorelMate.Dialogs.exe) was not found. Please re-run the CorelMate installer.", vbExclamation, "CorelMate Hindi Text Converter"
+        Exit Sub
+    End If
+
+    Dim shellObj As Object, cmd As String
+    Set shellObj = CreateObject("WScript.Shell")
+    ' Launch modeless (WaitOnReturn = False) attached to CorelDRAW window so users can select text objects interactively
+    cmd = """" & exePath & """ --mode hindi --owner " & GetOwnerHwndString()
+    shellObj.Run cmd, 1, False
+End Sub
+
 ' -------------------------------------------------------------------------
 ' DIRECT WORKFLOW SUBS (Retained for direct macro invocation compatibility)
 ' -------------------------------------------------------------------------

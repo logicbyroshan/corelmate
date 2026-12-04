@@ -195,21 +195,29 @@ try
 		throw new InvalidOperationException("CorelMate master menu item must be placed immediately before Help.");
 	}
 
-	// Verify master command bar contains the 3 direct modal tool items
+	// Verify master command bar contains the 4 direct modal tool items
 	var masterCb = wsXmlDoc.SelectSingleNode($"//commandBars/commandBarData[@guid='{CorelWorkspacePatcher.CorelMateCommandBarGuid}']/menu");
-	if (masterCb == null || masterCb.ChildNodes.Count != 3)
+	if (masterCb == null || masterCb.ChildNodes.Count != 4)
 	{
-		throw new InvalidOperationException("Master CorelMate command bar must contain the 3 direct modal tool items (Curves, Export, Color).");
+		throw new InvalidOperationException("Master CorelMate command bar must contain the 4 direct modal tool items (Curves, Export, Color, Hindi Text Converter).");
 	}
 
 	var firstChildRef = (masterCb.ChildNodes[0] as System.Xml.XmlElement)?.GetAttribute("guidRef");
 	var secondChildRef = (masterCb.ChildNodes[1] as System.Xml.XmlElement)?.GetAttribute("guidRef");
 	var thirdChildRef = (masterCb.ChildNodes[2] as System.Xml.XmlElement)?.GetAttribute("guidRef");
+	var fourthChildRef = (masterCb.ChildNodes[3] as System.Xml.XmlElement)?.GetAttribute("guidRef");
 	if (firstChildRef != CorelWorkspacePatcher.CmdCurvesModalGuid ||
 		secondChildRef != CorelWorkspacePatcher.CmdExportModalGuid ||
-		thirdChildRef != CorelWorkspacePatcher.CmdColorModalGuid)
+		thirdChildRef != CorelWorkspacePatcher.CmdColorModalGuid ||
+		fourthChildRef != CorelWorkspacePatcher.CmdHindiConverterModalGuid)
 	{
-		throw new InvalidOperationException("Master CorelMate menu items do not match the 3 direct modal commands.");
+		throw new InvalidOperationException("Master CorelMate menu items do not match the 4 direct modal commands.");
+	}
+
+	var hindiItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CmdHindiConverterModalGuid}']") as System.Xml.XmlElement;
+	if (hindiItem == null || hindiItem.GetAttribute("dynamicCommand") != "CorelMate.Workflows.OpenHindiConverterModal" || hindiItem.GetAttribute("noBmpOnMenu") != "true" || hindiItem.SelectSingleNode("userSmallBitmap") != null)
+	{
+		throw new InvalidOperationException("Hindi Text Converter menu item must be text-only and bound to CorelMate.Workflows.OpenHindiConverterModal.");
 	}
 
 	// Verify legacy nested flyouts and sub-command bars were removed
@@ -299,6 +307,7 @@ finally
 }
 
 Console.WriteLine("All CorelMate.Tests passed successfully.");
+CorelMate.Tests.HindiConverterTests.RunAll();
 
 static void CreateSyntheticXlsx(string path)
 {

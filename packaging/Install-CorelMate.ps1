@@ -133,6 +133,8 @@ if ((Test-Path $coreDll) -and (Test-Path $hostDll)) {
 # 3. Deploy UserDraw.xslt Addon and CorelMate.Dialogs modal host
 $dialogsExe = Join-Path $PSScriptRoot "CorelMate.Dialogs.exe"
 if (-not (Test-Path $dialogsExe)) { $dialogsExe = Join-Path (Split-Path -Parent $PSScriptRoot) "src\CorelMate.Dialogs\bin\Release\net48\CorelMate.Dialogs.exe" }
+$hindiDll = Join-Path $PSScriptRoot "CorelMate.HindiConverter.dll"
+if (-not (Test-Path $hindiDll)) { $hindiDll = Join-Path (Split-Path -Parent $PSScriptRoot) "src\CorelMate.HindiConverter\bin\Release\netstandard2.0\CorelMate.HindiConverter.dll" }
 $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
 
 if ($xsltContent) {
@@ -150,10 +152,12 @@ if ($xsltContent) {
             if ((Test-Path $dialogsExe) -and (Test-Path $coreDll)) {
                 Copy-Item -Path $dialogsExe -Destination (Join-Path $uAddon "CorelMate.Dialogs.exe") -Force
                 Copy-Item -Path $coreDll -Destination (Join-Path $uAddon "CorelMate.Core.dll") -Force
+                if (Test-Path $hindiDll) { Copy-Item -Path $hindiDll -Destination (Join-Path $uAddon "CorelMate.HindiConverter.dll") -Force }
                 $gmsFolder = Join-Path $dRoot.FullName "GMS"
                 if (Test-Path $gmsFolder) {
                     Copy-Item -Path $dialogsExe -Destination (Join-Path $gmsFolder "CorelMate.Dialogs.exe") -Force
                     Copy-Item -Path $coreDll -Destination (Join-Path $gmsFolder "CorelMate.Core.dll") -Force
+                    if (Test-Path $hindiDll) { Copy-Item -Path $hindiDll -Destination (Join-Path $gmsFolder "CorelMate.HindiConverter.dll") -Force }
                 }
             }
             Write-Host "  [OK] CorelMate Addon & modal host deployed to User AppData: $uAddon" -ForegroundColor Green
@@ -166,6 +170,7 @@ if ($xsltContent) {
             if (-not (Test-Path $localModalDir)) { New-Item -ItemType Directory -Path $localModalDir -Force | Out-Null }
             Copy-Item -Path $dialogsExe -Destination (Join-Path $localModalDir "CorelMate.Dialogs.exe") -Force
             Copy-Item -Path $coreDll -Destination (Join-Path $localModalDir "CorelMate.Core.dll") -Force
+            if (Test-Path $hindiDll) { Copy-Item -Path $hindiDll -Destination (Join-Path $localModalDir "CorelMate.HindiConverter.dll") -Force }
         } catch {}
     }
 

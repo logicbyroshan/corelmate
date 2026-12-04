@@ -19,7 +19,8 @@ $managedAssemblies = @(
   'CorelMate.Badges.dll',
   'CorelMate.Infrastructure.dll',
   'CorelMate.Core.dll',
-  'CorelMate.Curves.dll'
+  'CorelMate.Curves.dll',
+  'CorelMate.HindiConverter.dll'
 )
 
 if (Test-Path $outputRoot) { Remove-Item $outputRoot -Recurse -Force }

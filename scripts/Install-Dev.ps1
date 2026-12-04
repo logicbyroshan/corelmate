@@ -8,6 +8,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $solution = Join-Path $root 'CorelMate.sln'
 $uiAssembly = Join-Path $root "src\CorelMate.UI\bin\$Configuration\net48\CorelMate.UI.dll"
 $coreAssembly = Join-Path $root "src\CorelMate.Core\bin\$Configuration\netstandard2.0\CorelMate.Core.dll"
+$hindiAssembly = Join-Path $root "src\CorelMate.HindiConverter\bin\$Configuration\netstandard2.0\CorelMate.HindiConverter.dll"
 $hostAssembly = Join-Path $root "src\CorelMate.Host\bin\$Configuration\net48\CorelMate.Host.dll"
 $dialogsOutputDir = Join-Path $root "src\CorelMate.Dialogs\bin\$Configuration\net48"
 $dialogsExe = Join-Path $dialogsOutputDir "CorelMate.Dialogs.exe"
@@ -152,10 +153,12 @@ foreach ($dRoot in $userAddonRoots) {
         if (Test-Path $dialogsExe) {
             Copy-Item -Path $dialogsExe -Destination (Join-Path $uAddon "CorelMate.Dialogs.exe") -Force
             Copy-Item -Path $coreAssembly -Destination (Join-Path $uAddon "CorelMate.Core.dll") -Force
+            if (Test-Path $hindiAssembly) { Copy-Item -Path $hindiAssembly -Destination (Join-Path $uAddon "CorelMate.HindiConverter.dll") -Force }
             $gmsFolder = Join-Path $dRoot.FullName "GMS"
             if (Test-Path $gmsFolder) {
                 Copy-Item -Path $dialogsExe -Destination (Join-Path $gmsFolder "CorelMate.Dialogs.exe") -Force
                 Copy-Item -Path $coreAssembly -Destination (Join-Path $gmsFolder "CorelMate.Core.dll") -Force
+                if (Test-Path $hindiAssembly) { Copy-Item -Path $hindiAssembly -Destination (Join-Path $gmsFolder "CorelMate.HindiConverter.dll") -Force }
             }
         }
         Write-Host "  [OK] CorelMate Addon & modal host deployed to User AppData: $uAddon" -ForegroundColor Green
@@ -169,6 +172,7 @@ if (Test-Path $dialogsExe) {
         if (-not (Test-Path $localModalDir)) { New-Item -ItemType Directory -Path $localModalDir -Force | Out-Null }
         Copy-Item -Path $dialogsExe -Destination (Join-Path $localModalDir "CorelMate.Dialogs.exe") -Force
         Copy-Item -Path $coreAssembly -Destination (Join-Path $localModalDir "CorelMate.Core.dll") -Force
+        if (Test-Path $hindiAssembly) { Copy-Item -Path $hindiAssembly -Destination (Join-Path $localModalDir "CorelMate.HindiConverter.dll") -Force }
         Write-Host "  [OK] CorelMate.Dialogs deployed to: $localModalDir" -ForegroundColor Green
     } catch {}
 }
@@ -202,7 +206,8 @@ try {
 Write-Host "`n=== Installation Complete! ===" -ForegroundColor Green
 Write-Host "CorelMate clean text-only Navbar menu installed before Help:" -ForegroundColor Cyan
 Write-Host "  CorelMate (Navbar immediately before Help, no icons)" -ForegroundColor White
-Write-Host "    -> Curves...  (Current Page | All Pages | Selected Objects modal)" -ForegroundColor White
-Write-Host "    -> Export...  (Export As Print CMYK PDF | Export As ID Card modal)" -ForegroundColor White
-Write-Host "    -> Color...   (Convert to CMYK | Convert to RGB modal)" -ForegroundColor White
+Write-Host "    -> Curves...               (Current Page | All Pages | Selected Objects modal)" -ForegroundColor White
+Write-Host "    -> Export...               (Export As Print CMYK PDF | Export As ID Card modal)" -ForegroundColor White
+Write-Host "    -> Color...                (Convert to CMYK | Convert to RGB modal)" -ForegroundColor White
+Write-Host "    -> Hindi Text Converter... (Universal Hindi Font & Encoding Converter)" -ForegroundColor White
 Write-Host "  (Restart CorelDRAW to see updated menu items; modern WPF modals enabled)`n" -ForegroundColor Gray

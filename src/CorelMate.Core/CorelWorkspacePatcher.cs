@@ -26,10 +26,11 @@ public static class CorelWorkspacePatcher
     public const string ItemBadgesGuid            = "a63f9c4c-item-badge-9ac9-3a15c783d5d6";
     public const string ItemAboutGuid             = "a63f9c4c-item-about-9ac9-3a15c783d5d7";
 
-    // Direct Modal Tool Commands (3 clean top-level items under CorelMate)
-    public const string CmdCurvesModalGuid      = "a63f9c4c-cmd-mcurv-3a15c783d5e1";
-    public const string CmdExportModalGuid      = "a63f9c4c-cmd-mexpo-3a15c783d5e2";
-    public const string CmdColorModalGuid       = "a63f9c4c-cmd-mcolr-3a15c783d5e3";
+    // Direct Modal Tool Commands (4 clean top-level items under CorelMate)
+    public const string CmdCurvesModalGuid          = "a63f9c4c-cmd-mcurv-3a15c783d5e1";
+    public const string CmdExportModalGuid          = "a63f9c4c-cmd-mexpo-3a15c783d5e2";
+    public const string CmdColorModalGuid           = "a63f9c4c-cmd-mcolr-3a15c783d5e3";
+    public const string CmdHindiConverterModalGuid  = "a63f9c4c-cmd-mhind-3a15c783d5e4";
 
     // Legacy Feature 1: Curves (retained for compatibility & cleanup)
     public const string FlyoutCurvesGuid        = "a63f9c4c-flyout-curves-3a15c783d5d1";
@@ -146,9 +147,17 @@ public static class CorelWorkspacePatcher
                 ["userCaption"] = "Color...",
                 ["userToolTip"] = "Convert vector colors and bitmaps to CMYK or RGB"
             });
+
+            EnsureItemData(itemsNode, CmdHindiConverterModalGuid, new Dictionary<string, string>
+            {
+                ["dynamicCommand"] = "CorelMate.Workflows.OpenHindiConverterModal",
+                ["dynamicCategory"] = MacroCategoryGuid,
+                ["userCaption"] = "Hindi Text Converter...",
+                ["userToolTip"] = "Convert Hindi text between Kruti Dev, DevLys, Shree Dev, Shree Lipi, Chanakya, Abbasi, and Unicode"
+            });
         }
 
-        // 3. Ensure <commandBars> exists and build clean 3-item CorelMate menu
+        // 3. Ensure <commandBars> exists and build clean 4-item CorelMate menu
         var cbs = xml.SelectSingleNode("//commandBars") as XmlElement;
         if (cbs == null)
         {
@@ -166,12 +175,13 @@ public static class CorelWorkspacePatcher
                 oldCb?.ParentNode?.RemoveChild(oldCb);
             }
 
-            // Master CorelMate command bar with 3 direct modal items
+            // Master CorelMate command bar with 4 direct modal items
             EnsureCommandBarMenu(cbs, CorelMateCommandBarGuid, "CorelMate", new[]
             {
                 CmdCurvesModalGuid,
                 CmdExportModalGuid,
-                CmdColorModalGuid
+                CmdColorModalGuid,
+                CmdHindiConverterModalGuid
             });
         }
 

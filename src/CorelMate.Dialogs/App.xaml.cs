@@ -34,6 +34,24 @@ public partial class App : Application
                 request = ParseInlineArgs(e.Args);
             }
 
+            if (string.Equals(request.Mode, "hindi", StringComparison.OrdinalIgnoreCase))
+            {
+                var hindiWindow = new HindiConverterWindow();
+                WindowOwnerHelper.AttachAndCenter(hindiWindow, request.OwnerHwnd);
+                hindiWindow.ShowDialog();
+                Shutdown(0);
+                return;
+            }
+
+            if (string.Equals(request.Mode, "hindi", StringComparison.OrdinalIgnoreCase))
+            {
+                var hindiWindow = new HindiConverterWindow();
+                WindowOwnerHelper.AttachAndCenter(hindiWindow, request.OwnerHwnd);
+                hindiWindow.ShowDialog();
+                Shutdown(0);
+                return;
+            }
+
             if (string.Equals(request.Mode, "result", StringComparison.OrdinalIgnoreCase))
             {
                 var resultWindow = new ResultModalWindow(request);
