@@ -54,6 +54,7 @@ internal sealed class IdCardDocumentSnapshot
     public double PageWidthMm { get; set; }
     public double PageHeightMm { get; set; }
     public string StatusMessage { get; set; } = string.Empty;
+    public IdCardPageAnalysisInput AnalysisInput { get; set; } = new();
     public IdCardTemplatePlan Plan { get; set; } = new();
 }
 
@@ -397,6 +398,7 @@ internal static class CorelDrawDockerBridge
             snapshot.PageHeightMm = ToMillimeters(doc, ReadDouble(() => (double)activePage.SizeHeight));
 
             var analysisInput = CollectPageAnalysisInput(doc, activePage, snapshot.BaseName, snapshot.ActivePageIndex);
+            snapshot.AnalysisInput = analysisInput;
             snapshot.Plan = IdCardTemplateAnalyzer.AnalyzePage(analysisInput);
 
             snapshot.StatusMessage = $"{snapshot.DocumentName} • {snapshot.PageWidthMm:0.#} × {snapshot.PageHeightMm:0.#} mm ({snapshot.Plan.Orientation})";

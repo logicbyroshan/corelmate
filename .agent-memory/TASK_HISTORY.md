@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-04: `/v1/systemone` Decision AI Refiner (Kev / H2O-Lightning / Jev) + Lock Diagnostics
+
+Task: Add optional small decision model (`/v1/systemone`) integration as requested (`Kev-0.8B`, `H2O-Lightning-4B`, `Jev`, `Mammoth-1`, `pplx-decider`) to refine ID Card classification predictably, and diagnose why prior `FromUnits` build had not yet loaded into CorelDRAW (locked `17:44` `CorelMate.Core.dll` / `CorelMate.UI.dll` held by running `CorelDRW.exe` processes + Intel UHD 630 iGPU hardware check).
+
+Files/areas affected: `src/CorelMate.Core/SystemOneSchema.cs`, `src/CorelMate.AI/DecisionModelProvider.cs`, `src/CorelMate.UI/SystemOneHttpClient.cs`, `src/CorelMate.UI/CorelMate.UI.csproj`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `scripts/Install-Dev.ps1`, `docs/SYSTEMONE_AI.md`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+1. Added `SystemOneSchema` (`BuildRequestJson`, `ParseResponseDecisions`, `ApplyDecisionsToPlan`) and `IDecisionModelProvider` / `SystemOneHttpClient` supporting `/v1/systemone` choice/noul decisions with configurable URL, model (`kev-0.8b` default), and optional Bearer key stored in `%LOCALAPPDATA%\CorelMate\systemone_config.txt`.
+2. Added compact `AI Decide` button + collapsible settings inside `IdCardDockerPanel`, saving AI-refined roles/tags into active overrides ahead of `IdCardConfirmWindow`.
+3. Updated `Install-Dev.ps1` lock warning to print active `CorelDRW.exe` PIDs when DLLs are locked during copy.
+
 ## 2026-12-04: Fix CorelDRAW Unit Conversion (`FromUnits`) & Grouped Photo / Banner Guards
 
 Task: Diagnose and fix screenshot bug where `IDCard` Docker displayed `0.1 x 0.1 mm`, failed to detect the photo slot, and mispaired `STAFF` with `<<Name>>`.

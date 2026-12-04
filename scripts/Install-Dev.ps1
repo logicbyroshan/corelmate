@@ -166,7 +166,8 @@ foreach ($dRoot in $userAddonRoots) {
         }
         Write-Host "  [OK] CorelMate Addon, Dockers & modal host deployed to User AppData: $uAddon" -ForegroundColor Green
     } catch {
-        Write-Warning "Failed to update '$uAddon': $($_.Exception.Message). Close CorelDRAW completely and re-run Install-Dev.ps1."
+        $pids = (Get-Process -Name "CorelDRW" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id) -join ", "
+        Write-Warning "Failed to update '$uAddon': $($_.Exception.Message). Close ALL CorelDRW.exe processes (PIDs: $pids) and re-run Install-Dev.ps1 so updated DLLs take effect."
     }
 }
 
