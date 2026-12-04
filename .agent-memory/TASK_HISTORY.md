@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-04: IDCard Predictability, Clean UI (Hidden Advanced), `+ Add Sel` / `Update`, Always-Latest Reset
+
+Task: Fix missed real-sample fields, prevent keys from ever being classified as dynamic values or fields appearing twice, add `+ Add Sel` and `Update`, clear stale state so the Docker always works on the latest page, gate actions cleanly behind checkboxes, and declutter the main IDCard UI by tucking API/Decision AI settings under a collapsed `Advanced` expander.
+
+Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+1. Added `IsDefinitelyKeyLabel`, `PromotePairedRealValuesForUnpairedKeys`, and `EnforceStrictFieldUniqueness` + uniqueness enforcement in `RebalanceAfterOverrides`.
+2. Added `CorelDrawDockerBridge.ReadSelectedShapesForIdCard` (`+ Add Sel`) and `stripDynamicInPdf` + `useMappingTagsInPdf` checkbox flags in `GenerateIdCardTemplate`.
+3. Decluttered `IdCardDockerPanel` by moving PrintFlow API and SystemOne AI controls into a collapsed `Advanced` expander, making actions checkbox-driven, and clearing stale state automatically across document/page changes or Refresh.
+
 ## 2026-12-04: `/v1/systemone` Decision AI Refiner (Kev / H2O-Lightning / Jev) + Lock Diagnostics
 
 Task: Add optional small decision model (`/v1/systemone`) integration as requested (`Kev-0.8B`, `H2O-Lightning-4B`, `Jev`, `Mammoth-1`, `pplx-decider`) to refine ID Card classification predictably, and diagnose why prior `FromUnits` build had not yet loaded into CorelDRAW (locked `17:44` `CorelMate.Core.dll` / `CorelMate.UI.dll` held by running `CorelDRW.exe` processes + Intel UHD 630 iGPU hardware check).

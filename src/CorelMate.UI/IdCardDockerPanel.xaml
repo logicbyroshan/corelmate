@@ -32,10 +32,10 @@
                 Padding="0"
                 Click="RefreshButton_Click"
                 Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Scan active CorelDRAW page for ID Card layout, photo slot, and fields" />
+                ToolTip="Fresh scan active page (clears prior state)" />
       </Grid>
 
-      <!-- ID Card & Photo Slot Detection Banner -->
+      <!-- Compact Detection Banner -->
       <Border Background="{StaticResource CorelDockerSurface}"
               BorderBrush="{StaticResource CorelDockerBorder}"
               BorderThickness="1"
@@ -50,7 +50,7 @@
                      Foreground="{StaticResource CorelDockerTextSecondary}"
                      TextTrimming="CharacterEllipsis" />
           <TextBlock x:Name="PhotoSummaryText"
-                     Text="Photo Slot: — • Fonts: 0"
+                     Text="Photo Slot: —"
                      FontSize="10"
                      Foreground="{StaticResource CorelDockerTextMuted}"
                      TextTrimming="CharacterEllipsis"
@@ -60,28 +60,40 @@
 
       <Border Style="{StaticResource DockerDividerStyle}" Margin="0,6,0,6" />
 
-      <!-- Detected Mapping List -->
+      <!-- Detected Mapping List + Add Selected -->
       <Grid Margin="0,0,0,4">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="6" />
+          <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <TextBlock x:Name="FieldsHeaderText"
                    Grid.Column="0"
-                   Text="Mapping (0 dynamic)"
+                   Text="Fields (0)"
                    Style="{StaticResource DockerSectionHeaderTextStyle}" />
+        <Button x:Name="AddSelectedButton"
+                Grid.Column="1"
+                Content="+ Add Sel"
+                Height="20"
+                Padding="6,0"
+                FontSize="10"
+                Click="AddSelectedButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Add currently selected CorelDRAW text or photo shape to mapping" />
         <CheckBox x:Name="ShowStaticCheckBox"
-                  Grid.Column="1"
-                  Content="Show static"
+                  Grid.Column="3"
+                  Content="Static"
                   IsChecked="False"
                   Checked="ShowStaticCheckBox_Changed"
                   Unchecked="ShowStaticCheckBox_Changed"
-                  Style="{StaticResource DockerCheckBoxStyle}" />
+                  Style="{StaticResource DockerCheckBoxStyle}"
+                  ToolTip="Show static kept elements in the list" />
       </Grid>
 
       <ListBox x:Name="FieldsListBox"
-               MinHeight="115"
-               MaxHeight="195"
+               MinHeight="120"
+               MaxHeight="210"
                SelectionChanged="FieldsListBox_SelectionChanged"
                Style="{StaticResource DockerListBoxStyle}">
         <ListBox.ItemTemplate>
@@ -119,10 +131,10 @@
         </ListBox.ItemTemplate>
       </ListBox>
 
-      <!-- Selected Item Role & Tag Override -->
+      <!-- Selected Item Role & Tag Editor -->
       <Grid Margin="0,6,0,0">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="40" />
+          <ColumnDefinition Width="36" />
           <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <TextBlock Grid.Column="0" Text="Role" Style="{StaticResource DockerFieldLabelStyle}" />
@@ -138,7 +150,7 @@
 
       <Grid Margin="0,4,0,0">
         <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="40" />
+          <ColumnDefinition Width="36" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="4" />
           <ColumnDefinition Width="Auto" />
@@ -148,114 +160,46 @@
                  Grid.Column="1"
                  IsEnabled="False"
                  Style="{StaticResource DockerCompactTextBoxStyle}"
-                 ToolTip="Mapping tag for PrintFlow JSON and Tagged PDF mode (e.g. &lt;&lt;Name&gt;&gt;, &lt;&lt;DOB&gt;&gt;)" />
+                 ToolTip="Mapping tag such as &lt;&lt;Name&gt;&gt;, &lt;&lt;DOB&gt;&gt;, &lt;&lt;Mobile&gt;&gt;" />
         <Button x:Name="UpdateMappingButton"
                 Grid.Column="3"
-                Content="Apply"
+                Content="Update"
                 IsEnabled="False"
                 Click="UpdateMappingButton_Click"
                 Style="{StaticResource DockerSecondaryButtonStyle}" />
       </Grid>
 
-      <!-- System One Decision AI Refiner (Kev / H2O-Lightning / Jev / pplx-decider) -->
-      <Grid Margin="0,7,0,0">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="4" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <TextBlock Grid.Column="0"
-                   Text="AI Decision (/v1/systemone)"
-                   Style="{StaticResource DockerFieldLabelStyle}"
-                   FontWeight="SemiBold" />
-        <Button x:Name="AiDecideButton"
-                Grid.Column="2"
-                Content="AI Decide"
-                Click="AiDecideButton_Click"
-                Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Evaluate ID card fields, photo frame, and real-text values via Kev/Jev/H2O-Lightning /v1/systemone endpoint" />
-      </Grid>
-
-      <Expander Header="Model &amp; Endpoint Settings"
-                FontSize="10.5"
-                Foreground="{StaticResource CorelDockerTextSecondary}"
-                Margin="0,3,0,0">
-        <StackPanel Margin="0,4,0,0">
-          <Grid Margin="0,0,0,3">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="42" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="URL" Style="{StaticResource DockerFieldLabelStyle}" />
-            <TextBox x:Name="SystemOneEndpointTextBox"
-                     Grid.Column="1"
-                     LostFocus="SystemOneConfigChanged"
-                     Style="{StaticResource DockerCompactTextBoxStyle}"
-                     ToolTip="Local or hosted /v1/systemone endpoint (e.g. http://localhost:8000/v1/systemone)" />
-          </Grid>
-          <Grid Margin="0,0,0,3">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="42" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="Model" Style="{StaticResource DockerFieldLabelStyle}" />
-            <ComboBox x:Name="SystemOneModelComboBox"
-                      Grid.Column="1"
-                      IsEditable="True"
-                      SelectionChanged="SystemOneConfigChanged"
-                      LostFocus="SystemOneConfigChanged"
-                      Style="{StaticResource DockerComboBoxStyle}">
-              <ComboBoxItem Content="kev-0.8b" IsSelected="True" />
-              <ComboBoxItem Content="h2o-lightning-4b" />
-              <ComboBoxItem Content="kev-4b" />
-              <ComboBoxItem Content="jev-latest" />
-              <ComboBoxItem Content="pplx-decider-v1.2" />
-            </ComboBox>
-          </Grid>
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="42" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="Key" Style="{StaticResource DockerFieldLabelStyle}" />
-            <PasswordBox x:Name="SystemOneApiKeyBox"
-                         Grid.Column="1"
-                         Height="23"
-                         FontSize="11"
-                         Padding="4,2"
-                         LostFocus="SystemOneConfigChanged"
-                         ToolTip="Optional Bearer API key (leave empty for local Kev / H2O-Lightning)" />
-          </Grid>
-        </StackPanel>
-      </Expander>
-
       <Border Style="{StaticResource DockerDividerStyle}" />
 
-      <!-- Template Generation Options -->
+      <!-- Checkbox-Controlled Template Output -->
       <TextBlock Text="Template Output" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
-
-      <Grid Margin="0,0,0,4">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="40" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <TextBlock Grid.Column="0" Text="PDF" Style="{StaticResource DockerFieldLabelStyle}" />
-        <ComboBox x:Name="PdfModeComboBox"
-                  Grid.Column="1"
-                  SelectedIndex="0"
-                  Style="{StaticResource DockerComboBoxStyle}"
-                  ToolTip="Choose whether exported Template PDF is completely blank in dynamic slots or displays &lt;&lt;Placeholder&gt;&gt; tags">
-          <ComboBoxItem Content="Clean Empty PDF (Recommended)" Tag="clean" />
-          <ComboBoxItem Content="Mapping Tags PDF (&lt;&lt;Name&gt;&gt;...)" Tag="tags" />
-        </ComboBox>
-      </Grid>
 
       <CheckBox x:Name="ExportPdfCheckBox"
                 Content="Export Editable PDF (*_Template.pdf)"
                 IsChecked="True"
+                Checked="ExportOptionsCheckBox_Changed"
+                Unchecked="ExportOptionsCheckBox_Changed"
                 Style="{StaticResource DockerCheckBoxStyle}" />
+
+      <CheckBox x:Name="StripDynamicPdfCheckBox"
+                Content="Clear dynamic fields &amp; sample photo in PDF"
+                IsChecked="True"
+                Margin="16,2,0,2"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+
+      <CheckBox x:Name="PutTagsPdfCheckBox"
+                Content="Write &lt;&lt;Tag&gt;&gt; placeholders in PDF"
+                IsChecked="False"
+                Margin="16,2,0,2"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+
       <CheckBox x:Name="ExportJsonCheckBox"
                 Content="Export PrintFlow JSON (*_Fields.json)"
+                IsChecked="True"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+
+      <CheckBox x:Name="ConfirmBeforeExportCheckBox"
+                Content="Confirm Dynamic/Static items before export"
                 IsChecked="True"
                 Style="{StaticResource DockerCheckBoxStyle}" />
 
@@ -279,24 +223,16 @@
                 ToolTip="Choose export folder" />
       </Grid>
 
-      <TextBlock x:Name="OutputFilePreviewText"
-                 Text="Template.pdf • Fields.json (keeps .cdr unchanged)"
-                 FontSize="10"
-                 Foreground="{StaticResource CorelDockerTextMuted}"
-                 TextTrimming="CharacterEllipsis"
-                 Margin="40,3,0,0" />
-
       <Border Style="{StaticResource DockerDividerStyle}" />
 
-      <!-- Compact Status Line -->
+      <!-- Status & Primary Action -->
       <TextBlock x:Name="StatusLineText"
-                 Text="Ready to analyze ID Card template."
+                 Text="Ready."
                  FontSize="11"
                  Foreground="{StaticResource CorelDockerTextSecondary}"
                  TextWrapping="Wrap"
-                 Margin="0,0,0,8" />
+                 Margin="0,0,0,6" />
 
-      <!-- Action Buttons -->
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
@@ -305,7 +241,7 @@
         </Grid.ColumnDefinitions>
         <Button x:Name="ExportButton"
                 Grid.Column="0"
-                Content="Generate Template..."
+                Content="Generate Template"
                 Click="ExportButton_Click"
                 Style="{StaticResource DockerPrimaryButtonStyle}" />
         <Button x:Name="OpenFolderButton"
@@ -317,35 +253,85 @@
                 ToolTip="Open output folder in Explorer" />
       </Grid>
 
-      <Border Style="{StaticResource DockerDividerStyle}" />
+      <!-- Hidden/Collapsed Advanced Section (PrintFlow API & SystemOne Decision AI) -->
+      <Expander Header="Advanced (PrintFlow / Decision AI)"
+                IsExpanded="False"
+                FontSize="10.5"
+                Foreground="{StaticResource CorelDockerTextMuted}"
+                Margin="0,10,0,0">
+        <StackPanel Margin="0,6,0,0">
+          <TextBlock Text="PrintFlow API" Style="{StaticResource DockerFieldLabelStyle}" FontWeight="SemiBold" Margin="0,0,0,2" />
+          <Grid Margin="0,0,0,3">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="36" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="URL" Style="{StaticResource DockerFieldLabelStyle}" />
+            <TextBox x:Name="PrintFlowEndpointTextBox"
+                     Grid.Column="1"
+                     LostFocus="PrintFlowEndpointTextBox_LostFocus"
+                     Style="{StaticResource DockerCompactTextBoxStyle}" />
+          </Grid>
+          <CheckBox x:Name="AutoStartPrintCheckBox"
+                    Content="Auto-start print job on PrintFlow"
+                    IsChecked="False"
+                    Style="{StaticResource DockerCheckBoxStyle}" />
+          <Button x:Name="SendPrintFlowButton"
+                  Content="Send to PrintFlow"
+                  Click="SendPrintFlowButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}"
+                  Margin="0,2,0,8" />
 
-      <!-- PrintFlow API Delivery (Future Integration) -->
-      <TextBlock Text="PrintFlow API" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
-
-      <Grid>
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="40" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <TextBlock Grid.Column="0" Text="URL" Style="{StaticResource DockerFieldLabelStyle}" />
-        <TextBox x:Name="PrintFlowEndpointTextBox"
-                 Grid.Column="1"
-                 LostFocus="PrintFlowEndpointTextBox_LostFocus"
-                 Style="{StaticResource DockerCompactTextBoxStyle}"
-                 ToolTip="PrintFlow HTTP endpoint receiving exported Template PDF + JSON metadata" />
-      </Grid>
-
-      <CheckBox x:Name="AutoStartPrintCheckBox"
-                Content="Auto-start print job on PrintFlow"
-                IsChecked="True"
-                Style="{StaticResource DockerCheckBoxStyle}"
-                Margin="0,4,0,4" />
-
-      <Button x:Name="SendPrintFlowButton"
-              Content="Send to PrintFlow"
-              Click="SendPrintFlowButton_Click"
-              Style="{StaticResource DockerSecondaryButtonStyle}"
-              ToolTip="Send generated Template PDF + JSON to PrintFlow API to start printing" />
+          <TextBlock Text="Decision AI (/v1/systemone)" Style="{StaticResource DockerFieldLabelStyle}" FontWeight="SemiBold" Margin="0,0,0,2" />
+          <Grid Margin="0,0,0,3">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="36" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="URL" Style="{StaticResource DockerFieldLabelStyle}" />
+            <TextBox x:Name="SystemOneEndpointTextBox"
+                     Grid.Column="1"
+                     LostFocus="SystemOneConfigChanged"
+                     Style="{StaticResource DockerCompactTextBoxStyle}" />
+          </Grid>
+          <Grid Margin="0,0,0,3">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="36" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Model" Style="{StaticResource DockerFieldLabelStyle}" />
+            <ComboBox x:Name="SystemOneModelComboBox"
+                      Grid.Column="1"
+                      IsEditable="True"
+                      SelectionChanged="SystemOneConfigChanged"
+                      LostFocus="SystemOneConfigChanged"
+                      Style="{StaticResource DockerComboBoxStyle}">
+              <ComboBoxItem Content="kev-0.8b" IsSelected="True" />
+              <ComboBoxItem Content="h2o-lightning-4b" />
+              <ComboBoxItem Content="kev-4b" />
+              <ComboBoxItem Content="jev-latest" />
+              <ComboBoxItem Content="pplx-decider-v1.2" />
+            </ComboBox>
+          </Grid>
+          <Grid Margin="0,0,0,4">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="36" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Key" Style="{StaticResource DockerFieldLabelStyle}" />
+            <PasswordBox x:Name="SystemOneApiKeyBox"
+                         Grid.Column="1"
+                         Height="23"
+                         FontSize="11"
+                         Padding="4,2"
+                         LostFocus="SystemOneConfigChanged" />
+          </Grid>
+          <Button x:Name="AiDecideButton"
+                  Content="AI Decide"
+                  Click="AiDecideButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
+        </StackPanel>
+      </Expander>
 
     </StackPanel>
   </ScrollViewer>

@@ -102,3 +102,5 @@ Updated 2026-09-16 during bootstrap.
     - Fixed inverted `doc.ToUnits` -> `doc.FromUnits(..., cdrMillimeter)` unit conversion bug in `CorelDrawDockerBridge.cs` (`0.1 x 0.1 mm` root cause) and added parent-group exclusion + `STAFF`/`ID CARD` banner label guards in `IdCardTemplateAnalyzer.cs`.
   - Decision AI `/v1/systemone` Integration (`SystemOneSchema`, `IDecisionModelProvider`, `SystemOneHttpClient`):
     - Added optional `/v1/systemone` integration (`kev-0.8b` default for CPU/16GB hardware, `h2o-lightning-4b`, `kev-4b`, `jev-latest`, `pplx-decider-v1.2`) and **`AI Decide`** button inside `IdCardDockerPanel` to classify photo frames, static headers/footers, and real sample field values (`docs/SYSTEMONE_AI.md`).
+  - Clean IDCard Docker UX, `+ Add Sel` / `Update`, Checkbox Gating & Key-vs-Value Predictability:
+    - Added real-sample value promotion beside/below known keys, strict 1-to-1 shape/key uniqueness, Key-never-Value locks, `+ Add Sel` capture from CorelDRAW selection, fresh context reset on page/doc changes, checkbox-gated PDF/confirm actions, and collapsed `Advanced (PrintFlow / Decision AI)` section.

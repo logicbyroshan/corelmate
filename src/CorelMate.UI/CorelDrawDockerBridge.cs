@@ -439,11 +439,156 @@ internal static class CorelDrawDockerBridge
         return false;
     }
 
+    public static List<IdCardFieldPlanItem> ReadSelectedShapesForIdCard(out string statusMessage)
+    {
+        var list = new List<IdCardFieldPlanItem>();
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            statusMessage = "CorelDRAW is not running.";
+            return list;
+        }
+
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                statusMessage = "No active document.";
+                return list;
+            }
+
+            dynamic? page = doc.ActivePage;
+            if (page == null)
+            {
+                statusMessage = "No active page.";
+                return list;
+            }
+
+            var pageIndex = Math.Max(1, ReadInt(() => (int)page.Index, 1));
+            var pageLeftX = ReadDouble(() => (double)page.LeftX);
+            var pageTopY = ReadDouble(() => (double)page.TopY);
+
+            dynamic? selRange = app.ActiveSelectionRange;
+            if (selRange == null)
+            {
+                statusMessage = "Select an object on the CorelDRAW page first, then click + Add Sel.";
+                return list;
+            }
+
+            dynamic nonNullSelRange = selRange;
+            var selCount = ReadInt(() => (int)nonNullSelRange.Count);
+            if (selCount == 0)
+            {
+                statusMessage = "Select an object on the CorelDRAW page first, then click + Add Sel.";
+                return list;
+            }
+
+            var seen = new HashSet<int>();
+            for (var i = 1; i <= selCount; i++)
+            {
+                dynamic? shape = null;
+                try { shape = nonNullSelRange.Item(i); } catch { continue; }
+                if (shape == null) continue;
+
+                var id = ReadInt(() => (int)shape.StaticID);
+                if (id == 0 || !seen.Add(id)) continue;
+
+                var name = ReadString(() => (string)(shape.Name ?? string.Empty));
+                var type = ReadInt(() => (int)shape.Type);
+
+                var xMm = ToMillimeters(doc, ReadDouble(() => (double)shape.LeftX) - pageLeftX);
+                var yMm = ToMillimeters(doc, pageTopY - ReadDouble(() => (double)shape.TopY));
+                var wMm = ToMillimeters(doc, ReadDouble(() => (double)shape.SizeWidth));
+                var hMm = ToMillimeters(doc, ReadDouble(() => (double)shape.SizeHeight));
+
+                if (type == CdrTextShape)
+                {
+                    var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty));
+                    var font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
+                    var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
+                    var bold = ReadBool(() => (bool)shape.Text.Story.Bold);
+                    var italic = ReadBool(() => (bool)shape.Text.Story.Italic);
+                    var alignInt = ReadInt(() => (int)shape.Text.AlignProperties.Alignment, 1);
+
+                    var inferredTag = IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel(
+                        string.IsNullOrWhiteSpace(name) ? text : name,
+                        out var key,
+                        out var valType);
+
+                    if (key == "field" || text.IndexOf('X') >= 0)
+                    {
+                        key = "custom_field";
+                        inferredTag = "<<CustomField>>";
+                        valType = "text";
+                    }
+
+                    list.Add(new IdCardFieldPlanItem
+                    {
+                        PageIndex = pageIndex,
+                        ShapeStaticId = id,
+                        ShapeName = name,
+                        Role = IdCardItemRole.DynamicValue,
+                        Key = key,
+                        Placeholder = inferredTag,
+                        Label = string.IsNullOrWhiteSpace(name) ? $"Added #{id}" : name,
+                        ValueType = valType,
+                        PairingMode = "manual_selection",
+                        OriginalText = text,
+                        SampleValue = text.Trim(),
+                        XMm = xMm,
+                        YMm = yMm,
+                        WidthMm = wMm,
+                        HeightMm = hMm,
+                        Alignment = MapAlignmentName(alignInt),
+                        Font = font,
+                        SizePt = sizePt,
+                        Bold = bold,
+                        Italic = italic,
+                        ColorHex = ReadShapeRgbHex(shape)
+                    });
+                }
+                else
+                {
+                    var mappedType = MapGraphicShapeType(type);
+                    list.Add(new IdCardFieldPlanItem
+                    {
+                        PageIndex = pageIndex,
+                        ShapeStaticId = id,
+                        ShapeName = string.IsNullOrWhiteSpace(name) ? "Photo Frame" : name,
+                        Role = IdCardItemRole.PhotoFrame,
+                        Key = "photo",
+                        Placeholder = "<<Photo>>",
+                        Label = mappedType,
+                        ValueType = "image",
+                        PairingMode = "manual_selection",
+                        XMm = xMm,
+                        YMm = yMm,
+                        WidthMm = wMm,
+                        HeightMm = hMm,
+                        ColorHex = ReadShapeRgbHex(shape)
+                    });
+                }
+            }
+
+            statusMessage = list.Count > 0
+                ? $"Captured {list.Count} selected object(s)."
+                : "No supported objects found in selection.";
+            return list;
+        }
+        catch (Exception ex)
+        {
+            statusMessage = $"Selection error: {ex.Message}";
+            return list;
+        }
+    }
+
     public static IdCardExportResult GenerateIdCardTemplate(
         IdCardDocumentSnapshot snapshot,
         string outputDirectory,
         bool exportPdf,
         bool exportJson,
+        bool stripDynamicInPdf,
         bool useMappingTagsInPdf)
     {
         var result = new IdCardExportResult();
@@ -495,15 +640,20 @@ internal static class CorelDrawDockerBridge
 
             if (exportPdf)
             {
+                var shouldMutatePdf = stripDynamicInPdf || useMappingTagsInPdf;
                 var dirtyTempMutations = false;
-                doc.BeginCommandGroup("CorelMate: Temporary ID Card Template Export");
-                try
+
+                if (shouldMutatePdf)
                 {
-                    dirtyTempMutations = ApplyTemporaryTemplateMutations(activePage, snapshot.Plan, useMappingTagsInPdf);
-                }
-                finally
-                {
-                    doc.EndCommandGroup();
+                    doc.BeginCommandGroup("CorelMate: Temporary ID Card Template Export");
+                    try
+                    {
+                        dirtyTempMutations = ApplyTemporaryTemplateMutations(activePage, snapshot.Plan, useMappingTagsInPdf);
+                    }
+                    finally
+                    {
+                        doc.EndCommandGroup();
+                    }
                 }
 
                 try
@@ -532,8 +682,8 @@ internal static class CorelDrawDockerBridge
 
             result.Success = true;
             result.FieldCount = snapshot.Plan.DynamicFields.Count;
-            var pdfKind = useMappingTagsInPdf ? "Tagged PDF" : "Clean Empty PDF";
-            result.Message = $"Generated {(exportPdf ? pdfKind + " + " : string.Empty)}PrintFlow JSON ({result.FieldCount} dynamic field(s)).";
+            var pdfKind = useMappingTagsInPdf ? "Tagged PDF" : (stripDynamicInPdf ? "Clean Empty PDF" : "PDF");
+            result.Message = $"Generated {(exportPdf ? pdfKind + (exportJson ? " + " : string.Empty) : string.Empty)}{(exportJson ? "PrintFlow JSON" : string.Empty)} ({result.FieldCount} dynamic field(s)).";
             return result;
         }
         catch (Exception ex)
