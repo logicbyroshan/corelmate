@@ -1,15 +1,16 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- Primary Action Button -->
+  <!-- Primary Action Button (CorelDRAW Native Dialog Style) -->
   <Style x:Key="ModalPrimaryButton" TargetType="Button">
     <Setter Property="Foreground" Value="{DynamicResource ModalTextOnAccent}" />
     <Setter Property="Background" Value="{DynamicResource ModalPrimaryGradient}" />
     <Setter Property="FontFamily" Value="Segoe UI" />
-    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Padding" Value="18,8" />
-    <Setter Property="MinWidth" Value="104" />
+    <Setter Property="Padding" Value="14,5" />
+    <Setter Property="MinWidth" Value="84" />
+    <Setter Property="Height" Value="28" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Template">
@@ -17,7 +18,7 @@
         <ControlTemplate TargetType="Button">
           <Border x:Name="Bd"
                   Background="{TemplateBinding Background}"
-                  CornerRadius="7"
+                  CornerRadius="3"
                   Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
@@ -44,10 +45,11 @@
     <Setter Property="BorderBrush" Value="{DynamicResource ModalSecondaryBtnBorder}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="FontFamily" Value="Segoe UI" />
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Padding" Value="15,7" />
-    <Setter Property="MinWidth" Value="80" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="MinWidth" Value="72" />
+    <Setter Property="Height" Value="28" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <Setter.Value>
@@ -56,7 +58,7 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="7"
+                  CornerRadius="3"
                   Padding="{TemplateBinding Padding}">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
@@ -75,8 +77,8 @@
 
   <!-- Header Close Button -->
   <Style x:Key="ModalCloseButton" TargetType="Button">
-    <Setter Property="Width" Value="28" />
-    <Setter Property="Height" Value="28" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="Height" Value="24" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Foreground" Value="{DynamicResource ModalTextSecondary}" />
     <Setter Property="Cursor" Value="Hand" />
@@ -84,12 +86,10 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+          <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="3">
             <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
                   Stroke="{TemplateBinding Foreground}"
-                  StrokeThickness="1.6"
-                  StrokeStartLineCap="Round"
-                  StrokeEndLineCap="Round"
+                  StrokeThickness="1.3"
                   HorizontalAlignment="Center"
                   VerticalAlignment="Center" />
           </Border>
@@ -104,10 +104,10 @@
     </Setter>
   </Style>
 
-  <!-- Selectable Option Card RadioButton -->
+  <!-- Compact Option Card RadioButton -->
   <Style x:Key="ModalOptionCardRadio" TargetType="RadioButton">
     <Setter Property="Cursor" Value="Hand" />
-    <Setter Property="Margin" Value="0,0,0,8" />
+    <Setter Property="Margin" Value="0,0,0,6" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Template">
       <Setter.Value>
@@ -115,24 +115,23 @@
           <Border x:Name="CardBorder"
                   Background="{DynamicResource ModalCardBg}"
                   BorderBrush="{DynamicResource ModalCardBorder}"
-                  BorderThickness="1.2"
-                  CornerRadius="9"
-                  Padding="13,11">
+                  BorderThickness="1"
+                  CornerRadius="4"
+                  Padding="10,8">
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
               </Grid.ColumnDefinitions>
 
-              <!-- Radio Circle -->
-              <Grid Grid.Column="0" Width="18" Height="18" Margin="0,2,12,0" VerticalAlignment="Top">
+              <Grid Grid.Column="0" Width="15" Height="15" Margin="0,2,10,0" VerticalAlignment="Top">
                 <Ellipse x:Name="OuterRing"
-                         Width="18" Height="18"
+                         Width="15" Height="15"
                          Stroke="{DynamicResource ModalCardHoverBorder}"
-                         StrokeThickness="1.6"
+                         StrokeThickness="1.4"
                          Fill="Transparent" />
                 <Ellipse x:Name="InnerDot"
-                         Width="8" Height="8"
+                         Width="7" Height="7"
                          Fill="{DynamicResource ModalAccent}"
                          Visibility="Collapsed" />
               </Grid>
@@ -166,15 +165,14 @@
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FontFamily" Value="Segoe UI" />
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Foreground" Value="{DynamicResource ModalTextSecondary}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="RadioButton">
           <Border x:Name="PillBd"
                   Background="Transparent"
-                  CornerRadius="6"
-                  Padding="10,6">
+                  CornerRadius="3"
+                  Padding="8,5">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>

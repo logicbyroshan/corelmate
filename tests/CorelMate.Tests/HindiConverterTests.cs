@@ -281,7 +281,43 @@ public static class HindiConverterTests
             throw new InvalidOperationException("Colon in Unicode->KrutiDev must map safely to '%' with ambiguity warning instead of rendering as रू.");
         }
 
-        Console.WriteLine($"All Universal Hindi Converter tests passed ({HindiTestVectors.All.Count} test vectors + round-trips + legacy-to-legacy + loss/ambiguity guards).");
+        // 10. English / Hinglish Phonetic -> Unicode & Legacy Fonts + Latin Font AutoDetector Guard
+        var engToUni = engine.Convert(new ConversionRequest
+        {
+            InputText = "namaste bharat, roshan sharma!",
+            SourceProfileId = EnglishPhoneticProfile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        });
+        AssertEqual("English->Unicode phonetic", "नमस्ते भारत, रोशन शर्मा!", engToUni.OutputText);
+
+        var engToKd = engine.Convert(new ConversionRequest
+        {
+            InputText = "namaste bharat",
+            SourceProfileId = EnglishPhoneticProfile.ProfileId,
+            DestinationProfileId = KrutiDev010Profile.ProfileId
+        });
+        var engKdBack = engine.Convert(new ConversionRequest
+        {
+            InputText = engToKd.OutputText,
+            SourceProfileId = KrutiDev010Profile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        });
+        AssertEqual("English->KrutiDev010->Unicode", "नमस्ते भारत", engKdBack.OutputText);
+
+        var engToShree = engine.Convert(new ConversionRequest
+        {
+            InputText = "hindi shiksha",
+            SourceProfileId = EnglishPhoneticProfile.ProfileId,
+            DestinationProfileId = ShreeDev0714Profile.ProfileId
+        });
+        if (!engToShree.Success || string.IsNullOrWhiteSpace(engToShree.OutputText))
+            throw new InvalidOperationException("English->ShreeDev0714 conversion failed.");
+
+        var detArial = engine.Detector.Detect("namaste bharat", "Arial");
+        if (detArial.RecommendedProfileId != EnglishPhoneticProfile.ProfileId || detArial.IsAmbiguous)
+            throw new InvalidOperationException("AutoDetector must classify Arial text as English (Type in Hindi), not Kruti Dev.");
+
+        Console.WriteLine($"All Universal Hindi Converter tests passed ({HindiTestVectors.All.Count} test vectors + round-trips + legacy-to-legacy + English phonetic + loss/ambiguity guards).");
     }
 
     private static void AssertEqual(string label, string expected, string actual)

@@ -331,3 +331,20 @@ What changed:
 Testing performed: Release solution build (0 warnings, 0 errors); full `CorelMate.Tests` + `HindiConverterTests` passed; native CorelDRAW GMS compilation (11 macros indexed); STA WPF smoke test of `HindiConverterWindow`; live deployment via `Install-Dev.ps1` and workspace XML verification.
 
 Follow-up: Merge via mandatory GitHub PR workflow to `main`.
+
+## 2026-12-04: Native CorelDRAW Extension UI Polish & English-to-Hindi Support
+
+Task: Simplify CorelMate modal UI to feel like a built-in CorelDRAW extension (`ShowInTaskbar="False"`, less cluttered layout, subtle native styling) and add English-to-Hindi phonetic conversion so English text (`Arial`, etc.) converts cleanly into any target Hindi font.
+
+Reason: User screenshot showed `Arial` text misclassified as Kruti Dev, separate taskbar window styling, and overly designed/cluttered alert cards.
+
+Files/areas affected: `src/CorelMate.HindiConverter/Profiles/EnglishPhoneticProfile.cs`, `src/CorelMate.HindiConverter/Core/EncodingRegistry.cs`, `src/CorelMate.HindiConverter/Core/ConversionEngine.cs`, `src/CorelMate.HindiConverter/Core/AutoDetector.cs`, `src/CorelMate.Dialogs/*`, `scripts/Install-Dev.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/HindiConverterTests.cs`, `docs/HINDI_CONVERTER.md`, `.agent-memory/`, `CHANGELOG.md`.
+
+What changed:
+- Added `EnglishPhoneticProfile` (`English (Type in Hindi)`) + Latin font guard in `AutoDetector`.
+- Redesigned `HindiConverterWindow`, `ActionModalWindow`, `ResultModalWindow`, and themes to crisp CorelDRAW-native extension UI (`ShowInTaskbar="False"`, 4px corners, `#0066CC` accent, live conversion, single-line status bar).
+- Added running-CorelDRAW warning in install scripts and added English-to-Hindi tests.
+
+Testing performed: Full Release build (0 warnings, 0 errors), all `CorelMate.Tests` + `HindiConverterTests` passed, STA WPF smoke test of all 3 modal windows, and clean local install via `Install-Dev.ps1`.
+
+Follow-up: Merge via mandatory GitHub PR workflow to `main`.

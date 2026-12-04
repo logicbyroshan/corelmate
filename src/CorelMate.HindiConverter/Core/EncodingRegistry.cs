@@ -14,6 +14,7 @@ public sealed class EncodingRegistry
     {
         var registry = new EncodingRegistry();
         registry.Register(UnicodeDevanagariProfile.Create());
+        registry.Register(EnglishPhoneticProfile.Create());
         registry.Register(KrutiDev010Profile.Create());
         registry.Register(DevLys010Profile.Create());
         registry.Register(ShreeDev0714Profile.Create());

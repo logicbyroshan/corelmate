@@ -34,6 +34,7 @@ Legacy-to-legacy conversions (e.g., Kruti Dev 010 → Shree Dev 0714 or Chanakya
 | Source ↓ / Destination → | Unicode Devanagari | Kruti Dev 010 | DevLys 010 | Shree Dev 0714 | Shree Lipi (Classic V4/V6) | Chanakya | Abbasi (Standard) | Abbasi Akshar | Abbasi (Symbol PUA) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Unicode Devanagari** | — | **Verified** | **Verified** | **Verified** | **Verified** | **Verified** | **Partial** | **Partial** | **Unsupported** |
+| **English (Type in Hindi / Phonetic)** | **Verified** | **Verified** | **Verified** | **Verified** | **Verified** | **Verified** | **Partial** | **Partial** | **Unsupported** |
 | **Kruti Dev 010** | **Verified** | — | **Verified** | **Verified** | **Verified** | **Verified** | **Partial** | **Partial** | **Unsupported** |
 | **DevLys 010** | **Verified** | **Verified** | — | **Verified** | **Verified** | **Verified** | **Partial** | **Partial** | **Unsupported** |
 | **Shree Dev 0714** | **Verified** | **Verified** | **Verified** | — | **Verified** | **Verified** | **Partial** | **Partial** | **Unsupported** |

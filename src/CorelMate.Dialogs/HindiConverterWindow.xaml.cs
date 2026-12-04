@@ -28,9 +28,8 @@ public partial class HindiConverterWindow : Window
 {
     private readonly ConversionEngine _engine = new();
     private readonly HashSet<string> _installedFonts;
-    private List<CorelSelectedTextItem> _loadedSelection = new();
     private string? _loadedFontHint;
-    private bool _suppressSelectionEvents;
+    private bool _suppressEvents;
 
     public HindiConverterWindow()
     {
@@ -56,7 +55,7 @@ public partial class HindiConverterWindow : Window
         }
         catch
         {
-            // Ignore font enumeration failures
+            // Ignore font enumeration errors
         }
 
         return set;
@@ -64,7 +63,7 @@ public partial class HindiConverterWindow : Window
 
     private void InitializeDropdowns()
     {
-        _suppressSelectionEvents = true;
+        _suppressEvents = true;
 
         var sourceItems = new List<FormatOptionItem>
         {
@@ -79,8 +78,15 @@ public partial class HindiConverterWindow : Window
                 continue;
             }
 
-            sourceItems.Add(new FormatOptionItem(profile.Id, profile.DisplayName));
-            destItems.Add(new FormatOptionItem(profile.Id, profile.DisplayName));
+            if (profile.SupportsDecode)
+            {
+                sourceItems.Add(new FormatOptionItem(profile.Id, profile.DisplayName));
+            }
+
+            if (profile.SupportsEncode)
+            {
+                destItems.Add(new FormatOptionItem(profile.Id, profile.DisplayName));
+            }
         }
 
         SourceFormatCombo.ItemsSource = sourceItems;
@@ -89,7 +95,7 @@ public partial class HindiConverterWindow : Window
         DestinationFormatCombo.ItemsSource = destItems;
         DestinationFormatCombo.SelectedValue = UnicodeDevanagariProfile.ProfileId;
 
-        _suppressSelectionEvents = false;
+        _suppressEvents = false;
         PopulateDestinationFonts();
         UpdateOutputFontPreview();
     }
@@ -108,7 +114,6 @@ public partial class HindiConverterWindow : Window
 
         DestinationFontCombo.ItemsSource = presets;
 
-        // Pick first installed preset if available, otherwise profile default
         var firstInstalled = presets.FirstOrDefault(f => _installedFonts.Contains(f));
         DestinationFontCombo.Text = firstInstalled ?? profile.DefaultFontName;
         UpdateInstalledFontStatus();
@@ -123,16 +128,13 @@ public partial class HindiConverterWindow : Window
         {
             FontInstalledBadge.Text = "Installed";
             FontInstalledBadge.Foreground = (Brush)FindResource("ModalSuccessFg");
-            MissingFontBanner.Visibility = Visibility.Collapsed;
+            FontInstalledBadge.ToolTip = $"'{fontName}' is installed.";
         }
         else
         {
-            FontInstalledBadge.Text = "Not Installed";
+            FontInstalledBadge.Text = "Missing";
             FontInstalledBadge.Foreground = (Brush)FindResource("ModalWarningFg");
-            MissingFontText.Text =
-                $"Destination font '{fontName}' is not installed on this PC. Conversion still produces accurate encoded characters, " +
-                $"but install '{fontName}' (copy its .ttf into Windows Fonts) to preview and render it properly in CorelDRAW.";
-            MissingFontBanner.Visibility = Visibility.Visible;
+            FontInstalledBadge.ToolTip = $"Install '{fontName}' (.ttf) in Windows Fonts to preview & render in CorelDRAW.";
         }
 
         UpdateOutputFontPreview();
@@ -142,35 +144,26 @@ public partial class HindiConverterWindow : Window
     {
         if (OutputTextBox == null) return;
         var fontName = (DestinationFontCombo.Text ?? string.Empty).Trim();
-        var useTargetFont = PreviewDestinationFontCheck?.IsChecked == true;
 
-        if (useTargetFont && !string.IsNullOrWhiteSpace(fontName) && _installedFonts.Contains(fontName))
+        if (!string.IsNullOrWhiteSpace(fontName) && _installedFonts.Contains(fontName))
         {
             OutputTextBox.FontFamily = new FontFamily(fontName);
-            OutputFontHintText.Text = $"Previewing output in '{fontName}'.";
         }
         else
         {
             OutputTextBox.FontFamily = new FontFamily("Segoe UI");
-            OutputFontHintText.Text = useTargetFont
-                ? "Showing raw encoded characters (destination font not installed)."
-                : "Showing raw encoded characters (font preview turned off).";
         }
     }
 
     private void TryLoadCorelSelection(bool silentIfEmpty)
     {
         var snapshot = CorelDrawTextBridge.ReadSelectedTextObjects();
-        _loadedSelection = snapshot.TextObjects;
-        CorelSelectionStatusText.Text = snapshot.StatusMessage;
-
         if (snapshot.TextObjects.Count == 0)
         {
             _loadedFontHint = null;
-            if (!silentIfEmpty)
-            {
-                ShowBanner("info", "CorelDRAW Selection", snapshot.StatusMessage);
-            }
+            CorelSelectionStatusText.Text = silentIfEmpty
+                ? "Type in English or Hindi, or select text in CorelDRAW."
+                : snapshot.StatusMessage;
             return;
         }
 
@@ -182,49 +175,48 @@ public partial class HindiConverterWindow : Window
 
         _loadedFontHint = distinctFonts.Count == 1 ? distinctFonts[0] : null;
 
+        _suppressEvents = true;
         if (snapshot.TextObjects.Count == 1)
         {
             var obj = snapshot.TextObjects[0];
             InputTextBox.Text = obj.OriginalText;
-            CorelSelectionStatusText.Text =
-                $"Loaded 1 selected text object ({obj.Name}) • Font: {(string.IsNullOrWhiteSpace(obj.FontName) ? "Unknown" : obj.FontName)}";
+            var fontDisplay = string.IsNullOrWhiteSpace(obj.FontName) ? "Unknown" : obj.FontName;
+            CorelSelectionStatusText.Text = $"Selected: {obj.Name} ({fontDisplay})";
 
-            // Suggest matching source profile automatically when font matches cleanly
             var byFont = _engine.Registry.FindByFontName(obj.FontName);
-            if (byFont != null && byFont.VerificationStatus != VerificationStatus.UnverifiedUnsupported)
+            if (byFont != null && byFont.VerificationStatus == VerificationStatus.UnverifiedUnsupported)
+            {
+                SetStatus("warning", byFont.VerificationNotes);
+            }
+            else if (byFont != null)
             {
                 SourceFormatCombo.SelectedValue = byFont.Id;
-                AutoDetectStatusText.Text = $"Matched CorelDRAW font '{obj.FontName}' -> {byFont.DisplayName}.";
-            }
-            else if (byFont != null && byFont.VerificationStatus == VerificationStatus.UnverifiedUnsupported)
-            {
-                ShowBanner("warning", "Unsupported Font Variant Detected", byFont.VerificationNotes);
             }
         }
         else
         {
-            // Multi-object selection: combine readable preview separated by blank lines
             var sb = new StringBuilder();
             for (var i = 0; i < snapshot.TextObjects.Count; i++)
             {
-                var item = snapshot.TextObjects[i];
                 if (i > 0) sb.AppendLine().AppendLine();
-                sb.Append(item.OriginalText);
+                sb.Append(snapshot.TextObjects[i].OriginalText);
             }
-
             InputTextBox.Text = sb.ToString();
-            var fontList = distinctFonts.Count > 0 ? string.Join(", ", distinctFonts.Take(3)) : "Mixed";
-            CorelSelectionStatusText.Text =
-                $"Loaded {snapshot.TextObjects.Count} selected text objects (Fonts: {fontList}). Click Apply to convert each object independently.";
+            var fontList = distinctFonts.Count > 0 ? string.Join(", ", distinctFonts.Take(2)) : "Mixed";
+            CorelSelectionStatusText.Text = $"Selected: {snapshot.TextObjects.Count} objects ({fontList})";
         }
+        _suppressEvents = false;
+
+        RunConversion(allowUncertainAutoDetect: false, interactivePrompt: false);
     }
 
-    private void RunConversion(bool allowUncertainAutoDetect)
+    private void RunConversion(bool allowUncertainAutoDetect, bool interactivePrompt)
     {
         var input = InputTextBox.Text ?? string.Empty;
         if (string.IsNullOrWhiteSpace(input))
         {
-            ShowBanner("warning", "No Input Text", "Paste Hindi text or click 'Load Selected Text' from CorelDRAW first.");
+            OutputTextBox.Text = string.Empty;
+            SetStatus("normal", "Ready — select 'English (Type in Hindi)' to type e.g. 'namaste bharat'.");
             return;
         }
 
@@ -240,96 +232,79 @@ public partial class HindiConverterWindow : Window
             AllowUncertainAutoDetect = allowUncertainAutoDetect
         });
 
-        if (res.Detection != null)
-        {
-            var topCandidates = string.Join(" | ", res.Detection.Candidates.Select(c => $"{c.DisplayName} ({Math.Round(c.Confidence * 100)}%)"));
-            AutoDetectStatusText.Text = string.IsNullOrWhiteSpace(topCandidates)
-                ? res.Detection.Summary
-                : $"{res.Detection.Summary} Candidates: {topCandidates}";
-        }
-
         if (!res.Success && res.Report.Issues.Any(i => i.Code == "AUTO_DETECT_AMBIGUOUS"))
         {
-            var ask = MessageBox.Show(
-                $"{res.Detection?.Summary}\n\n" +
-                "Because legacy Hindi fonts reuse overlapping character codes, CorelMate does not silently guess.\n\n" +
-                $"Would you like to preview conversion using the top match ({res.Detection?.RecommendedDisplayName})?\n" +
-                "Click No to choose the exact Source Format manually from the dropdown.",
-                "Confirm Source Encoding",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Question);
+            if (interactivePrompt)
+            {
+                var ask = MessageBox.Show(
+                    $"{res.Detection?.Summary}\n\n" +
+                    $"Convert using top match ({res.Detection?.RecommendedDisplayName})?\n" +
+                    "Tip: If you typed English words, select 'English (Type in Hindi)' in From.",
+                    "Confirm Source Format",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
 
-            if (ask == MessageBoxResult.Yes)
-            {
-                RunConversion(allowUncertainAutoDetect: true);
+                if (ask == MessageBoxResult.Yes)
+                {
+                    RunConversion(allowUncertainAutoDetect: true, interactivePrompt: false);
+                    return;
+                }
             }
-            else
-            {
-                ShowBanner("warning", "Manual Source Selection Recommended", res.Detection?.Summary ?? "Select the exact source font encoding.");
-            }
+
+            SetStatus("warning", "Select exact 'From' format (e.g. English, Kruti Dev 010, or Shree Dev 0714).");
             return;
         }
 
         OutputTextBox.Text = res.OutputText;
-        OutputStatsText.Text = $"{res.OutputText.Length} chars";
         UpdateOutputFontPreview();
 
         if (!res.Success)
         {
             var errMsg = string.Join(" ", res.Report.Issues.Select(i => i.Message));
-            ShowBanner("error", "Conversion Blocked", errMsg);
+            SetStatus("error", errMsg);
             return;
         }
 
+        var srcName = _engine.Registry.GetById(res.ResolvedSourceProfileId)?.DisplayName ?? res.ResolvedSourceProfileId;
+        var dstName = _engine.Registry.GetById(res.ResolvedDestinationProfileId)?.DisplayName ?? res.ResolvedDestinationProfileId;
+
         if (res.Report.HasWarnings)
         {
-            var details = string.Join(" • ", res.Report.Issues.Select(i =>
-                string.IsNullOrWhiteSpace(i.Sample) ? i.Message : $"{i.Message} [{i.Sample}]"));
-            ShowBanner("warning",
-                $"Converted with Warnings ({res.Report.MappedTokenCount} mapped, {res.Report.UnmappedCharacterCount} unmapped)",
-                details);
+            var detail = string.Join(" • ", res.Report.Issues.Select(i => i.Message));
+            SetStatus("warning", $"{srcName} → {dstName} ({res.Report.UnmappedCharacterCount} unmapped) — {detail}", detail);
         }
         else
         {
-            var srcName = _engine.Registry.GetById(res.ResolvedSourceProfileId)?.DisplayName ?? res.ResolvedSourceProfileId;
-            var dstName = _engine.Registry.GetById(res.ResolvedDestinationProfileId)?.DisplayName ?? res.ResolvedDestinationProfileId;
-            ShowBanner("success",
-                $"Converted Cleanly: {srcName} → {dstName}",
-                $"{res.Report.MappedTokenCount} token(s) mapped via canonical Unicode Devanagari • 0 unmapped characters.");
+            SetStatus("success", $"{srcName} → {dstName} ({res.Report.MappedTokenCount} mapped)");
         }
     }
 
-    private void ShowBanner(string level, string headline, string details)
+    private void SetStatus(string level, string text, string? tooltip = null)
     {
-        ReportBanner.Visibility = Visibility.Visible;
-        ReportHeadlineText.Text = headline;
-        ReportDetailsText.Text = details;
+        StatusLineText.Text = text;
+        StatusLineText.ToolTip = tooltip ?? text;
 
         if (level == "error")
         {
-            ReportBanner.Background = (Brush)FindResource("ModalErrorBg");
-            ReportHeadlineText.Foreground = (Brush)FindResource("ModalErrorFg");
+            StatusLineText.Foreground = (Brush)FindResource("ModalErrorFg");
         }
         else if (level == "warning")
         {
-            ReportBanner.Background = (Brush)FindResource("ModalWarningBg");
-            ReportHeadlineText.Foreground = (Brush)FindResource("ModalWarningFg");
+            StatusLineText.Foreground = (Brush)FindResource("ModalWarningFg");
         }
         else if (level == "success")
         {
-            ReportBanner.Background = (Brush)FindResource("ModalSuccessBg");
-            ReportHeadlineText.Foreground = (Brush)FindResource("ModalSuccessFg");
+            StatusLineText.Foreground = (Brush)FindResource("ModalSuccessFg");
         }
         else
         {
-            ReportBanner.Background = (Brush)FindResource("ModalSubtleBg");
-            ReportHeadlineText.Foreground = (Brush)FindResource("ModalTextPrimary");
+            StatusLineText.Foreground = (Brush)FindResource("ModalTextSecondary");
         }
     }
 
     private void ConvertButton_Click(object sender, RoutedEventArgs e)
     {
-        RunConversion(allowUncertainAutoDetect: false);
+        RunConversion(allowUncertainAutoDetect: false, interactivePrompt: true);
     }
 
     private void SwapButton_Click(object sender, RoutedEventArgs e)
@@ -337,63 +312,62 @@ public partial class HindiConverterWindow : Window
         var currentSrc = SourceFormatCombo.SelectedValue as string ?? "auto";
         var currentDst = DestinationFormatCombo.SelectedValue as string ?? UnicodeDevanagariProfile.ProfileId;
 
-        if (string.Equals(currentSrc, "auto", StringComparison.OrdinalIgnoreCase))
+        var srcProfile = _engine.Registry.GetById(currentSrc);
+        var dstProfile = _engine.Registry.GetById(currentDst);
+
+        _suppressEvents = true;
+        if (string.Equals(currentSrc, "auto", StringComparison.OrdinalIgnoreCase) || srcProfile == null || !srcProfile.SupportsEncode)
         {
-            // Swap auto -> current destination becomes source, Unicode becomes destination (or Kruti Dev if already Unicode)
-            _suppressSelectionEvents = true;
             SourceFormatCombo.SelectedValue = currentDst;
             DestinationFormatCombo.SelectedValue = string.Equals(currentDst, UnicodeDevanagariProfile.ProfileId, StringComparison.OrdinalIgnoreCase)
                 ? KrutiDev010Profile.ProfileId
                 : UnicodeDevanagariProfile.ProfileId;
-            _suppressSelectionEvents = false;
         }
-        else
+        else if (dstProfile != null && dstProfile.SupportsDecode)
         {
-            _suppressSelectionEvents = true;
             SourceFormatCombo.SelectedValue = currentDst;
             DestinationFormatCombo.SelectedValue = currentSrc;
-            _suppressSelectionEvents = false;
         }
 
         if (!string.IsNullOrEmpty(OutputTextBox.Text))
         {
-            var prevOut = OutputTextBox.Text;
-            InputTextBox.Text = prevOut;
+            InputTextBox.Text = OutputTextBox.Text;
             OutputTextBox.Text = string.Empty;
         }
+        _suppressEvents = false;
 
         _loadedFontHint = null;
         PopulateDestinationFonts();
+        RunConversion(allowUncertainAutoDetect: false, interactivePrompt: false);
     }
 
     private void CopyOutputButton_Click(object sender, RoutedEventArgs e)
     {
         if (string.IsNullOrEmpty(OutputTextBox.Text))
         {
-            ShowBanner("warning", "Nothing to Copy", "Convert some text first before copying.");
+            SetStatus("warning", "Nothing to copy yet.");
             return;
         }
 
         try
         {
             Clipboard.SetText(OutputTextBox.Text);
-            ShowBanner("success", "Copied to Clipboard", $"Copied {OutputTextBox.Text.Length} character(s) to the clipboard.");
+            SetStatus("success", $"Copied {OutputTextBox.Text.Length} character(s) to clipboard.");
         }
         catch (Exception ex)
         {
-            ShowBanner("error", "Clipboard Error", ex.Message);
+            SetStatus("error", ex.Message);
         }
     }
 
     private void ClearButton_Click(object sender, RoutedEventArgs e)
     {
+        _suppressEvents = true;
         InputTextBox.Text = string.Empty;
         OutputTextBox.Text = string.Empty;
+        _suppressEvents = false;
         _loadedFontHint = null;
-        InputStatsText.Text = "0 chars";
-        OutputStatsText.Text = "0 chars";
-        AutoDetectStatusText.Text = "Paste Hindi text or load selected CorelDRAW text objects.";
-        ReportBanner.Visibility = Visibility.Collapsed;
+        SetStatus("normal", "Cleared.");
     }
 
     private void LoadSelectedButton_Click(object sender, RoutedEventArgs e)
@@ -406,13 +380,13 @@ public partial class HindiConverterWindow : Window
         var snapshot = CorelDrawTextBridge.ReadSelectedTextObjects();
         if (!snapshot.CorelConnected || !snapshot.HasActiveDocument)
         {
-            ShowBanner("warning", "CorelDRAW Not Ready", snapshot.StatusMessage);
+            SetStatus("warning", snapshot.StatusMessage);
             return;
         }
 
         if (snapshot.TextObjects.Count == 0)
         {
-            ShowBanner("warning", "No Text Selected", "Select one or more Hindi text objects in CorelDRAW before applying.");
+            SetStatus("warning", "Select one or more text objects in CorelDRAW first.");
             return;
         }
 
@@ -420,7 +394,6 @@ public partial class HindiConverterWindow : Window
         var dstId = DestinationFormatCombo.SelectedValue as string ?? UnicodeDevanagariProfile.ProfileId;
         var dstFont = (DestinationFontCombo.Text ?? string.Empty).Trim();
 
-        // Build validated preview BEFORE touching CorelDRAW
         var previewItems = CorelDrawTextBridge.BuildConversionPreview(
             _engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: false);
 
@@ -429,45 +402,30 @@ public partial class HindiConverterWindow : Window
 
         if (readyCount == 0)
         {
-            // Check if blocked solely because of uncertain auto-detect
-            var firstNote = previewItems.FirstOrDefault()?.StatusNote ?? "Unable to convert selected text.";
-            ShowBanner("warning", "Conversion Preview Blocked",
-                $"0 of {previewItems.Count} selected text objects could be converted safely. {firstNote} Select the exact Source Format manually.");
+            var firstNote = previewItems.FirstOrDefault()?.StatusNote ?? "Select the exact 'From' format.";
+            SetStatus("warning", $"Cannot apply safely: {firstNote}");
             return;
         }
 
-        // Build concise preview confirmation showing before -> after and destination font
         var sb = new StringBuilder();
-        sb.AppendLine($"Apply converted Hindi text to {readyCount} of {previewItems.Count} selected CorelDRAW object(s)?");
-        sb.AppendLine($"Destination Font: {dstFont}");
-        if (skippedCount > 0)
-        {
-            sb.AppendLine($"Skipped (left untouched): {skippedCount} object(s)");
-        }
+        sb.AppendLine($"Apply converted text to {readyCount} of {previewItems.Count} selected object(s)?");
+        sb.AppendLine($"Target Font: {dstFont}");
+        if (skippedCount > 0) sb.AppendLine($"Skipped: {skippedCount}");
         sb.AppendLine();
+
         foreach (var item in previewItems.Take(5))
         {
-            var previewSnippet = item.CanApply
-                ? Truncate(item.ConvertedText.Replace("\r", " ").Replace("\n", " "), 42)
+            var snippet = item.CanApply
+                ? Truncate(item.ConvertedText.Replace("\r", " ").Replace("\n", " "), 38)
                 : $"SKIPPED ({item.StatusNote})";
-            sb.AppendLine($"• {item.Name} [{item.FontName}] → {previewSnippet}");
-        }
-        if (previewItems.Count > 5)
-        {
-            sb.AppendLine($"... and {previewItems.Count - 5} more object(s).");
+            sb.AppendLine($"• {item.Name}: {snippet}");
         }
         sb.AppendLine();
-        sb.Append("All changes are grouped into one Undo step (Ctrl+Z).");
+        sb.Append("Undoable in one step (Ctrl+Z).");
 
-        var confirm = MessageBox.Show(
-            sb.ToString(),
-            "Confirm Apply to CorelDRAW",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
+        var confirm = MessageBox.Show(sb.ToString(), "Apply to CorelDRAW", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (confirm != MessageBoxResult.Yes) return;
 
-        // If 1 object selected and OutputTextBox already holds converted text, allow applying it; otherwise convert per-object
         var singleOverride = snapshot.TextObjects.Count == 1 && !string.IsNullOrEmpty(OutputTextBox.Text)
             ? OutputTextBox.Text
             : null;
@@ -478,16 +436,11 @@ public partial class HindiConverterWindow : Window
         if (applyResult.Success)
         {
             UndoCorelButton.IsEnabled = true;
-            var detailLine = applyResult.Details.Count > 0
-                ? string.Join(" • ", applyResult.Details.Take(3))
-                : "Formatting (size, bold, italic, color, alignment, spacing, position) preserved.";
-            ShowBanner(applyResult.WarningCount > 0 || applyResult.SkippedCount > 0 ? "warning" : "success",
-                applyResult.Message,
-                detailLine);
+            SetStatus(applyResult.WarningCount > 0 || applyResult.SkippedCount > 0 ? "warning" : "success", applyResult.Message);
         }
         else
         {
-            ShowBanner("error", "Apply Failed", applyResult.Message);
+            SetStatus("error", applyResult.Message);
         }
     }
 
@@ -496,60 +449,43 @@ public partial class HindiConverterWindow : Window
         if (CorelDrawTextBridge.UndoLastCorelAction(out var msg))
         {
             UndoCorelButton.IsEnabled = false;
-            ShowBanner("info", "Undo Complete", msg);
+            SetStatus("normal", msg);
             TryLoadCorelSelection(silentIfEmpty: true);
         }
         else
         {
-            ShowBanner("warning", "Undo Unavailable", msg);
+            SetStatus("warning", msg);
         }
     }
 
     private void InputTextBox_TextChanged(object sender, TextChangedEventArgs e)
     {
-        var text = InputTextBox.Text ?? string.Empty;
-        InputStatsText.Text = $"{text.Length} chars";
-
-        if ((SourceFormatCombo.SelectedValue as string) == "auto" && !string.IsNullOrWhiteSpace(text))
-        {
-            var det = _engine.Detector.Detect(text, _loadedFontHint);
-            AutoDetectStatusText.Text = det.Summary;
-        }
+        if (_suppressEvents) return;
+        RunConversion(allowUncertainAutoDetect: false, interactivePrompt: false);
     }
 
     private void FormatCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressSelectionEvents) return;
-        if ((SourceFormatCombo.SelectedValue as string) != "auto")
-        {
-            var p = _engine.Registry.GetById(SourceFormatCombo.SelectedValue as string ?? string.Empty);
-            if (p != null)
-            {
-                AutoDetectStatusText.Text = $"Manual source selected: {p.DisplayName} ({p.Version}).";
-            }
-        }
+        if (_suppressEvents) return;
+        RunConversion(allowUncertainAutoDetect: false, interactivePrompt: false);
     }
 
     private void DestinationFormatCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressSelectionEvents) return;
+        if (_suppressEvents) return;
         PopulateDestinationFonts();
+        RunConversion(allowUncertainAutoDetect: false, interactivePrompt: false);
     }
 
     private void DestinationFontCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressSelectionEvents) return;
+        if (_suppressEvents) return;
         Dispatcher.BeginInvoke(new Action(UpdateInstalledFontStatus));
     }
 
     private void DestinationFontCombo_LostFocus(object sender, RoutedEventArgs e)
     {
         UpdateInstalledFontStatus();
-    }
-
-    private void PreviewFontCheck_Changed(object sender, RoutedEventArgs e)
-    {
-        UpdateOutputFontPreview();
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)

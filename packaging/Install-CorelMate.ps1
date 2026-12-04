@@ -113,6 +113,10 @@ try {
 } catch {}
 
 # 2. Patch active user workspaces (.cdws)
+$runningCorel = Get-Process -Name "CorelDRW" -ErrorAction SilentlyContinue
+if ($runningCorel) {
+    Write-Warning "CorelDRAW is currently running! Close CorelDRAW BEFORE running Install-CorelMate.ps1, otherwise CorelDRAW will overwrite _default.cdws when it exits."
+}
 Write-Host "Patching CorelDRAW workspaces (removing Docker, adding direct Navbar menus)..." -ForegroundColor Cyan
 $coreDll = Join-Path $PSScriptRoot "CorelMate.Core.dll"
 if (-not (Test-Path $coreDll)) { $coreDll = Join-Path (Split-Path -Parent $PSScriptRoot) "src\CorelMate.Core\bin\Release\netstandard2.0\CorelMate.Core.dll" }

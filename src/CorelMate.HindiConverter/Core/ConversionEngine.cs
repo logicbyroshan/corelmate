@@ -130,9 +130,20 @@ public sealed class ConversionEngine
         }
 
         // 3. Decode Source -> Canonical Unicode Devanagari Intermediate Representation
-        var canonical = sourceProfile.IsUnicode
-            ? UnicodeNormalizer.NormalizeToCanonical(input)
-            : DecodeToCanonicalUnicode(input, sourceProfile, report);
+        string canonical;
+        if (string.Equals(sourceProfile.Id, Profiles.EnglishPhoneticProfile.ProfileId, StringComparison.OrdinalIgnoreCase))
+        {
+            canonical = Profiles.EnglishPhoneticProfile.TransliterateToUnicode(input, out var phonTokens);
+            report.MappedTokenCount += phonTokens;
+        }
+        else if (sourceProfile.IsUnicode)
+        {
+            canonical = UnicodeNormalizer.NormalizeToCanonical(input);
+        }
+        else
+        {
+            canonical = DecodeToCanonicalUnicode(input, sourceProfile, report);
+        }
 
         // 4. Normalize Unicode & Canonicalize Conjuncts
         canonical = UnicodeNormalizer.NormalizeToCanonical(canonical);

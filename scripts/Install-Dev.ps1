@@ -126,7 +126,11 @@ try {
     }
 } catch {}
 
-# 2. Patch active user workspaces (.cdws) to remove Docker and add 3 Navbar menus
+# 2. Patch active user workspaces (.cdws) to remove Docker and add clean Navbar menu
+$runningCorel = Get-Process -Name "CorelDRW" -ErrorAction SilentlyContinue
+if ($runningCorel) {
+    Write-Warning "CorelDRAW is currently running! Close CorelDRAW BEFORE running Install-Dev.ps1, otherwise CorelDRAW will overwrite _default.cdws when it exits."
+}
 Write-Host "Patching CorelDRAW workspaces (removing Docker, adding direct Navbar menus)..." -ForegroundColor Cyan
 Add-Type -Path $coreAssembly
 Add-Type -Path $hostAssembly
