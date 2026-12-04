@@ -16,6 +16,12 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 16) - Right-Tray '+' Dockers List Integration
+
+- **Right-Tray `+` Quick-Select Dockers List (`CorelWorkspacePatcher`, `CorelMenuIntegration`)**:
+  - Appended a divider (`266435b4-6e53-460f-9fa7-f45be187d400`) followed by **`IDCard`** and **`Hindi`** at the bottom of CorelDRAW's right-tray `+` / Dockers menu (`commandBarData` `3eaa9bbe-28fd-4672-9128-02974ee96332`, right below `Learn`).
+  - Added verification assertion in `tests/CorelMate.Tests/Program.cs`.
+
 ## CorelMate 1.18.1 (Update 15) - Google Input Tools-Style Word Suggestions & Hinglish Phonetic Fixes
 
 - **Google Input Tools–Style Suggestion Picker (`HindiDockerPanel`, `EnglishPhoneticProfile`)**:

@@ -70,6 +70,7 @@ public static class CorelWorkspacePatcher
     public const string HelpItemGuid    = "71f8ffd6-46bd-43a3-8256-5412bc2d7741";
     public const string WindowMenuModeGuid = "6c91d5ab-d648-4364-96fb-3e71bcfaf70d";
     public const string RightDockTrayGuid = "bf2668a0-d25d-4eb8-97c6-c0f9fe6e7516";
+    public const string DockersListCommandBarGuid = "3eaa9bbe-28fd-4672-9128-02974ee96332";
     public const string SeparatorItemGuid = "266435b4-6e53-460f-9fa7-f45be187d400";
 
     public static void PatchWorkspaceXml(XmlDocument xml, string uiAssemblyPath)
@@ -281,6 +282,13 @@ public static class CorelWorkspacePatcher
             EnsureTrayDockerRef(tray, IdCardDockerGuid);
             EnsureTrayDockerRef(tray, HindiDockerGuid);
         }
+
+        // 6. Append a divider and our 2 Dockers (IDCard, Hindi) at the end of the right-tray '+' Dockers list
+        var dockersMenu = xml.SelectSingleNode($"//commandBars/commandBarData[@guid='{DockersListCommandBarGuid}']/menu") as XmlElement;
+        if (dockersMenu != null)
+        {
+            AppendDockersMenuItems(dockersMenu, IdCardDockerGuid, CmdIdCardDockerGuid, CmdHindiConverterModalGuid);
+        }
     }
 
     private static void EnsureCommandBarMenu(XmlElement commandBarsNode, string guid, string name, string[] itemGuids)
@@ -418,6 +426,41 @@ public static class CorelWorkspacePatcher
             dRef.SetAttribute("category", "view+docker");
             trayNode.AppendChild(dRef);
         }
+    }
+
+    private static void AppendDockersMenuItems(XmlElement dockersMenu, string _, string idCardItemGuid, string hindiItemGuid)
+    {
+        // Remove any prior insertions of our items (plus legacy docker item) so ordering stays clean at bottom
+        foreach (var g in new[] { ItemShowDockerGuid, idCardItemGuid, hindiItemGuid })
+        {
+            var nodes = dockersMenu.SelectNodes($"item[@guidRef='{g}']");
+            if (nodes == null) continue;
+            foreach (XmlNode n in nodes)
+            {
+                n.ParentNode?.RemoveChild(n);
+            }
+        }
+
+        // Trim any trailing separator before re-appending a clean single divider
+        while (dockersMenu.LastChild is XmlElement lastEl &&
+               lastEl.Name == "item" &&
+               lastEl.GetAttribute("guidRef") == SeparatorItemGuid)
+        {
+            dockersMenu.RemoveChild(lastEl);
+        }
+
+        var doc = dockersMenu.OwnerDocument;
+        var sep = doc.CreateElement("item");
+        sep.SetAttribute("guidRef", SeparatorItemGuid);
+        dockersMenu.AppendChild(sep);
+
+        var idCardItem = doc.CreateElement("item");
+        idCardItem.SetAttribute("guidRef", idCardItemGuid);
+        dockersMenu.AppendChild(idCardItem);
+
+        var hindiItem = doc.CreateElement("item");
+        hindiItem.SetAttribute("guidRef", hindiItemGuid);
+        dockersMenu.AppendChild(hindiItem);
     }
 
     public static bool PatchWorkspaceArchive(string cdwsPath, string uiAssemblyPath, out string message)

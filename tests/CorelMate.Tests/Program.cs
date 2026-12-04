@@ -172,6 +172,9 @@ try
 				<modeData guid=""76d73481-9076-44c9-821c-52de9408cce2""><item guidRef=""7aa80134-8e64-42d1-be0a-c7ec7f6c441f"" /><item guidRef=""71f8ffd6-46bd-43a3-8256-5412bc2d7741"" /></modeData>
 			</menubar>
 		</commandBarData>
+		<commandBarData guid=""3eaa9bbe-28fd-4672-9128-02974ee96332"">
+			<menu><item guidRef=""ffae5e25-4896-4e19-b7a9-d423cd3de14c"" /></menu>
+		</commandBarData>
 	</commandBars>
 	<commandBars><modeData guid=""6c91d5ab-d648-4364-96fb-3e71bcfaf70d""><item guidRef=""existing-win"" /></modeData></commandBars>
 	<layout><dockHost><viewHost guid=""bf2668a0-d25d-4eb8-97c6-c0f9fe6e7516"" category=""view+docker"" /></dockHost></layout>
@@ -210,6 +213,16 @@ try
 	if (trayHindiRef == null || trayIdCardRef == null)
 	{
 		throw new InvalidOperationException("Hindi and IDCard Dockers must be pinned in RightDockTrayGuid.");
+	}
+
+	// Verify separator + IDCard + Hindi were appended cleanly at the bottom of the right-tray '+' Dockers list (3eaa9bbe...)
+	var dockersListMenu = wsXmlDoc.SelectSingleNode($"//commandBars/commandBarData[@guid='{CorelWorkspacePatcher.DockersListCommandBarGuid}']/menu");
+	if (dockersListMenu == null || dockersListMenu.ChildNodes.Count != 4 ||
+		(dockersListMenu.ChildNodes[1] as System.Xml.XmlElement)?.GetAttribute("guidRef") != CorelWorkspacePatcher.SeparatorItemGuid ||
+		(dockersListMenu.ChildNodes[2] as System.Xml.XmlElement)?.GetAttribute("guidRef") != CorelWorkspacePatcher.CmdIdCardDockerGuid ||
+		(dockersListMenu.ChildNodes[3] as System.Xml.XmlElement)?.GetAttribute("guidRef") != CorelWorkspacePatcher.CmdHindiConverterModalGuid)
+	{
+		throw new InvalidOperationException("Right-tray '+' Dockers list must end with Separator + IDCard + Hindi.");
 	}
 
 	var menubarMaster = wsXmlDoc.SelectSingleNode($"//commandBarData[@guid='{CorelWorkspacePatcher.MenuBarGuid}']/menubar/modeData[@guid='{CorelWorkspacePatcher.ModeDocOpenGuid}']/item[@guidRef='{CorelWorkspacePatcher.CorelMateMenuFlyoutGuid}']") as System.Xml.XmlElement;
