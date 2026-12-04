@@ -77,15 +77,17 @@ public static class KrutiDev010Profile
             }
         };
 
-        // Pre-reordering composite glyph expansions verified on Kruti Dev 010.ttf (0xC6..0xCA, 0xB1)
+        // Pre-reordering composite glyph expansions verified on Kruti Dev 010.ttf (0x9B, 0xB1, 0xC6..0xCA, 0xF5)
         profile.Reordering.PreReorderingExpansions.AddRange(new[]
         {
             new MappingRule("Q+Z", "QZ+", "order_fix"),
             new MappingRule("sas", "sa", "order_fix"),
             new MappingRule("aa", "a", "order_fix"),
             new MappingRule("ZZ", "Z", "order_fix"),
-            new MappingRule("±", "Za", "reph_anusvara"),
+            new MappingRule("±", "aZ", "reph_anusvara"),
             new MappingRule("Ê", "hZ", "ee_reph"),
+            new MappingRule("õ", "SaZ", "ai_anusvara_reph"),
+            new MappingRule("›", "SaZ", "ai_anusvara_reph"),
             new MappingRule("=kk", "=k", "order_fix"),
             new MappingRule("f=k", "f=", "order_fix")
         });
@@ -172,12 +174,13 @@ public static class KrutiDev010Profile
         d.Add(new MappingRule("î", "्य", "conjunct"));
         d.Add(new MappingRule("Ó", "्य", "conjunct"));
         d.Add(new MappingRule("|", "द्य", "conjunct"));
-        d.Add(new MappingRule("ù", "द्य", "conjunct"));
+        d.Add(new MappingRule("ù", "द्म", "conjunct"));
         d.Add(new MappingRule("K", "ज्ञ", "conjunct"));
         d.Add(new MappingRule("}", "द्व", "conjunct"));
-        d.Add(new MappingRule("ð", "द्व", "conjunct"));
+        d.Add(new MappingRule("ð", "ठ्ठ", "conjunct"));
         d.Add(new MappingRule("J", "श्र", "conjunct"));
         d.Add(new MappingRule("Vª", "ट्र", "rakar"));
+        d.Add(new MappingRule("Bª", "ठ्र", "rakar"));
         d.Add(new MappingRule("Mª", "ड्र", "rakar"));
         d.Add(new MappingRule("<ªª", "ढ्र", "rakar"));
         d.Add(new MappingRule("<ª", "ढ्र", "rakar"));
@@ -188,7 +191,7 @@ public static class KrutiDev010Profile
         d.Add(new MappingRule("ç", "प्र", "conjunct"));
         d.Add(new MappingRule("Á", "प्र", "conjunct"));
         d.Add(new MappingRule("xz", "ग्र", "conjunct"));
-        d.Add(new MappingRule("ó", "स्र", "conjunct"));
+        d.Add(new MappingRule("ó", "स्त्र", "conjunct"));
         d.Add(new MappingRule("#", "रु", "conjunct"));
         d.Add(new MappingRule(":", "रू", "conjunct"));
         d.Add(new MappingRule("ô", "क्क", "conjunct"));
@@ -201,7 +204,8 @@ public static class KrutiDev010Profile
         d.Add(new MappingRule("ï", "ड्ढ", "conjunct"));
         d.Add(new MappingRule("Ô", "ड्ढ", "conjunct"));
         d.Add(new MappingRule(")", "द्ध", "conjunct"));
-        d.Add(new MappingRule("ö", "द्ध", "conjunct"));
+        d.Add(new MappingRule("˜", "द्भ", "conjunct"));
+        d.Add(new MappingRule("ö", "द्भ", "conjunct"));
 
         // Independent vowels
         d.Add(new MappingRule("v‚", "ऑ", "vowel"));
@@ -210,6 +214,7 @@ public static class KrutiDev010Profile
         d.Add(new MappingRule("vkS", "औ", "vowel"));
         d.Add(new MappingRule("vk", "आ", "vowel"));
         d.Add(new MappingRule("v", "अ", "vowel"));
+        d.Add(new MappingRule("b±", "ईं", "vowel"));
         d.Add(new MappingRule("bZa", "ईं", "vowel"));
         d.Add(new MappingRule("Ã", "ई", "vowel"));
         d.Add(new MappingRule("bZ", "ई", "vowel"));
@@ -225,7 +230,7 @@ public static class KrutiDev010Profile
         d.Add(new MappingRule("d", "क", "consonant"));
         d.Add(new MappingRule("D", "क्", "half"));
         d.Add(new MappingRule("[k", "ख", "consonant"));
-        d.Add(new MappingRule("£", "ख", "consonant"));
+        d.Add(new MappingRule("£", "ख्र", "conjunct"));
         d.Add(new MappingRule("[", "ख्", "half"));
         d.Add(new MappingRule("Xk", "ग", "consonant"));
         d.Add(new MappingRule("x", "ग", "consonant"));
@@ -291,8 +296,12 @@ public static class KrutiDev010Profile
         d.Add(new MappingRule("Ok", "व", "consonant"));
         d.Add(new MappingRule("o", "व", "consonant"));
         d.Add(new MappingRule("O", "व्", "half"));
+        d.Add(new MappingRule("Üo", "श्व", "conjunct"));
+        d.Add(new MappingRule("Üz", "श्र्", "conjunct"));
+        d.Add(new MappingRule("Ük`", "शृ", "conjunct"));
         d.Add(new MappingRule("'k", "श", "consonant"));
         d.Add(new MappingRule("Ük", "श", "consonant"));
+        d.Add(new MappingRule("Ü", "श्", "half"));
         d.Add(new MappingRule("'", "श्", "half"));
         d.Add(new MappingRule("\"k", "ष", "consonant"));
         d.Add(new MappingRule("\"", "ष्", "half"));
@@ -313,15 +322,17 @@ public static class KrutiDev010Profile
         d.Add(new MappingRule("h", "ी", "matra"));
         d.Add(new MappingRule("q", "ु", "matra"));
         d.Add(new MappingRule("w", "ू", "matra"));
-        d.Add(new MappingRule("Ü", "ू", "matra"));
         d.Add(new MappingRule("`", "ृ", "matra"));
         d.Add(new MappingRule("s", "े", "matra"));
+        d.Add(new MappingRule("¢", "े", "matra"));
         d.Add(new MappingRule("S", "ै", "matra"));
         d.Add(new MappingRule("a", "ं", "sign"));
         d.Add(new MappingRule("¡", "ँ", "sign"));
         d.Add(new MappingRule("%", "ः", "sign"));
         d.Add(new MappingRule("W", "ॅ", "matra"));
         d.Add(new MappingRule("·", "ऽ", "sign"));
+        d.Add(new MappingRule("•", "ऽ", "sign"));
+        d.Add(new MappingRule("∙", "ऽ", "sign"));
         d.Add(new MappingRule("~j", "्र", "rakar"));
         d.Add(new MappingRule("z", "्र", "rakar"));
         d.Add(new MappingRule("ª", "्र", "rakar"));
@@ -372,6 +383,7 @@ public static class KrutiDev010Profile
         e.Add(new MappingRule("त्त्", "Ù", "conjunct"));
         e.Add(new MappingRule("त्त", "Ùk", "conjunct"));
         e.Add(new MappingRule("क्त", "ä", "conjunct"));
+        e.Add(new MappingRule("ख्र", "£", "conjunct"));
         e.Add(new MappingRule("दृ", "–", "conjunct"));
         e.Add(new MappingRule("कृ", "Ñ", "conjunct"));
         e.Add(new MappingRule("न्न", "é", "conjunct"));
@@ -383,10 +395,13 @@ public static class KrutiDev010Profile
         e.Add(new MappingRule("ह्र", "ºz", "conjunct"));
         e.Add(new MappingRule("ह्", "º", "half"));
         e.Add(new MappingRule("द्द", "í", "conjunct"));
+        e.Add(new MappingRule("द्भ", "ö", "conjunct"));
+        e.Add(new MappingRule("द्म", "ù", "conjunct"));
         e.Add(new MappingRule("क्ष्", "{", "conjunct"));
         e.Add(new MappingRule("क्ष", "{k", "conjunct"));
         e.Add(new MappingRule("त्र्", "«", "conjunct"));
         e.Add(new MappingRule("त्र", "=", "conjunct"));
+        e.Add(new MappingRule("ज्ञ्", "K~", "conjunct"));
         e.Add(new MappingRule("ज्ञ", "K", "conjunct"));
         e.Add(new MappingRule("छ्य", "Nî", "conjunct"));
         e.Add(new MappingRule("ट्य", "Vî", "conjunct"));
@@ -396,8 +411,13 @@ public static class KrutiDev010Profile
         e.Add(new MappingRule("द्य", "|", "conjunct"));
         e.Add(new MappingRule("द्व", "}", "conjunct"));
         e.Add(new MappingRule("द्ध", ")", "conjunct"));
+        e.Add(new MappingRule("ठ्ठ", "ð", "conjunct"));
+        e.Add(new MappingRule("श्व", "Üo", "conjunct"));
+        e.Add(new MappingRule("श्र्", "Üz", "conjunct"));
+        e.Add(new MappingRule("शृ", "Ük`", "conjunct"));
         e.Add(new MappingRule("श्र", "J", "conjunct"));
         e.Add(new MappingRule("ट्र", "Vª", "rakar"));
+        e.Add(new MappingRule("ठ्र", "Bª", "rakar"));
         e.Add(new MappingRule("ड्र", "Mª", "rakar"));
         e.Add(new MappingRule("ढ्र", "<ª", "rakar"));
         e.Add(new MappingRule("छ्र", "Nª", "rakar"));
@@ -406,7 +426,7 @@ public static class KrutiDev010Profile
         e.Add(new MappingRule("द्र", "æ", "conjunct"));
         e.Add(new MappingRule("प्र", "ç", "conjunct"));
         e.Add(new MappingRule("ग्र", "xz", "conjunct"));
-        e.Add(new MappingRule("स्र", "ó", "conjunct"));
+        e.Add(new MappingRule("स्त्र", "ó", "conjunct"));
         e.Add(new MappingRule("क्क", "ô", "conjunct"));
         e.Add(new MappingRule("ट्ट", "ê", "conjunct"));
         e.Add(new MappingRule("ट्ठ", "ë", "conjunct"));

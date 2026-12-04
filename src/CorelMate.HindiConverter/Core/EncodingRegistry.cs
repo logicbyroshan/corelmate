@@ -14,15 +14,10 @@ public sealed class EncodingRegistry
     {
         var registry = new EncodingRegistry();
         registry.Register(UnicodeDevanagariProfile.Create());
-        registry.Register(EnglishPhoneticProfile.Create());
-        registry.Register(KrutiDev010Profile.Create());
         registry.Register(DevLys010Profile.Create());
         registry.Register(ShreeDev0714Profile.Create());
         registry.Register(ShreeLipiProfile.Create());
-        registry.Register(ChanakyaProfile.Create());
-        registry.Register(AbbasiProfile.CreateStandard());
-        registry.Register(AbbasiProfile.CreateAkshar());
-        registry.Register(AbbasiProfile.CreateSymbolPuaUnsupported());
+        registry.Register(KrutiDev010Profile.Create());
         return registry;
     }
 

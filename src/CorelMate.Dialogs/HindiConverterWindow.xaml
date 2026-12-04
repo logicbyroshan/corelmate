@@ -162,7 +162,7 @@
 
               <TextBlock x:Name="CorelSelectionStatusText"
                          Grid.Column="1"
-                         Text="Type in English/Hindi or load selected CorelDRAW text."
+                         Text="Select text in CorelDRAW or type/paste Hindi text below."
                          FontSize="11.5"
                          Foreground="{DynamicResource ModalTextSecondary}"
                          VerticalAlignment="Center"
@@ -239,7 +239,7 @@
                 BorderThickness="0,1,0,0"
                 Padding="12,5">
           <TextBlock x:Name="StatusLineText"
-                     Text="Ready — select 'English (Type in Hindi)' to type e.g. 'namaste bharat'."
+                     Text="Ready — supports Unicode Hindi, Kruti Dev 010, DevLys 010, Shree Dev 0714, and Shree Lipi."
                      FontSize="11.5"
                      TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource ModalTextSecondary}" />

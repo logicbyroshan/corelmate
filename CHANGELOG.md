@@ -16,6 +16,19 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 12) - Focused 5-System Hindi Converter & Deep Glyph Verification
+
+- **Focused 5-Format Architecture (`EncodingRegistry.CreateDefault`)**:
+  - Restricted the active UI dropdowns and `AutoDetector` strictly to the **5 verified Hindi encoding systems**: **Unicode Hindi (Devanagari)**, **DevLys 010**, **Shree Dev 0714**, **Shree Lipi**, and **Kruti Dev 010**.
+  - Removed `English (Type in Hindi)`, `Chanakya`, and `Abbasi` from the default dropdowns and auto-detection pipeline so CorelDRAW objects using fallback Latin fonts like `Arial` never misroute Remington input such as `jks` (`रो`).
+- **Deep TTF & Specification Mapping Fixes**:
+  - **Kruti Dev 010 & DevLys 010 (`KrutiDev010Profile`)**: Audited directly against installed `Kruti Dev 010.ttf` and `DevLys 010.ttf` glyph tables — fixed `£` (`ख्र` instead of `ख`), `ð` (`ठ्ठ` instead of `द्व`), `ö`/`˜` (`द्भ`), `ó` (`स्त्र`), `ù` (`द्म`), removed erroneous `Ü`→`ू` rule and added `Üo` (`श्व`), `Üz` (`श्र्`), `Ük`\` (`शृ`), `¢` (`े`), `õ`/`›` (`र्ैं`), `b±` (`ईं`), and `Bª` (`ठ्र`).
+  - **Shree Dev 0714 (`ShreeDev0714Profile`)**: Added canonical right-stem joiners (`H$`, `Ho$`, `Qo>`, `ho>`, `D$`, `º$`, `¸$`, `\\$`), bottom rakar conjuncts (`N—>`, `Q—>`, `S—>`, `T—>`), additional verified conjuncts, and `0–9` digit encoding.
+  - **Shree Lipi (`ShreeLipiProfile`)**: Added `b` alongside `c` (`ल`), `Í` (`त्र्`), `Î` (`त्त्`), `ï` (`ष्ट`), `\u00AD` rakars (`Q\u00AD`, `R\u00AD`, `S\u00AD`, `T\u00AD`, `N\u00AD`), stem joiners (`H$`, `N>`, `Q>`, `º$`), and anusvara-combined matras (`Am|`, `m|`, `|`, `m¢`, `¢`, `t`).
+- **Auto-Detect & Live Preview Polish (`AutoDetector`, `HindiConverterWindow`)**:
+  - Added accurate short-token discriminators distinguishing `Shree Dev 0714` (`mo`, `Amo`, `{H`) vs `Shree Lipi` (`m{`, `Am{`, `E{`) vs `Kruti Dev 010`/`DevLys 010` (`ks`, `kS`).
+  - Updated live UI conversion so overlapping layouts show an immediate converted preview (e.g. `jks` → `रो`) with an ambiguity status note while still requesting explicit confirmation before applying changes inside CorelDRAW.
+
 ## CorelMate 1.18.1 (Update 11) - Native CorelDRAW Extension Modal Polish & English-to-Hindi Conversion
 
 - **English / Hinglish Phonetic-to-Hindi Support (`EnglishPhoneticProfile`)**:

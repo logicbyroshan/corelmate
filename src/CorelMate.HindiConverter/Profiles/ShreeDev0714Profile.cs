@@ -95,7 +95,21 @@ public static class ShreeDev0714Profile
         d.Add(new MappingRule("µT", "ढ़", "nukta"));
         d.Add(new MappingRule("µ\\", "फ़", "nukta"));
 
-        // Conjuncts & special ligatures
+        // Conjuncts & special ligatures (longer multi-char sequences before standalone '—')
+        d.Add(new MappingRule("N—>", "छ्र", "rakar"));
+        d.Add(new MappingRule("N—", "छ्र", "rakar"));
+        d.Add(new MappingRule("Q—>", "ट्र", "rakar"));
+        d.Add(new MappingRule("Q—", "ट्र", "rakar"));
+        d.Add(new MappingRule("S—>", "ड्र", "rakar"));
+        d.Add(new MappingRule("S—", "ड्र", "rakar"));
+        d.Add(new MappingRule("T—>", "ढ्र", "rakar"));
+        d.Add(new MappingRule("T—", "ढ्र", "rakar"));
+        d.Add(new MappingRule("N\u00AD", "छ्र", "rakar"));
+        d.Add(new MappingRule("Q\u00AD", "ट्र", "rakar"));
+        d.Add(new MappingRule("R\u00AD", "ठ्र", "rakar"));
+        d.Add(new MappingRule("S\u00AD", "ड्र", "rakar"));
+        d.Add(new MappingRule("T\u00AD", "ढ्र", "rakar"));
+        d.Add(new MappingRule("µÁ", "ज़्", "nukta"));
         d.Add(new MappingRule("ú", "क्ष्", "conjunct"));
         d.Add(new MappingRule("j", "क्ष", "conjunct"));
         d.Add(new MappingRule("k", "ज्ञ", "conjunct"));
@@ -271,15 +285,28 @@ public static class ShreeDev0714Profile
         e.Add(new MappingRule(iaMarker, "q", "matra_prebase_anusvara"));
         e.Add(new MappingRule(rMarker, "©", "reph"));
 
+        // Pre-matra positional ligatures (matra sits before right stem '$'/'>')
+        e.Add(new MappingRule("के", "Ho$", "conjunct"));
+        e.Add(new MappingRule("ङे", "Lo>", "conjunct"));
+        e.Add(new MappingRule("छे", "No>", "conjunct"));
+        e.Add(new MappingRule("टे", "Qo>", "conjunct"));
+        e.Add(new MappingRule("ठे", "Ro>", "conjunct"));
+        e.Add(new MappingRule("डे", "So>", "conjunct"));
+        e.Add(new MappingRule("ढे", "To>", "conjunct"));
+        e.Add(new MappingRule("ळे", "io>", "conjunct"));
+        e.Add(new MappingRule("हे", "ho>", "conjunct"));
+        e.Add(new MappingRule("ऊँ", "D±$", "vowel"));
+
         // Nukta
-        e.Add(new MappingRule("क़", "µH", "nukta"));
+        e.Add(new MappingRule("क़", "µH$", "nukta"));
         e.Add(new MappingRule("ख़्", "™", "nukta"));
         e.Add(new MappingRule("ख़", "˜", "nukta"));
         e.Add(new MappingRule("ग़", "µJ", "nukta"));
+        e.Add(new MappingRule("ज़्", "µÁ", "nukta"));
         e.Add(new MappingRule("ज़", "µO", "nukta"));
-        e.Add(new MappingRule("ड़", "µS", "nukta"));
-        e.Add(new MappingRule("ढ़", "µT", "nukta"));
-        e.Add(new MappingRule("फ़", "µ\\", "nukta"));
+        e.Add(new MappingRule("ड़", "µS>", "nukta"));
+        e.Add(new MappingRule("ढ़", "µT>", "nukta"));
+        e.Add(new MappingRule("फ़", "µ\\$", "nukta"));
 
         // Conjuncts
         e.Add(new MappingRule("क्ष्", "ú", "conjunct"));
@@ -290,13 +317,37 @@ public static class ShreeDev0714Profile
         e.Add(new MappingRule("त्र", "Ì", "conjunct"));
         e.Add(new MappingRule("त्त्", "Î", "conjunct"));
         e.Add(new MappingRule("त्त", "Îm", "conjunct"));
-        e.Add(new MappingRule("क्त", "º", "conjunct"));
-        e.Add(new MappingRule("क्क", "¸", "conjunct"));
+        e.Add(new MappingRule("ञ्च्", "#", "conjunct"));
+        e.Add(new MappingRule("ज्ज्", "‚", "conjunct"));
+        e.Add(new MappingRule("च्च", "ƒ", "conjunct"));
+        e.Add(new MappingRule("ल्ल", "„", "conjunct"));
+        e.Add(new MappingRule("ह्ण", "†", "conjunct"));
+        e.Add(new MappingRule("ह्ल", "‡", "conjunct"));
+        e.Add(new MappingRule("ह्व", "ˆ", "conjunct"));
+        e.Add(new MappingRule("ङ्क", "’>", "conjunct"));
+        e.Add(new MappingRule("ङ्ख", "“", "conjunct"));
+        e.Add(new MappingRule("ङ्ग", "”", "conjunct"));
+        e.Add(new MappingRule("ङ्घ", "•", "conjunct"));
+        e.Add(new MappingRule("ङ्क्ष", "¬", "conjunct"));
+        e.Add(new MappingRule("ङ्म", "¶", "conjunct"));
+        e.Add(new MappingRule("क्त", "º$", "conjunct"));
+        e.Add(new MappingRule("क्क", "¸$", "conjunct"));
+        e.Add(new MappingRule("क्व", "¹", "conjunct"));
+        e.Add(new MappingRule("ख्र", "¼", "conjunct"));
+        e.Add(new MappingRule("झ्र", "Ã", "conjunct"));
+        e.Add(new MappingRule("ग्न", "¾", "conjunct"));
         e.Add(new MappingRule("प्र", "à", "conjunct"));
+        e.Add(new MappingRule("प्त", "á", "conjunct"));
         e.Add(new MappingRule("द्र", "Ð", "conjunct"));
         e.Add(new MappingRule("दृ", "Ñ", "conjunct"));
+        e.Add(new MappingRule("द्ग", "Ò", "conjunct"));
+        e.Add(new MappingRule("द्घ", "Ó", "conjunct"));
         e.Add(new MappingRule("द्द", "Ô", "conjunct"));
         e.Add(new MappingRule("द्ध", "Õ", "conjunct"));
+        e.Add(new MappingRule("द्न", "Ö", "conjunct"));
+        e.Add(new MappingRule("द्ब", "×", "conjunct"));
+        e.Add(new MappingRule("द्भ", "Ø", "conjunct"));
+        e.Add(new MappingRule("द्म", "Ù", "conjunct"));
         e.Add(new MappingRule("द्य", "Ú", "conjunct"));
         e.Add(new MappingRule("द्व", "Û", "conjunct"));
         e.Add(new MappingRule("न्न", "Þ", "conjunct"));
@@ -311,10 +362,17 @@ public static class ShreeDev0714Profile
         e.Add(new MappingRule("ह्न", "–", "conjunct"));
         e.Add(new MappingRule("ट्ट", "Å", "conjunct"));
         e.Add(new MappingRule("ट्ठ", "Æ", "conjunct"));
+        e.Add(new MappingRule("ठ्ठ", "Ç", "conjunct"));
         e.Add(new MappingRule("ड्ड", "È", "conjunct"));
         e.Add(new MappingRule("ड्ढ", "É", "conjunct"));
         e.Add(new MappingRule("श्व", "œ", "conjunct"));
         e.Add(new MappingRule("श्च", "ü", "conjunct"));
+        e.Add(new MappingRule("श्न", "ý", "conjunct"));
+        e.Add(new MappingRule("छ्र", "N—>", "rakar"));
+        e.Add(new MappingRule("ट्र", "Q—>", "rakar"));
+        e.Add(new MappingRule("ड्र", "S—>", "rakar"));
+        e.Add(new MappingRule("ढ्र", "T—>", "rakar"));
+        e.Add(new MappingRule("्य", "ç", "conjunct"));
         e.Add(new MappingRule("रु", "é", "conjunct"));
         e.Add(new MappingRule("रू", "ê", "conjunct"));
         e.Add(new MappingRule("्रु", "®", "rakar"));
@@ -330,7 +388,7 @@ public static class ShreeDev0714Profile
         e.Add(new MappingRule("ई", "B©", "vowel"));
         e.Add(new MappingRule("इ", "B", "vowel"));
         e.Add(new MappingRule("उ", "C", "vowel"));
-        e.Add(new MappingRule("ऊ", "D", "vowel"));
+        e.Add(new MappingRule("ऊ", "D$", "vowel"));
         e.Add(new MappingRule("ऋ", "F", "vowel"));
         e.Add(new MappingRule("ॠ", "G", "vowel"));
         e.Add(new MappingRule("ऐ", "Eo", "vowel"));
@@ -338,26 +396,26 @@ public static class ShreeDev0714Profile
 
         // Consonants & half-consonants
         e.Add(new MappingRule("क्", "Š", "half"));
-        e.Add(new MappingRule("क", "H", "consonant"));
+        e.Add(new MappingRule("क", "H$", "consonant"));
         e.Add(new MappingRule("ख्", "»", "half"));
         e.Add(new MappingRule("ख", "I", "consonant"));
         e.Add(new MappingRule("ग्", "½", "half"));
         e.Add(new MappingRule("ग", "J", "consonant"));
         e.Add(new MappingRule("घ्", "¿", "half"));
         e.Add(new MappingRule("घ", "K", "consonant"));
-        e.Add(new MappingRule("ङ", "L", "consonant"));
+        e.Add(new MappingRule("ङ", "L>", "consonant"));
         e.Add(new MappingRule("च्", "À", "half"));
         e.Add(new MappingRule("च", "M", "consonant"));
-        e.Add(new MappingRule("छ", "N", "consonant"));
+        e.Add(new MappingRule("छ", "N>", "consonant"));
         e.Add(new MappingRule("ज्", "Á", "half"));
         e.Add(new MappingRule("ज", "O", "consonant"));
         e.Add(new MappingRule("झ्", "Â", "half"));
         e.Add(new MappingRule("झ", "P", "consonant"));
         e.Add(new MappingRule("ञ्", "Ä", "half"));
-        e.Add(new MappingRule("ट", "Q", "consonant"));
-        e.Add(new MappingRule("ठ", "R", "consonant"));
-        e.Add(new MappingRule("ड", "S", "consonant"));
-        e.Add(new MappingRule("ढ", "T", "consonant"));
+        e.Add(new MappingRule("ट", "Q>", "consonant"));
+        e.Add(new MappingRule("ठ", "R>", "consonant"));
+        e.Add(new MappingRule("ड", "S>", "consonant"));
+        e.Add(new MappingRule("ढ", "T>", "consonant"));
         e.Add(new MappingRule("ण्", "Ê", "half"));
         e.Add(new MappingRule("ण", "U", "consonant"));
         e.Add(new MappingRule("त्", "Ë", "half"));
@@ -372,7 +430,7 @@ public static class ShreeDev0714Profile
         e.Add(new MappingRule("प्", "ß", "half"));
         e.Add(new MappingRule("प", "n", "consonant"));
         e.Add(new MappingRule("फ्", "â", "half"));
-        e.Add(new MappingRule("फ", "\\", "consonant"));
+        e.Add(new MappingRule("फ", "\\$", "consonant"));
         e.Add(new MappingRule("ब्", "ã", "half"));
         e.Add(new MappingRule("ब", "~", "consonant"));
         e.Add(new MappingRule("भ्", "ä", "half"));
@@ -385,7 +443,7 @@ public static class ShreeDev0714Profile
         e.Add(new MappingRule("ल्", "ë", "half"));
         e.Add(new MappingRule("ल", "b", "consonant"));
         e.Add(new MappingRule("ळ्", "ù", "half"));
-        e.Add(new MappingRule("ळ", "i", "consonant"));
+        e.Add(new MappingRule("ळ", "i>", "consonant"));
         e.Add(new MappingRule("व्", "ì", "half"));
         e.Add(new MappingRule("व", "d", "consonant"));
         e.Add(new MappingRule("श्", "í", "half"));
@@ -395,9 +453,9 @@ public static class ShreeDev0714Profile
         e.Add(new MappingRule("स्", "ñ", "half"));
         e.Add(new MappingRule("स", "g", "consonant"));
         e.Add(new MappingRule("ह्", "ô", "half"));
-        e.Add(new MappingRule("ह", "h", "consonant"));
+        e.Add(new MappingRule("ह", "h>", "consonant"));
 
-        // Matras, signs & punctuation
+        // Matras, signs, digits & punctuation
         e.Add(new MappingRule("ो", "mo", "matra"));
         e.Add(new MappingRule("ौ", "m¡", "matra"));
         e.Add(new MappingRule("ॉ", "m°", "matra"));
@@ -419,12 +477,24 @@ public static class ShreeDev0714Profile
         e.Add(new MappingRule("ऽ", "@", "sign"));
         e.Add(new MappingRule("।", "&", "punctuation"));
         e.Add(new MappingRule("॥", "&&", "punctuation"));
+        e.Add(new MappingRule("०", "0", "digit"));
+        e.Add(new MappingRule("१", "1", "digit"));
+        e.Add(new MappingRule("२", "2", "digit"));
+        e.Add(new MappingRule("३", "3", "digit"));
+        e.Add(new MappingRule("४", "4", "digit"));
+        e.Add(new MappingRule("५", "5", "digit"));
+        e.Add(new MappingRule("६", "6", "digit"));
+        e.Add(new MappingRule("७", "7", "digit"));
+        e.Add(new MappingRule("८", "8", "digit"));
+        e.Add(new MappingRule("९", "9", "digit"));
 
-        profile.SignatureTokens.AddRange(new[] { "Am", "Amo", "Am¡", "B©", "{H", "H$", "g", "©", "§", "m" });
+        profile.SignatureTokens.AddRange(new[] { "Am", "Amo", "Am¡", "B©", "{H", "H$", "mo", "g", "~", "©", "§", "m" });
         foreach (var r in d)
         {
             foreach (var ch in r.Source) profile.KnownEncodedCharacters.Add(ch);
         }
+        profile.KnownEncodedCharacters.Add('—');
+        profile.KnownEncodedCharacters.Add('\u00AD');
         foreach (var ch in "0123456789 \t\r\n") profile.KnownEncodedCharacters.Add(ch);
 
         return profile;
