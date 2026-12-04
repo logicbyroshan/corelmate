@@ -16,16 +16,24 @@ public static class HindiConverterTests
 
         Console.WriteLine("Running Universal Hindi Converter test suite...");
 
-        // 1. Registry & Compatibility Matrix Verification
+        // 1. Registry & Compatibility Matrix Verification (Strictly 5 active systems: Unicode, DevLys, ShreeDev, ShreeLipi, KrutiDev)
         var profiles = registry.GetAllProfiles();
-        if (profiles.Count < 8)
-            throw new InvalidOperationException($"Expected at least 8 profiles, got {profiles.Count}.");
+        if (profiles.Count != 5)
+            throw new InvalidOperationException($"Expected strictly 5 active profiles, got {profiles.Count}: {string.Join(", ", profiles.Select(p => p.DisplayName))}");
 
         var matrix = registry.BuildCompatibilityMatrix();
-        if (matrix.Count == 0)
-            throw new InvalidOperationException("Compatibility matrix should not be empty.");
-        if (!matrix.Any(e => e.Status == "Unsupported"))
-            throw new InvalidOperationException("Compatibility matrix must honestly report unsupported variants (e.g. Abbasi Symbol PUA).");
+        if (matrix.Count != 20)
+            throw new InvalidOperationException($"Expected 20 compatibility matrix edges across 5 profiles, got {matrix.Count}.");
+        if (matrix.Any(e => e.Status != "Verified"))
+            throw new InvalidOperationException("All 5 active core profiles must report Verified bidirectional support.");
+
+        // 1b. Standalone safety check: unverified profiles must block silent conversion
+        var safetyRegistry = new EncodingRegistry();
+        safetyRegistry.Register(UnicodeDevanagariProfile.Create());
+        safetyRegistry.Register(AbbasiProfile.CreateSymbolPuaUnsupported());
+        var safetyMatrix = safetyRegistry.BuildCompatibilityMatrix();
+        if (!safetyMatrix.Any(e => e.Status == "Unsupported"))
+            throw new InvalidOperationException("Compatibility matrix must honestly report unsupported variants when present.");
 
         // 2. Kruti Dev 010 <-> Unicode Verified Vectors & Round-Trips
         foreach (var vec in HindiTestVectors.All)
@@ -144,106 +152,141 @@ public static class HindiConverterTests
         });
         AssertEqual("Round-trip Unicode->ShreeLipiClassic->Unicode", slSample, slBack.OutputText);
 
-        // 6. Chanakya <-> Unicode & Round-Trips (including C1 half-consonants ख्/फ्/भ्/म् and Reph/Short-i)
-        var chanakyaSample = "अ आ इ ई उ ऊ ए ऐ ओ औ किताब धर्म कर्म प्रकाश ख्याल भारत २०२६।";
-        var uniToCh = engine.Convert(new ConversionRequest
+        // 5b. Verified Real-Font Regression Suite (jks->रो, TTF-verified KrutiDev/DevLys conjuncts, ShreeDev0714 stem joiners, ShreeLipi)
+        var kdRo = engine.Convert(new ConversionRequest
         {
-            InputText = chanakyaSample,
-            SourceProfileId = UnicodeDevanagariProfile.ProfileId,
-            DestinationProfileId = ChanakyaProfile.ProfileId
-        });
-        var chBack = engine.Convert(new ConversionRequest
-        {
-            InputText = uniToCh.OutputText,
-            SourceProfileId = ChanakyaProfile.ProfileId,
-            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
-        });
-        AssertEqual("Round-trip Unicode->Chanakya->Unicode", chanakyaSample, chBack.OutputText);
-
-        // Chanakya -> Kruti Dev 010 -> Unicode
-        var chToKd = engine.Convert(new ConversionRequest
-        {
-            InputText = uniToCh.OutputText,
-            SourceProfileId = ChanakyaProfile.ProfileId,
-            DestinationProfileId = KrutiDev010Profile.ProfileId
-        });
-        var chToKdToUni = engine.Convert(new ConversionRequest
-        {
-            InputText = chToKd.OutputText,
+            InputText = "jks",
             SourceProfileId = KrutiDev010Profile.ProfileId,
             DestinationProfileId = UnicodeDevanagariProfile.ProfileId
         });
-        AssertEqual("Legacy-to-Legacy Chanakya->KrutiDev010->Unicode", chanakyaSample, chToKdToUni.OutputText);
+        AssertEqual("KrutiDev010 'jks' -> Unicode 'रो'", "रो", kdRo.OutputText);
 
-        // 7. Abbasi Standard vs Abbasi Akshar vs Abbasi Symbol PUA (Unsupported Guard)
-        var abbasiStdSample = "किताब हिंदी शिक्षा विकास धर्म कर्म प्रकाश।";
-        var uniToAbbStd = engine.Convert(new ConversionRequest
+        var uniToKdRo = engine.Convert(new ConversionRequest
         {
-            InputText = abbasiStdSample,
+            InputText = "रो",
             SourceProfileId = UnicodeDevanagariProfile.ProfileId,
-            DestinationProfileId = AbbasiProfile.StandardProfileId
+            DestinationProfileId = KrutiDev010Profile.ProfileId
         });
-        var abbStdBack = engine.Convert(new ConversionRequest
+        AssertEqual("Unicode 'रो' -> KrutiDev010 'jks'", "jks", uniToKdRo.OutputText);
+
+        var uniToSdRo = engine.Convert(new ConversionRequest
         {
-            InputText = uniToAbbStd.OutputText,
-            SourceProfileId = AbbasiProfile.StandardProfileId,
+            InputText = "रो",
+            SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+            DestinationProfileId = ShreeDev0714Profile.ProfileId
+        });
+        AssertEqual("Unicode 'रो' -> ShreeDev0714 'amo'", "amo", uniToSdRo.OutputText);
+        AssertEqual("ShreeDev0714 'amo' -> Unicode 'रो'", "रो", engine.Convert(new ConversionRequest
+        {
+            InputText = "amo",
+            SourceProfileId = ShreeDev0714Profile.ProfileId,
             DestinationProfileId = UnicodeDevanagariProfile.ProfileId
-        });
-        AssertEqual("Round-trip Unicode->AbbasiStandard->Unicode", abbasiStdSample, abbStdBack.OutputText);
+        }).OutputText);
 
-        // Verify Abbasi Standard honestly flags unsupported Devanagari digits rather than silently deleting them
-        var abbasiDigitCheck = engine.Convert(new ConversionRequest
+        var uniToSlRo = engine.Convert(new ConversionRequest
         {
-            InputText = "भारत २०२६",
+            InputText = "रो",
             SourceProfileId = UnicodeDevanagariProfile.ProfileId,
-            DestinationProfileId = AbbasiProfile.StandardProfileId
+            DestinationProfileId = ShreeLipiProfile.ProfileId
         });
-        if (!abbasiDigitCheck.Report.HasWarnings || abbasiDigitCheck.Report.UnmappedCharacterCount == 0)
-            throw new InvalidOperationException("Abbasi Standard must warn & preserve unsupported Devanagari digits ०..९.");
-        if (!abbasiDigitCheck.OutputText.Contains("२०२६"))
-            throw new InvalidOperationException("Abbasi Standard must preserve unsupported characters instead of deleting them.");
-
-        // Verify Abbasi Akshar natively handles Devanagari digits via ASCII 0..9!
-        var abbasiAksharDigits = engine.Convert(new ConversionRequest
+        AssertEqual("Unicode 'रो' -> ShreeLipi 'am{'", "am{", uniToSlRo.OutputText);
+        AssertEqual("ShreeLipi 'am{' -> Unicode 'रो'", "रो", engine.Convert(new ConversionRequest
         {
-            InputText = "भारत २०२६",
-            SourceProfileId = UnicodeDevanagariProfile.ProfileId,
-            DestinationProfileId = AbbasiProfile.AksharProfileId
-        });
-        if (!abbasiAksharDigits.OutputText.Contains("2026"))
-            throw new InvalidOperationException($"Abbasi Akshar should encode २०२६ as ASCII 2026, got '{abbasiAksharDigits.OutputText}'.");
-        var abbasiAksharBack = engine.Convert(new ConversionRequest
-        {
-            InputText = abbasiAksharDigits.OutputText,
-            SourceProfileId = AbbasiProfile.AksharProfileId,
+            InputText = "am{",
+            SourceProfileId = ShreeLipiProfile.ProfileId,
             DestinationProfileId = UnicodeDevanagariProfile.ProfileId
-        });
-        AssertEqual("Round-trip Unicode->AbbasiAkshar->Unicode (with digits)", "भारत २०२६", abbasiAksharBack.OutputText);
+        }).OutputText);
 
-        // Verify Abbasi Symbol PUA is blocked safely as Unsupported (never fabricates output)
-        var puaBlocked = engine.Convert(new ConversionRequest
+        // Verified TTF glyph fixes for KrutiDev 010 & DevLys 010: £=ख्र, ð=ठ्ठ, ö/˜=द्भ, ó=स्त्र, ù=द्म, Üo=श्व, Üz=श्र्, ¢=े, õ=र्ैं
+        var kdSpecial = "ख्र ठ्ठ द्भ स्त्र द्म श्व ठ्र कार्तिक विश्व धर्म कार्य।";
+        var kdSpecialEnc = engine.Convert(new ConversionRequest
+        {
+            InputText = kdSpecial,
+            SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+            DestinationProfileId = KrutiDev010Profile.ProfileId
+        });
+        AssertEqual("Round-trip TTF-verified KrutiDev010 specials", kdSpecial, engine.Convert(new ConversionRequest
+        {
+            InputText = kdSpecialEnc.OutputText,
+            SourceProfileId = KrutiDev010Profile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText);
+        AssertEqual("KrutiDev010 decode '£ ð ö ó ù Üo d¢ f' -> Unicode", "ख्र ठ्ठ द्भ स्त्र द्म श्व के ि", engine.Convert(new ConversionRequest
+        {
+            InputText = "£ ð ö ó ù Üo d¢ f",
+            SourceProfileId = KrutiDev010Profile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText.TrimEnd(' ') is var decSpec ? decSpec : string.Empty);
+
+        // Verified ShreeDev0714 stem joiners (H$, Q>, ho>, etc.) and rakar conjuncts (ट्रक छ्र ड्र ढ्र); ०..९ encode cleanly to ASCII 0..9 and decode preserving 0..9
+        var sdExtended = "के ङे छे टे ठे डे ढे ळे हे ऊँ प्त ख्र स्त्र ट्रक ड्रम छ्र ढ्र भारत २०२६।";
+        var uniToSdExt = engine.Convert(new ConversionRequest
+        {
+            InputText = sdExtended,
+            SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+            DestinationProfileId = ShreeDev0714Profile.ProfileId
+        });
+        if (!uniToSdExt.OutputText.Contains("Ho$") || !uniToSdExt.OutputText.Contains("Q—>") || !uniToSdExt.OutputText.Contains("2026"))
+            throw new InvalidOperationException($"ShreeDev0714 should encode 'के' as 'Ho$', 'ट्र' as 'Q—>', and '२०२६' as '2026', got '{uniToSdExt.OutputText}'.");
+        AssertEqual("Round-trip ShreeDev0714 extended joiners & rakars", "के ङे छे टे ठे डे ढे ळे हे ऊँ प्त ख्र स्त्र ट्रक ड्रम छ्र ढ्र भारत 2026।", engine.Convert(new ConversionRequest
+        {
+            InputText = uniToSdExt.OutputText,
+            SourceProfileId = ShreeDev0714Profile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText);
+
+        // Verified ShreeLipi extended joiners & rakars (ट्र ठ्र ड्र ढ्र ओं ों ें ैं ीं)
+        var slExtended = "किताब के क्षेत्रों में ट्रकों की पढ़ाई २०२६।";
+        var uniToSlExt = engine.Convert(new ConversionRequest
+        {
+            InputText = slExtended,
+            SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+            DestinationProfileId = ShreeLipiProfile.ProfileId
+        });
+        AssertEqual("Round-trip ShreeLipi extended joiners & rakars", "किताब के क्षेत्रों में ट्रकों की पढ़ाई 2026।", engine.Convert(new ConversionRequest
+        {
+            InputText = uniToSlExt.OutputText,
+            SourceProfileId = ShreeLipiProfile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText);
+
+        // 6. Verify Standalone PUA Safety Guard on an Isolated Test Registry
+        var puaEngine = new ConversionEngine(safetyRegistry);
+        var puaBlocked = puaEngine.Convert(new ConversionRequest
         {
             InputText = "\uF064\uF06B",
             SourceProfileId = AbbasiProfile.SymbolPuaProfileId,
             DestinationProfileId = UnicodeDevanagariProfile.ProfileId
         });
         if (puaBlocked.Success || !puaBlocked.Report.HasError)
-            throw new InvalidOperationException("Abbasi Symbol PUA unverified profile must refuse silent conversion.");
+            throw new InvalidOperationException("Unverified Symbol PUA profile must refuse silent conversion.");
 
-        // 8. Auto-Detection & Ambiguity Protection
+        // 7. Auto-Detection & Ambiguity Protection across the 5 Core Systems
         var detUni = engine.Detector.Detect("हिंदी पाठ रूपांतरण");
         if (detUni.RecommendedProfileId != UnicodeDevanagariProfile.ProfileId || detUni.IsAmbiguous)
             throw new InvalidOperationException("AutoDetector failed to identify clear Unicode Devanagari.");
+
+        var detArialUni = engine.Detector.Detect("रो", "Arial");
+        if (detArialUni.RecommendedProfileId != UnicodeDevanagariProfile.ProfileId)
+            throw new InvalidOperationException("AutoDetector must recognize Unicode Hindi even when Corel font reports 'Arial'.");
 
         var detByFont = engine.Detector.Detect("Hkkjr", "DevLys 010");
         if (detByFont.RecommendedProfileId != DevLys010Profile.ProfileId || detByFont.IsAmbiguous)
             throw new InvalidOperationException("AutoDetector failed to match explicit DevLys 010 font hint.");
 
-        var detAmbiguous = engine.Detector.Detect("fdrkc fganh");
-        if (!detAmbiguous.IsAmbiguous)
-            throw new InvalidOperationException("AutoDetector must mark overlapping Kruti Dev / DevLys / Abbasi text as ambiguous when no font hint is given.");
+        var detAmbiguous = engine.Detector.Detect("jks", "Arial");
+        if (!detAmbiguous.IsAmbiguous || detAmbiguous.RecommendedProfileId != KrutiDev010Profile.ProfileId)
+            throw new InvalidOperationException("AutoDetector must pick Kruti Dev 010 as top match while flagging KrutiDev/DevLys ambiguity for 'jks'.");
 
-        // Uncertain auto-detect must NOT silently convert when AllowUncertainAutoDetect is false
+        var detShreeDev = engine.Detector.Detect("amo", null);
+        if (detShreeDev.RecommendedProfileId != ShreeDev0714Profile.ProfileId)
+            throw new InvalidOperationException($"AutoDetector should recommend Shree Dev 0714 for 'amo', got {detShreeDev.RecommendedProfileId}.");
+
+        var detShreeLipi = engine.Detector.Detect("am{", null);
+        if (detShreeLipi.RecommendedProfileId != ShreeLipiProfile.ProfileId)
+            throw new InvalidOperationException($"AutoDetector should recommend Shree Lipi for 'am{{', got {detShreeLipi.RecommendedProfileId}.");
+
+        // Uncertain auto-detect blocks unsafe blind apply unless AllowUncertainAutoDetect = true (preview)
         var guardedAuto = engine.Convert(new ConversionRequest
         {
             InputText = "fdrkc fganh",
@@ -254,7 +297,16 @@ public static class HindiConverterTests
         if (guardedAuto.Success)
             throw new InvalidOperationException("Engine must block uncertain auto-detection when AllowUncertainAutoDetect is false.");
 
-        // 9. Multi-Paragraph & Mixed-Content Preservation + Colon Ambiguity Guard
+        var previewAuto = engine.Convert(new ConversionRequest
+        {
+            InputText = "jks",
+            SourceProfileId = "auto",
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId,
+            AllowUncertainAutoDetect = true
+        });
+        AssertEqual("Auto-detect preview 'jks' -> 'रो'", "रो", previewAuto.OutputText);
+
+        // 8. Multi-Paragraph & Mixed-Content Preservation + Colon Ambiguity Guard
         var multiPara = "पहला अनुच्छेद - धर्म और कर्म।\n\nदूसरा अनुच्छेद - शिक्षा एवं विज्ञान।";
         var mpKd = engine.Convert(new ConversionRequest
         {
@@ -281,43 +333,7 @@ public static class HindiConverterTests
             throw new InvalidOperationException("Colon in Unicode->KrutiDev must map safely to '%' with ambiguity warning instead of rendering as रू.");
         }
 
-        // 10. English / Hinglish Phonetic -> Unicode & Legacy Fonts + Latin Font AutoDetector Guard
-        var engToUni = engine.Convert(new ConversionRequest
-        {
-            InputText = "namaste bharat, roshan sharma!",
-            SourceProfileId = EnglishPhoneticProfile.ProfileId,
-            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
-        });
-        AssertEqual("English->Unicode phonetic", "नमस्ते भारत, रोशन शर्मा!", engToUni.OutputText);
-
-        var engToKd = engine.Convert(new ConversionRequest
-        {
-            InputText = "namaste bharat",
-            SourceProfileId = EnglishPhoneticProfile.ProfileId,
-            DestinationProfileId = KrutiDev010Profile.ProfileId
-        });
-        var engKdBack = engine.Convert(new ConversionRequest
-        {
-            InputText = engToKd.OutputText,
-            SourceProfileId = KrutiDev010Profile.ProfileId,
-            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
-        });
-        AssertEqual("English->KrutiDev010->Unicode", "नमस्ते भारत", engKdBack.OutputText);
-
-        var engToShree = engine.Convert(new ConversionRequest
-        {
-            InputText = "hindi shiksha",
-            SourceProfileId = EnglishPhoneticProfile.ProfileId,
-            DestinationProfileId = ShreeDev0714Profile.ProfileId
-        });
-        if (!engToShree.Success || string.IsNullOrWhiteSpace(engToShree.OutputText))
-            throw new InvalidOperationException("English->ShreeDev0714 conversion failed.");
-
-        var detArial = engine.Detector.Detect("namaste bharat", "Arial");
-        if (detArial.RecommendedProfileId != EnglishPhoneticProfile.ProfileId || detArial.IsAmbiguous)
-            throw new InvalidOperationException("AutoDetector must classify Arial text as English (Type in Hindi), not Kruti Dev.");
-
-        Console.WriteLine($"All Universal Hindi Converter tests passed ({HindiTestVectors.All.Count} test vectors + round-trips + legacy-to-legacy + English phonetic + loss/ambiguity guards).");
+        Console.WriteLine($"All Universal Hindi Converter 5-profile tests passed ({HindiTestVectors.All.Count} vectors + verified TTF glyph fixes + ShreeDev/ShreeLipi round-trips + legacy-to-legacy + ambiguity guards).");
     }
 
     private static void AssertEqual(string label, string expected, string actual)

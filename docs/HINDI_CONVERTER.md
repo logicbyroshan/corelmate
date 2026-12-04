@@ -31,26 +31,20 @@ Legacy-to-legacy conversions (e.g., Kruti Dev 010 → Shree Dev 0714 or Chanakya
 
 ## Conversion Compatibility Matrix
 
-| Source ↓ / Destination → | Unicode Devanagari | Kruti Dev 010 | DevLys 010 | Shree Dev 0714 | Shree Lipi (Classic V4/V6) | Chanakya | Abbasi (Standard) | Abbasi Akshar | Abbasi (Symbol PUA) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Unicode Devanagari** | — | **Verified** | **Verified** | **Verified** | **Verified** | **Verified** | **Partial** | **Partial** | **Unsupported** |
-| **English (Type in Hindi / Phonetic)** | **Verified** | **Verified** | **Verified** | **Verified** | **Verified** | **Verified** | **Partial** | **Partial** | **Unsupported** |
-| **Kruti Dev 010** | **Verified** | — | **Verified** | **Verified** | **Verified** | **Verified** | **Partial** | **Partial** | **Unsupported** |
-| **DevLys 010** | **Verified** | **Verified** | — | **Verified** | **Verified** | **Verified** | **Partial** | **Partial** | **Unsupported** |
-| **Shree Dev 0714** | **Verified** | **Verified** | **Verified** | — | **Verified** | **Verified** | **Partial** | **Partial** | **Unsupported** |
-| **Shree Lipi (Classic V4/V6)** | **Verified** | **Verified** | **Verified** | **Verified** | — | **Verified** | **Partial** | **Partial** | **Unsupported** |
-| **Chanakya** | **Verified** | **Verified** | **Verified** | **Verified** | **Verified** | — | **Partial** | **Partial** | **Unsupported** |
-| **Abbasi (Standard / Chanakya New)** | **Partial** | **Partial** | **Partial** | **Partial** | **Partial** | **Partial** | — | **Partial** | **Unsupported** |
-| **Abbasi Akshar (Devanagari Digits)** | **Partial** | **Partial** | **Partial** | **Partial** | **Partial** | **Partial** | **Partial** | — | **Unsupported** |
-| **Abbasi (Symbol PUA 0xF020–0xF0FF)** | **Unsupported** | **Unsupported** | **Unsupported** | **Unsupported** | **Unsupported** | **Unsupported** | **Unsupported** | **Unsupported** | — |
+CorelMate focuses strictly on the **5 verified Hindi systems** so mappings remain clean, predictable, and accurate:
+
+| Source ↓ / Destination → | Unicode Hindi (Devanagari) | DevLys 010 | Shree Dev 0714 | Shree Lipi | Kruti Dev 010 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Unicode Hindi (Devanagari)** | — | **Verified** | **Verified** | **Verified** | **Verified** |
+| **DevLys 010** | **Verified** | — | **Verified** | **Verified** | **Verified** |
+| **Shree Dev 0714** | **Verified** | **Verified** | — | **Verified** | **Verified** |
+| **Shree Lipi** | **Verified** | **Verified** | **Verified** | — | **Verified** |
+| **Kruti Dev 010** | **Verified** | **Verified** | **Verified** | **Verified** | — |
 
 ### Verification Notes
-- **Kruti Dev 010 & DevLys 010**: Empirically verified against installed `Kruti Dev 010.ttf` and `DevLys 010.ttf` (190/190 codepoints identical). Note: ASCII `:` (`0x3A`) in Kruti Dev renders `रू`; colon `:` maps to `%` (`0x25`, shared with visarga `ः`) and is explicitly flagged as ambiguous.
-- **Shree Dev 0714 vs Shree Lipi Classic**: Independently verified and separated (`Shree Dev 0714` uses `{` for short-`ि`, `o` for `े`, `n` for `प`, `~` for `ब`; `Shree Lipi Classic` uses `n` for short-`ि`, `{` for `े`, `[` for `प`, `]` for `ब`).
-- **Chanakya**: Verified bidirectional mapping including CP1252 C1 half-consonant slots (`0x81`=ख्, `0x8D`=फ्, `0x8F`=भ्, `0x90`=म्), pre-base `ç` (`ि`), and post-cluster `ü` (reph).
-- **Abbasi Standard / Chanakya New (Partial)**: Empirically verified against installed `Abbasi Chanakya New Normal.TTF` & `Abbasi Bhaskar 2 Normal.TTF`. Lacks CP1252 `0x82–0x9F` alt-codes (Devanagari digits `०–९` and `दृ`/`न्न्` are preserved verbatim and flagged in the conversion report rather than emitting broken glyphs).
-- **Abbasi Akshar (Partial)**: Empirically verified against installed `Abbasi Akshar Bold.TTF`. ASCII `0–9` natively represent Devanagari digits `०–९` and `(` represents `ः`; lacks `0x82–0x9F` and `0xF1–0xFF` conjunct slots.
-- **Abbasi Symbol PUA Variants (Unsupported)**: Older symbol-encoded Abbasi fonts (`Abbasi 715/728/970/986`, `Abbasi Chanakaya Bold`) store glyphs in Windows Symbol PUA (`U+F020–U+F0FF`). CorelMate detects and safely blocks these to avoid garbled Hindi.
+- **Kruti Dev 010 & DevLys 010**: Empirically verified against installed `Kruti Dev 010.ttf` and `DevLys 010.ttf` (190/190 codepoints identical) and visually inspected glyph-by-glyph (`£`=ख्र, `ð`=ठ्ठ, `ö`/`˜`=द्भ, `ó`=स्त्र, `ù`=द्म, `Üo`=श्व, `Üz`=श्र्, `¢`=े, `õ`/`›`=र्ैं). Note: ASCII `:` (`0x3A`) renders `रू`; colon `:` maps to `%` (`0x25`) with an ambiguity warning.
+- **Shree Dev 0714 vs Shree Lipi**: Independently verified and kept strictly separate (`Shree Dev 0714` uses `{`/`[`/`p` for short-`ि`, `o` for `े`, `n` for `प`, `~` for `ब`, `H$`/`Ho$`/`Q—>`; `Shree Lipi` uses `n`/`p` for short-`ि`, `{` for `े`, `[` for `प`, `]` for `ब`, `H$`/`Q\u00AD`/`Am{`).
+- **Auto Detect Preview Safety**: When legacy encodings overlap (such as Kruti Dev 010 and DevLys 010 on Remington input like `jks` → `रो`), the UI displays a live preview immediately with an ambiguity hint and asks confirmation before overwriting CorelDRAW text objects.
 
 ---
 

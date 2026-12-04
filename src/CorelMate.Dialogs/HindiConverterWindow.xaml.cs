@@ -162,7 +162,7 @@ public partial class HindiConverterWindow : Window
         {
             _loadedFontHint = null;
             CorelSelectionStatusText.Text = silentIfEmpty
-                ? "Type in English or Hindi, or select text in CorelDRAW."
+                ? "Select text in CorelDRAW or type/paste text below."
                 : snapshot.StatusMessage;
             return;
         }
@@ -216,7 +216,7 @@ public partial class HindiConverterWindow : Window
         if (string.IsNullOrWhiteSpace(input))
         {
             OutputTextBox.Text = string.Empty;
-            SetStatus("normal", "Ready — select 'English (Type in Hindi)' to type e.g. 'namaste bharat'.");
+            SetStatus("normal", "Ready — supports Unicode Hindi, Kruti Dev 010, DevLys 010, Shree Dev 0714, and Shree Lipi.");
             return;
         }
 
@@ -234,12 +234,21 @@ public partial class HindiConverterWindow : Window
 
         if (!res.Success && res.Report.Issues.Any(i => i.Code == "AUTO_DETECT_AMBIGUOUS"))
         {
+            // Compute a live preview using top candidate even when overlapping layouts (e.g. Kruti Dev 010 / DevLys 010) tie
+            var previewRes = _engine.Convert(new ConversionRequest
+            {
+                InputText = input,
+                SourceProfileId = srcId,
+                DestinationProfileId = dstId,
+                SourceFontNameHint = _loadedFontHint,
+                AllowUncertainAutoDetect = true
+            });
+
             if (interactivePrompt)
             {
                 var ask = MessageBox.Show(
                     $"{res.Detection?.Summary}\n\n" +
-                    $"Convert using top match ({res.Detection?.RecommendedDisplayName})?\n" +
-                    "Tip: If you typed English words, select 'English (Type in Hindi)' in From.",
+                    $"Apply conversion using top match ({res.Detection?.RecommendedDisplayName})?",
                     "Confirm Source Format",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Question);
@@ -251,7 +260,23 @@ public partial class HindiConverterWindow : Window
                 }
             }
 
-            SetStatus("warning", "Select exact 'From' format (e.g. English, Kruti Dev 010, or Shree Dev 0714).");
+            if (previewRes.Success)
+            {
+                OutputTextBox.Text = previewRes.OutputText;
+                UpdateOutputFontPreview();
+                var topName = _engine.Registry.GetById(previewRes.ResolvedSourceProfileId)?.DisplayName ?? previewRes.ResolvedSourceProfileId;
+                var targetName = _engine.Registry.GetById(previewRes.ResolvedDestinationProfileId)?.DisplayName ?? previewRes.ResolvedDestinationProfileId;
+                var altNames = res.Detection?.Candidates
+                    .Skip(1)
+                    .Take(2)
+                    .Select(c => c.DisplayName)
+                    .ToList();
+                var altText = altNames != null && altNames.Count > 0 ? $" (or {string.Join(" / ", altNames)})" : string.Empty;
+                SetStatus("warning", $"Preview: {topName}{altText} → {targetName} — select exact 'From' before applying.");
+                return;
+            }
+
+            SetStatus("warning", "Select exact 'From' format (Kruti Dev 010, DevLys 010, Shree Dev 0714, Shree Lipi, or Unicode).");
             return;
         }
 
@@ -394,11 +419,39 @@ public partial class HindiConverterWindow : Window
         var dstId = DestinationFormatCombo.SelectedValue as string ?? UnicodeDevanagariProfile.ProfileId;
         var dstFont = (DestinationFontCombo.Text ?? string.Empty).Trim();
 
+        var allowUncertainApply = false;
         var previewItems = CorelDrawTextBridge.BuildConversionPreview(
             _engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: false);
 
         var readyCount = previewItems.Count(p => p.CanApply);
         var skippedCount = previewItems.Count - readyCount;
+
+        if (readyCount == 0 && string.Equals(srcId, "auto", StringComparison.OrdinalIgnoreCase))
+        {
+            var uncertainItems = CorelDrawTextBridge.BuildConversionPreview(
+                _engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: true);
+            if (uncertainItems.Any(p => p.CanApply))
+            {
+                var sample = uncertainItems.First(p => p.CanApply);
+                var sampleSrcName = _engine.Registry.GetById(sample.ResolvedSourceProfileId)?.DisplayName ?? sample.ResolvedSourceProfileId;
+                var confirmAuto = MessageBox.Show(
+                    $"Multiple legacy layouts share similar keys (best match: {sampleSrcName}).\n\n" +
+                    $"Apply conversion using {sampleSrcName}?",
+                    "Confirm Source Format",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+                if (confirmAuto != MessageBoxResult.Yes)
+                {
+                    SetStatus("warning", "Select the exact 'From' format before applying.");
+                    return;
+                }
+
+                allowUncertainApply = true;
+                previewItems = uncertainItems;
+                readyCount = previewItems.Count(p => p.CanApply);
+                skippedCount = previewItems.Count - readyCount;
+            }
+        }
 
         if (readyCount == 0)
         {
@@ -431,7 +484,7 @@ public partial class HindiConverterWindow : Window
             : null;
 
         var applyResult = CorelDrawTextBridge.ApplyConvertedTextToSelection(
-            _engine, srcId, dstId, dstFont, singleOverride, allowUncertainAutoDetect: false);
+            _engine, srcId, dstId, dstFont, singleOverride, allowUncertainAutoDetect: allowUncertainApply);
 
         if (applyResult.Success)
         {

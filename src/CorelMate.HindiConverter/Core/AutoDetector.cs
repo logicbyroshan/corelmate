@@ -28,22 +28,17 @@ public sealed class AutoDetector
             var byFont = _registry.FindByFontName(fontNameHint!);
             if (byFont != null)
             {
-                // If CorelDRAW font is Latin/English (e.g. Arial) but text actually has Devanagari Unicode, let Unicode rule win
-                var hasUnicodeDev = !string.IsNullOrEmpty(inputText) && inputText.Any(UnicodeNormalizer.IsDevanagariChar);
-                if (!(byFont.Id == Profiles.EnglishPhoneticProfile.ProfileId && hasUnicodeDev))
-                {
-                    result.Candidates.Add(new DetectionCandidate(
-                        byFont.Id,
-                        byFont.DisplayName,
-                        0.96,
-                        $"Matched CorelDRAW font '{fontNameHint}'"));
-                    result.RecommendedProfileId = byFont.Id;
-                    result.RecommendedDisplayName = byFont.DisplayName;
-                    result.Confidence = 0.96;
-                    result.IsAmbiguous = false;
-                    result.Summary = $"Detected {byFont.DisplayName} (via '{fontNameHint}').";
-                    return result;
-                }
+                result.Candidates.Add(new DetectionCandidate(
+                    byFont.Id,
+                    byFont.DisplayName,
+                    0.96,
+                    $"Matched CorelDRAW font '{fontNameHint}'"));
+                result.RecommendedProfileId = byFont.Id;
+                result.RecommendedDisplayName = byFont.DisplayName;
+                result.Confidence = 0.96;
+                result.IsAmbiguous = false;
+                result.Summary = $"Detected {byFont.DisplayName} (via '{fontNameHint}').";
+                return result;
             }
         }
 
@@ -94,9 +89,9 @@ public sealed class AutoDetector
             return result;
         }
 
-        // 4. Score legacy profiles using distinctive tokens & character distributions (skip english_phonetic unless selected or matched by font)
+        // 4. Score legacy profiles using distinctive tokens & character distributions
         var scored = new List<DetectionCandidate>();
-        foreach (var profile in _registry.GetAllProfiles().Where(p => !p.IsUnicode && p.SupportsDecode && p.Id != Profiles.EnglishPhoneticProfile.ProfileId))
+        foreach (var profile in _registry.GetAllProfiles().Where(p => !p.IsUnicode && p.SupportsDecode))
         {
             var score = ScoreLegacyProfile(text, profile, out var reason);
             if (score > 0.10)
@@ -158,45 +153,35 @@ public sealed class AutoDetector
             : 0;
         var coverage = nonSpace > 0 ? (double)knownHits / nonSpace : 0.0;
 
-        // Profile-specific strong discriminators
+        // Profile-specific strong discriminators across the 5 supported systems
         double bonus = 0;
-        if (profile.Id == "chanakya")
+        if (profile.Id == "shreedev_0714")
         {
-            var highCons = text.Count(c => "·¹»ÌÎÙÂÕ×ØÚÜßæçèéêðñôõ¥".IndexOf(c) >= 0);
-            if (highCons >= 2) bonus += Math.Min(0.45, highCons * 0.09);
-            else bonus -= 0.25;
-        }
-        else if (profile.Id == "shreedev_0714")
-        {
-            var shreeHits = CountOccurrences(text, "Am") + CountOccurrences(text, "H$") + CountOccurrences(text, "©") + CountOccurrences(text, "§") + CountOccurrences(text, "{");
+            var shreeHits = CountOccurrences(text, "Am") + CountOccurrences(text, "Amo") + CountOccurrences(text, "H$")
+                          + CountOccurrences(text, "mo") + CountOccurrences(text, "©") + CountOccurrences(text, "§") + CountOccurrences(text, "{H");
+            if (text.Contains("m{") || text.Contains("Am{") || text.Contains("E{") || text.EndsWith("{"))
+            {
+                bonus -= 0.25; // 'm{' / 'Am{' / 'E{' are Shree Lipi 'ो'/'ओ'/'ऐ' matras, never Shree Dev 0714
+            }
             if (shreeHits >= 1) bonus += Math.Min(0.35, shreeHits * 0.12);
         }
         else if (profile.Id == "shreelipi_classic")
         {
-            var slHits = CountOccurrences(text, "Am{") + CountOccurrences(text, "E{") + CountOccurrences(text, "·") + CountOccurrences(text, "©") + CountOccurrences(text, "§");
-            if (slHits >= 1) bonus += Math.Min(0.32, slHits * 0.12);
+            var slHits = CountOccurrences(text, "Am{") + CountOccurrences(text, "m{") + CountOccurrences(text, "E{")
+                       + CountOccurrences(text, "·") + CountOccurrences(text, "©") + CountOccurrences(text, "§");
+            if (slHits >= 1) bonus += Math.Min(0.38, slHits * 0.14);
         }
         else if (profile.Id == "krutidev_010")
         {
-            // Kruti Dev 010 specific alt-codes (0x82..0x9F, 0xF6, 0xF9) distinguish it from Abbasi
             var kdAlt = text.Count(c => "‚ƒ„…†‡ˆ‰Š‹Œ–—˜™".IndexOf(c) >= 0);
             if (kdAlt > 0) bonus += 0.20;
-            bonus += 0.04; // Slight baseline tie-breaker as canonical Remington reference
+            if (text.Contains("ks") || text.Contains("kS")) bonus += 0.08;
+            bonus += 0.04; // Tie-breaker between identical Kruti Dev 010 / DevLys 010 tables
         }
         else if (profile.Id == "devlys_010")
         {
+            if (text.Contains("ks") || text.Contains("kS")) bonus += 0.08;
             bonus += 0.02; // Shares exact 190-codepoint table with Kruti Dev 010 -> intentionally triggers ambiguity flag
-        }
-        else if (profile.Id == "abbasi_standard")
-        {
-            // Shares ASCII with Kruti Dev but lacks 0x82..0x9F
-            var kdAlt = text.Count(c => "‚ƒ„…†‡ˆ‰Š‹Œ–—˜™".IndexOf(c) >= 0);
-            if (kdAlt > 0) bonus -= 0.30;
-        }
-        else if (profile.Id == "abbasi_akshar")
-        {
-            var kdAlt = text.Count(c => "‚ƒ„…†‡ˆ‰Š‹Œ–—˜™".IndexOf(c) >= 0);
-            if (kdAlt > 0) bonus -= 0.35;
         }
 
         var rawScore = Math.Min(0.50, sigHits * 0.11) + (coverage * 0.25) + bonus;

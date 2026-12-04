@@ -1,5 +1,24 @@
 # Task History
 
+## 2026-12-04: Focused 5-System Hindi Converter & Deep Glyph Table Verification
+
+Task: Limit Hindi Text Converter to the 5 requested systems (Unicode, DevLys 010, Shree Dev 0714, Shree Lipi, Kruti Dev 010), remove English/Chanakya/Abbasi from active flow, deep-audit real TTF/spec mappings, fix `jks`->`रो` live preview & CorelDRAW selection handling, and deploy locally.
+
+Files/areas affected: `src/CorelMate.HindiConverter/Core/EncodingRegistry.cs`, `src/CorelMate.HindiConverter/Core/AutoDetector.cs`, `src/CorelMate.HindiConverter/Profiles/KrutiDev010Profile.cs`, `src/CorelMate.HindiConverter/Profiles/ShreeDev0714Profile.cs`, `src/CorelMate.HindiConverter/Profiles/ShreeLipiProfile.cs`, `src/CorelMate.Dialogs/HindiConverterWindow.xaml`, `src/CorelMate.Dialogs/HindiConverterWindow.xaml.cs`, `tests/CorelMate.Tests/HindiConverterTests.cs`, `docs/HINDI_CONVERTER.md`, `.agent-memory/`, `CHANGELOG.md`.
+
+What changed:
+1. Restricted `EncodingRegistry.CreateDefault()` to strictly the 5 requested profiles (`UnicodeDevanagariProfile`, `DevLys010Profile`, `ShreeDev0714Profile`, `ShreeLipiProfile`, `KrutiDev010Profile`).
+2. Fixed visual TTF-verified mapping errors in `KrutiDev010Profile` (shared by `DevLys010Profile`): `£`=`ख्र`, `ð`=`ठ्ठ`, `ö`/`˜`=`द्भ`, `ó`=`स्त्र`, `ù`=`द्म`, removed false `Ü`->`ू` rule and added `Üo`=`श्व`, `Üz`=`श्र्`, `Ük\``=`शृ`, `¢`=`े`, `õ`/`›`=`र्ैं`, `b±`=`ईं`, `Bª`=`ठ्र`.
+3. Added complete right-stem joiners (`H$`, `Ho$`, `Qo>`, `ho>`, `D$`, `º$`, `¸$`, `\\$`) and rakar conjuncts (`N—>`, `Q—>`, `S—>`, `T—>`) plus digit encoding (`0–9`) to `ShreeDev0714Profile`; added `b`=`ल`, `Í`=`त्र्`, `Î`=`त्त्`, `ï`=`ष्ट`, `\u00AD` rakars, stem joiners, and anusvara matras to `ShreeLipiProfile`.
+4. Refined `AutoDetector` and updated `HindiConverterWindow` so `Auto Detect` renders live previews immediately (e.g. `jks` -> `रो`) even when KrutiDev/DevLys layouts overlap, while keeping explicit confirmation before modifying CorelDRAW objects.
+
+Testing performed:
+- Release build passed cleanly (`0 Warning(s)`, `0 Error(s)`).
+- Full `CorelMate.Tests` and `HindiConverterTests` passed after all edits.
+- STA WPF smoke check verified `SourceFormatCombo`, `DestinationFormatCombo`, and live `jks` -> `रो` conversion.
+- Deployed updated Release binaries cleanly onto local CorelDRAW AppData/LocalAppData paths.
+
+
 ## 2026-11-17: Fix Docker Connection ("Offline" State), Light/Dark Auto-Theme & Declutter UI
 
 Task: Fix 3 reported issues in live CorelDRAW 2026 UI:
