@@ -13,6 +13,15 @@ public static class CorelWorkspacePatcher
     public const string DockerClassName = "CorelMate.UI.CorelMatePanel";
     public const string DockerHostedItemGuid = "eaa2648a-69d1-46dd-8527-9cd9a00c467f";
 
+    // Dedicated CorelDRAW right-side native WPF Dockers
+    public const string HindiDockerGuid = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E4}";
+    public const string HindiDockerClassName = "CorelMate.UI.HindiDockerPanel";
+    public const string HindiDockerHostedItemGuid = "eaa2648a-69d1-46dd-8527-9cd9a00c4680";
+
+    public const string IdCardDockerGuid = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E5}";
+    public const string IdCardDockerClassName = "CorelMate.UI.IdCardDockerPanel";
+    public const string IdCardDockerHostedItemGuid = "eaa2648a-69d1-46dd-8527-9cd9a00c4681";
+
     public const string MenuBarGuid = "f3016f3c-2847-4557-b61a-a2d05319cf18";
     public const string CorelMateMenuFlyoutGuid = "a63f9c4c-4e91-menu-9ac9-3a15c783d5d7";
     public const string CorelMateCommandBarGuid = "a63f9c4c-cbef-4276-b686-adb4f77c80d6";
@@ -26,11 +35,12 @@ public static class CorelWorkspacePatcher
     public const string ItemBadgesGuid            = "a63f9c4c-item-badge-9ac9-3a15c783d5d6";
     public const string ItemAboutGuid             = "a63f9c4c-item-about-9ac9-3a15c783d5d7";
 
-    // Direct Modal Tool Commands (4 clean top-level items under CorelMate)
+    // Direct Single-Word Menu Commands & Native Docker Toggles under CorelMate
     public const string CmdCurvesModalGuid          = "a63f9c4c-cmd-mcurv-3a15c783d5e1";
     public const string CmdExportModalGuid          = "a63f9c4c-cmd-mexpo-3a15c783d5e2";
     public const string CmdColorModalGuid           = "a63f9c4c-cmd-mcolr-3a15c783d5e3";
     public const string CmdHindiConverterModalGuid  = "a63f9c4c-cmd-mhind-3a15c783d5e4";
+    public const string CmdIdCardDockerGuid         = "a63f9c4c-cmd-midcd-3a15c783d5e5";
 
     // Legacy Feature 1: Curves (retained for compatibility & cleanup)
     public const string FlyoutCurvesGuid        = "a63f9c4c-flyout-curves-3a15c783d5d1";
@@ -66,15 +76,28 @@ public static class CorelWorkspacePatcher
     {
         if (xml == null) throw new ArgumentNullException(nameof(xml));
 
-        // 1. Explicitly REMOVE any Docker registration (No Docker required)
-        var dockerNode = xml.SelectSingleNode($"//dockers/dockerData[@guid='{DockerGuid}']");
-        dockerNode?.ParentNode?.RemoveChild(dockerNode);
+        // 1. Clean up superseded combined Docker and register dedicated Hindi & IDCard Dockers
+        var legacyDockerNode = xml.SelectSingleNode($"//dockers/dockerData[@guid='{DockerGuid}']");
+        legacyDockerNode?.ParentNode?.RemoveChild(legacyDockerNode);
 
-        var trayDocker = xml.SelectSingleNode($"//viewHost[@guid='{RightDockTrayGuid}']/dockerData[@guidRef='{DockerGuid}']");
-        trayDocker?.ParentNode?.RemoveChild(trayDocker);
+        var legacyTrayDocker = xml.SelectSingleNode($"//viewHost[@guid='{RightDockTrayGuid}']/dockerData[@guidRef='{DockerGuid}']");
+        legacyTrayDocker?.ParentNode?.RemoveChild(legacyTrayDocker);
 
         var winDockerItem = xml.SelectSingleNode($"//modeData[@guid='{WindowMenuModeGuid}']/item[@guidRef='{ItemShowDockerGuid}']");
         winDockerItem?.ParentNode?.RemoveChild(winDockerItem);
+
+        var dockersNode = xml.SelectSingleNode("//dockers") as XmlElement;
+        if (dockersNode == null)
+        {
+            dockersNode = xml.CreateElement("dockers");
+            xml.DocumentElement?.AppendChild(dockersNode);
+        }
+
+        if (dockersNode != null)
+        {
+            EnsureDockerData(dockersNode, IdCardDockerGuid, "IDCard", IdCardDockerHostedItemGuid);
+            EnsureDockerData(dockersNode, HindiDockerGuid, "Hindi", HindiDockerHostedItemGuid);
+        }
 
         // 2. Ensure <items> exists
         var itemsNode = xml.SelectSingleNode("//items") as XmlElement;
@@ -113,6 +136,21 @@ public static class CorelWorkspacePatcher
                 oldNode?.ParentNode?.RemoveChild(oldNode);
             }
 
+            if (!string.IsNullOrWhiteSpace(uiAssemblyPath))
+            {
+                EnsureItemData(itemsNode, IdCardDockerHostedItemGuid, new Dictionary<string, string>
+                {
+                    ["type"] = "wpfhost",
+                    ["hostedType"] = $"{uiAssemblyPath},{IdCardDockerClassName}"
+                });
+
+                EnsureItemData(itemsNode, HindiDockerHostedItemGuid, new Dictionary<string, string>
+                {
+                    ["type"] = "wpfhost",
+                    ["hostedType"] = $"{uiAssemblyPath},{HindiDockerClassName}"
+                });
+            }
+
             // Master CorelMate flyout item (on Main Navbar, text-only)
             EnsureItemData(itemsNode, CorelMateMenuFlyoutGuid, new Dictionary<string, string>
             {
@@ -123,41 +161,49 @@ public static class CorelWorkspacePatcher
                 ["userCreated"] = "true"
             });
 
-            // 3 clean direct text-only modal commands (no nested submenus, no menu icons)
+            // Clean single-word text-only menu commands + right-side native Docker toggles
             EnsureItemData(itemsNode, CmdCurvesModalGuid, new Dictionary<string, string>
             {
                 ["dynamicCommand"] = "CorelMate.Workflows.OpenCurvesModal",
                 ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Curves...",
-                ["userToolTip"] = "Convert text to curves (Current Page, All Pages, or Selection)"
+                ["userCaption"] = "Curves",
+                ["userToolTip"] = "Convert text to curves (Page, All Pages, or Selection)"
             });
 
             EnsureItemData(itemsNode, CmdExportModalGuid, new Dictionary<string, string>
             {
                 ["dynamicCommand"] = "CorelMate.Workflows.OpenExportModal",
                 ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Export...",
-                ["userToolTip"] = "Export ID Card template (JSON + PDF) or print-ready CMYK PDF"
+                ["userCaption"] = "Export",
+                ["userToolTip"] = "Export print-ready CMYK PDF or ID Card template"
             });
 
             EnsureItemData(itemsNode, CmdColorModalGuid, new Dictionary<string, string>
             {
                 ["dynamicCommand"] = "CorelMate.Workflows.OpenColorModal",
                 ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Color...",
+                ["userCaption"] = "Color",
                 ["userToolTip"] = "Convert vector colors and bitmaps to CMYK or RGB"
+            });
+
+            EnsureItemData(itemsNode, CmdIdCardDockerGuid, new Dictionary<string, string>
+            {
+                ["type"] = "checkButton",
+                ["check"] = $"*Docker('{IdCardDockerGuid}')",
+                ["userCaption"] = "IDCard",
+                ["userToolTip"] = "Toggle ID Card Template Export Docker"
             });
 
             EnsureItemData(itemsNode, CmdHindiConverterModalGuid, new Dictionary<string, string>
             {
-                ["dynamicCommand"] = "CorelMate.Workflows.OpenHindiConverterModal",
-                ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Hindi Text Converter...",
-                ["userToolTip"] = "Convert Hindi text between Kruti Dev, DevLys, Shree Dev, Shree Lipi, Chanakya, Abbasi, and Unicode"
+                ["type"] = "checkButton",
+                ["check"] = $"*Docker('{HindiDockerGuid}')",
+                ["userCaption"] = "Hindi",
+                ["userToolTip"] = "Toggle Hindi Text Converter Docker"
             });
         }
 
-        // 3. Ensure <commandBars> exists and build clean 4-item CorelMate menu
+        // 3. Ensure <commandBars> exists and build clean 5-item single-word CorelMate menu
         var cbs = xml.SelectSingleNode("//commandBars") as XmlElement;
         if (cbs == null)
         {
@@ -175,12 +221,13 @@ public static class CorelWorkspacePatcher
                 oldCb?.ParentNode?.RemoveChild(oldCb);
             }
 
-            // Master CorelMate command bar with 4 direct modal items
+            // Master CorelMate command bar with 5 single-word items
             EnsureCommandBarMenu(cbs, CorelMateCommandBarGuid, "CorelMate", new[]
             {
                 CmdCurvesModalGuid,
                 CmdExportModalGuid,
                 CmdColorModalGuid,
+                CmdIdCardDockerGuid,
                 CmdHindiConverterModalGuid
             });
         }
@@ -218,6 +265,21 @@ public static class CorelWorkspacePatcher
                     modeNode.AppendChild(newMaster);
                 }
             }
+        }
+
+        // 5. Register both Dockers in Window menu and right-side Docker tray strip
+        var winMode = xml.SelectSingleNode($"//modeData[@guid='{WindowMenuModeGuid}']") as XmlElement;
+        if (winMode != null)
+        {
+            EnsureMenuItemRef(winMode, CmdIdCardDockerGuid);
+            EnsureMenuItemRef(winMode, CmdHindiConverterModalGuid);
+        }
+
+        var tray = xml.SelectSingleNode($"//viewHost[@guid='{RightDockTrayGuid}']") as XmlElement;
+        if (tray != null)
+        {
+            EnsureTrayDockerRef(tray, IdCardDockerGuid);
+            EnsureTrayDockerRef(tray, HindiDockerGuid);
         }
     }
 
@@ -269,8 +331,20 @@ public static class CorelWorkspacePatcher
         {
             item.RemoveAttribute("type");
         }
+        if (!attrs.ContainsKey("check"))
+        {
+            item.RemoveAttribute("check");
+        }
+        if (!attrs.ContainsKey("dynamicCommand"))
+        {
+            item.RemoveAttribute("dynamicCommand");
+        }
+        if (!attrs.ContainsKey("dynamicCategory"))
+        {
+            item.RemoveAttribute("dynamicCategory");
+        }
 
-        // Clean text-only menu: suppress icons and remove any legacy bitmap nodes
+        // Clean text-only menu: suppress icons unless explicit wpfhost item
         if (!string.IsNullOrEmpty(iconBase64))
         {
             item.RemoveAttribute("noBmpOnMenu");
@@ -284,11 +358,65 @@ public static class CorelWorkspacePatcher
             bmpNode.SetAttribute("dt", "urn:schemas-microsoft-com:datatypes", "bin.base64");
             bmpNode.InnerText = iconBase64!;
         }
-        else
+        else if (!attrs.TryGetValue("type", out var itemType) || itemType != "wpfhost")
         {
             item.SetAttribute("noBmpOnMenu", "true");
             var existingBmp = item.SelectSingleNode("userSmallBitmap");
             existingBmp?.ParentNode?.RemoveChild(existingBmp);
+        }
+    }
+
+    private static void EnsureDockerData(XmlElement dockersNode, string guid, string caption, string hostedItemGuid)
+    {
+        var dockerNode = dockersNode.SelectSingleNode($"dockerData[@guid='{guid}']") as XmlElement;
+        if (dockerNode == null)
+        {
+            dockerNode = dockersNode.OwnerDocument.CreateElement("dockerData");
+            dockerNode.SetAttribute("guid", guid);
+            dockersNode.AppendChild(dockerNode);
+        }
+
+        dockerNode.SetAttribute("userCaption", caption);
+        dockerNode.SetAttribute("caption", caption);
+        dockerNode.SetAttribute("dock", "fill");
+        dockerNode.SetAttribute("focusStyle", "noThrow");
+
+        var container = dockerNode.SelectSingleNode("container") as XmlElement;
+        if (container == null)
+        {
+            container = dockersNode.OwnerDocument.CreateElement("container");
+            dockerNode.AppendChild(container);
+        }
+
+        var hostedItem = container.SelectSingleNode($"item[@guidRef='{hostedItemGuid}']") as XmlElement;
+        if (hostedItem == null)
+        {
+            container.RemoveAll();
+            hostedItem = dockersNode.OwnerDocument.CreateElement("item");
+            hostedItem.SetAttribute("dock", "fill");
+            hostedItem.SetAttribute("guidRef", hostedItemGuid);
+            container.AppendChild(hostedItem);
+        }
+    }
+
+    private static void EnsureMenuItemRef(XmlElement modeNode, string itemGuid)
+    {
+        if (modeNode.SelectSingleNode($"item[@guidRef='{itemGuid}']") == null)
+        {
+            var it = modeNode.OwnerDocument.CreateElement("item");
+            it.SetAttribute("guidRef", itemGuid);
+            modeNode.AppendChild(it);
+        }
+    }
+
+    private static void EnsureTrayDockerRef(XmlElement trayNode, string dockerGuid)
+    {
+        if (trayNode.SelectSingleNode($"dockerData[@guidRef='{dockerGuid}']") == null)
+        {
+            var dRef = trayNode.OwnerDocument.CreateElement("dockerData");
+            dRef.SetAttribute("guidRef", dockerGuid);
+            dRef.SetAttribute("category", "view+docker");
+            trayNode.AppendChild(dRef);
         }
     }
 
@@ -362,7 +490,8 @@ public static class CorelWorkspacePatcher
             var sb = new StringBuilder();
             foreach (var file in cdwsFiles)
             {
-                if (PatchWorkspaceArchive(file, uiAssemblyPath, out var patchMsg))
+                var resolvedUiPath = ResolveUiAssemblyPath(file, uiAssemblyPath);
+                if (PatchWorkspaceArchive(file, resolvedUiPath, out var patchMsg))
                 {
                     count++;
                     sb.AppendLine(patchMsg);
@@ -377,5 +506,37 @@ public static class CorelWorkspacePatcher
             message = $"Error during workspace scanning: {ex.Message}";
             return false;
         }
+    }
+
+    private static string ResolveUiAssemblyPath(string cdwsPath, string explicitUiAssemblyPath)
+    {
+        if (!string.IsNullOrWhiteSpace(explicitUiAssemblyPath) && File.Exists(explicitUiAssemblyPath))
+        {
+            return explicitUiAssemblyPath;
+        }
+
+        // cdws sits in ...\Draw\Workspace\_default.cdws -> look beside it in ...\Draw\Addons\CorelMate\CorelMate.UI.dll
+        var wsDir = Path.GetDirectoryName(cdwsPath);
+        var drawDir = wsDir != null ? Path.GetDirectoryName(wsDir) : null;
+        if (!string.IsNullOrWhiteSpace(drawDir))
+        {
+            var addonUi = Path.Combine(drawDir!, "Addons", "CorelMate", "CorelMate.UI.dll");
+            if (File.Exists(addonUi))
+            {
+                return addonUi;
+            }
+        }
+
+        var localUi = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "CorelMate.UI.dll");
+        if (File.Exists(localUi))
+        {
+            return localUi;
+        }
+
+        return !string.IsNullOrWhiteSpace(explicitUiAssemblyPath)
+            ? explicitUiAssemblyPath
+            : (!string.IsNullOrWhiteSpace(drawDir)
+                ? Path.Combine(drawDir!, "Addons", "CorelMate", "CorelMate.UI.dll")
+                : string.Empty);
     }
 }

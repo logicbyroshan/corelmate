@@ -1,0 +1,228 @@
+<UserControl x:Class="CorelMate.UI.HindiDockerPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Style="{DynamicResource DockerRootStyle}"
+             MinWidth="240"
+             MinHeight="380">
+  <UserControl.Resources>
+    <ResourceDictionary Source="/CorelMate.UI;component/Themes/CorelDockerTheme.xaml" />
+  </UserControl.Resources>
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="10,8,10,10">
+
+      <!-- Selection Header Strip -->
+      <Grid Margin="0,0,0,6">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <TextBlock x:Name="SelectionStatusText"
+                   Grid.Column="0"
+                   Text="Select text in CorelDRAW or type below."
+                   FontSize="11"
+                   Foreground="{StaticResource CorelDockerTextSecondary}"
+                   TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center"
+                   Margin="0,0,6,0" />
+
+        <Button x:Name="LoadSelectionButton"
+                Grid.Column="1"
+                Content="Load"
+                Click="LoadSelectionButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Load currently selected CorelDRAW text object(s)" />
+
+        <Button x:Name="RefreshSelectionButton"
+                Grid.Column="3"
+                Content="↻"
+                Width="23"
+                Padding="0"
+                Click="LoadSelectionButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Refresh selection and installed fonts" />
+      </Grid>
+
+      <Border Style="{StaticResource DockerDividerStyle}" Margin="0,2,0,8" />
+
+      <!-- Encoding & Font Section -->
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="40" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="24" />
+        </Grid.ColumnDefinitions>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="6" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="6" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- From -->
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="From" Style="{StaticResource DockerFieldLabelStyle}" />
+        <ComboBox x:Name="SourceFormatCombo"
+                  Grid.Row="0"
+                  Grid.Column="1"
+                  DisplayMemberPath="Label"
+                  SelectedValuePath="Id"
+                  SelectionChanged="FormatCombo_SelectionChanged"
+                  Style="{StaticResource DockerComboBoxStyle}" />
+        <Button x:Name="SwapButton"
+                Grid.Row="0"
+                Grid.Column="3"
+                Grid.RowSpan="3"
+                VerticalAlignment="Center"
+                Height="52"
+                Content="⇅"
+                Click="SwapButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Swap From / To encodings" />
+
+        <!-- To -->
+        <TextBlock Grid.Row="2" Grid.Column="0" Text="To" Style="{StaticResource DockerFieldLabelStyle}" />
+        <ComboBox x:Name="DestinationFormatCombo"
+                  Grid.Row="2"
+                  Grid.Column="1"
+                  DisplayMemberPath="Label"
+                  SelectedValuePath="Id"
+                  SelectionChanged="DestinationFormatCombo_SelectionChanged"
+                  Style="{StaticResource DockerComboBoxStyle}" />
+
+        <!-- Font -->
+        <TextBlock Grid.Row="4" Grid.Column="0" Text="Font" Style="{StaticResource DockerFieldLabelStyle}" />
+        <Grid Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <ComboBox x:Name="DestinationFontCombo"
+                    Grid.Column="0"
+                    IsEditable="True"
+                    SelectionChanged="DestinationFontCombo_SelectionChanged"
+                    LostFocus="DestinationFontCombo_LostFocus"
+                    Style="{StaticResource DockerComboBoxStyle}" />
+          <TextBlock x:Name="FontInstalledBadge"
+                     Grid.Column="1"
+                     Text="Installed"
+                     FontSize="10"
+                     FontWeight="SemiBold"
+                     Foreground="{StaticResource CorelDockerSuccessFg}"
+                     VerticalAlignment="Center"
+                     Margin="6,0,0,0" />
+        </Grid>
+      </Grid>
+
+      <Border Style="{StaticResource DockerDividerStyle}" />
+
+      <!-- Input Text Section -->
+      <Grid Margin="0,0,0,4">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="Input" Style="{StaticResource DockerSectionHeaderTextStyle}" />
+        <TextBlock x:Name="InputCountText"
+                   Grid.Column="1"
+                   Text="0 chars"
+                   FontSize="10.5"
+                   Foreground="{StaticResource CorelDockerTextMuted}"
+                   VerticalAlignment="Center" />
+      </Grid>
+
+      <TextBox x:Name="InputTextBox"
+               MinHeight="88"
+               MaxHeight="150"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               VerticalScrollBarVisibility="Auto"
+               TextChanged="InputTextBox_TextChanged"
+               Style="{StaticResource DockerTextBoxStyle}" />
+
+      <!-- Output Text Section -->
+      <Grid Margin="0,8,0,4">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="8" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="Output" Style="{StaticResource DockerSectionHeaderTextStyle}" />
+        <CheckBox x:Name="PreviewTargetFontCheck"
+                  Grid.Column="1"
+                  Content="Preview font"
+                  IsChecked="True"
+                  Checked="PreviewTargetFontCheck_Changed"
+                  Unchecked="PreviewTargetFontCheck_Changed"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
+        <TextBlock x:Name="OutputCountText"
+                   Grid.Column="3"
+                   Text="0 chars"
+                   FontSize="10.5"
+                   Foreground="{StaticResource CorelDockerTextMuted}"
+                   VerticalAlignment="Center" />
+      </Grid>
+
+      <TextBox x:Name="OutputTextBox"
+               MinHeight="88"
+               MaxHeight="150"
+               AcceptsReturn="True"
+               TextWrapping="Wrap"
+               VerticalScrollBarVisibility="Auto"
+               Style="{StaticResource DockerTextBoxStyle}" />
+
+      <!-- Compact Status Line -->
+      <TextBlock x:Name="StatusLineText"
+                 Text="Ready — supports Unicode, Kruti Dev 010, DevLys 010, Shree Dev 0714, and Shree Lipi."
+                 FontSize="11"
+                 Foreground="{StaticResource CorelDockerTextSecondary}"
+                 TextWrapping="Wrap"
+                 Margin="0,7,0,8" />
+
+      <!-- Primary & Secondary Actions -->
+      <Grid Margin="0,0,0,5">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="6" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Button x:Name="ApplyButton"
+                Grid.Column="0"
+                Content="Apply to Selection"
+                Click="ApplyButton_Click"
+                Style="{StaticResource DockerPrimaryButtonStyle}" />
+        <Button x:Name="ConvertButton"
+                Grid.Column="2"
+                Content="Convert"
+                Height="25"
+                Click="ConvertButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}" />
+      </Grid>
+
+      <UniformGrid Columns="3" Margin="0,0,0,2">
+        <Button x:Name="CopyButton"
+                Content="Copy"
+                Click="CopyButton_Click"
+                Margin="0,0,3,0"
+                Style="{StaticResource DockerSecondaryButtonStyle}" />
+        <Button x:Name="UndoButton"
+                Content="Undo"
+                IsEnabled="False"
+                Click="UndoButton_Click"
+                Margin="2,0,2,0"
+                Style="{StaticResource DockerSecondaryButtonStyle}" />
+        <Button x:Name="ClearButton"
+                Content="Clear"
+                Click="ClearButton_Click"
+                Margin="3,0,0,0"
+                Style="{StaticResource DockerSecondaryButtonStyle}" />
+      </UniformGrid>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

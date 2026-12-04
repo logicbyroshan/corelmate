@@ -182,8 +182,35 @@ try
 	wsXmlDoc.LoadXml(rawWsXml);
 	CorelWorkspacePatcher.PatchWorkspaceXml(wsXmlDoc, @"C:\CorelMate\CorelMate.UI.dll");
 
-	var dNode = wsXmlDoc.SelectSingleNode($"//dockers/dockerData[@guid='{CorelWorkspacePatcher.DockerGuid}']") as System.Xml.XmlElement;
-	if (dNode != null) throw new InvalidOperationException("Workspace dockerData should be removed for zero-docker mode.");
+	var legacyDockerNode = wsXmlDoc.SelectSingleNode($"//dockers/dockerData[@guid='{CorelWorkspacePatcher.DockerGuid}']") as System.Xml.XmlElement;
+	if (legacyDockerNode != null) throw new InvalidOperationException("Legacy combined CorelMate dockerData should be removed.");
+
+	var hindiDockerNode = wsXmlDoc.SelectSingleNode($"//dockers/dockerData[@guid='{CorelWorkspacePatcher.HindiDockerGuid}']") as System.Xml.XmlElement;
+	if (hindiDockerNode == null || hindiDockerNode.GetAttribute("userCaption") != "Hindi" || hindiDockerNode.GetAttribute("caption") != "Hindi")
+	{
+		throw new InvalidOperationException("Hindi Docker registration failed or caption is not 'Hindi'.");
+	}
+
+	var idCardDockerNode = wsXmlDoc.SelectSingleNode($"//dockers/dockerData[@guid='{CorelWorkspacePatcher.IdCardDockerGuid}']") as System.Xml.XmlElement;
+	if (idCardDockerNode == null || idCardDockerNode.GetAttribute("userCaption") != "IDCard" || idCardDockerNode.GetAttribute("caption") != "IDCard")
+	{
+		throw new InvalidOperationException("IDCard Docker registration failed or caption is not 'IDCard'.");
+	}
+
+	var hindiHostItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.HindiDockerHostedItemGuid}']") as System.Xml.XmlElement;
+	var idCardHostItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.IdCardDockerHostedItemGuid}']") as System.Xml.XmlElement;
+	if (hindiHostItem == null || hindiHostItem.GetAttribute("type") != "wpfhost" || hindiHostItem.GetAttribute("hostedType") != @"C:\CorelMate\CorelMate.UI.dll,CorelMate.UI.HindiDockerPanel" ||
+		idCardHostItem == null || idCardHostItem.GetAttribute("type") != "wpfhost" || idCardHostItem.GetAttribute("hostedType") != @"C:\CorelMate\CorelMate.UI.dll,CorelMate.UI.IdCardDockerPanel")
+	{
+		throw new InvalidOperationException("WPF Docker hosted items were not configured properly.");
+	}
+
+	var trayHindiRef = wsXmlDoc.SelectSingleNode($"//viewHost[@guid='{CorelWorkspacePatcher.RightDockTrayGuid}']/dockerData[@guidRef='{CorelWorkspacePatcher.HindiDockerGuid}']");
+	var trayIdCardRef = wsXmlDoc.SelectSingleNode($"//viewHost[@guid='{CorelWorkspacePatcher.RightDockTrayGuid}']/dockerData[@guidRef='{CorelWorkspacePatcher.IdCardDockerGuid}']");
+	if (trayHindiRef == null || trayIdCardRef == null)
+	{
+		throw new InvalidOperationException("Hindi and IDCard Dockers must be pinned in RightDockTrayGuid.");
+	}
 
 	var menubarMaster = wsXmlDoc.SelectSingleNode($"//commandBarData[@guid='{CorelWorkspacePatcher.MenuBarGuid}']/menubar/modeData[@guid='{CorelWorkspacePatcher.ModeDocOpenGuid}']/item[@guidRef='{CorelWorkspacePatcher.CorelMateMenuFlyoutGuid}']") as System.Xml.XmlElement;
 	if (menubarMaster == null) throw new InvalidOperationException("Workspace menubar CorelMate master flyout item patch failed.");
@@ -195,29 +222,37 @@ try
 		throw new InvalidOperationException("CorelMate master menu item must be placed immediately before Help.");
 	}
 
-	// Verify master command bar contains the 4 direct modal tool items
+	// Verify master command bar contains the 5 single-word items (Curves, Export, Color, IDCard, Hindi)
 	var masterCb = wsXmlDoc.SelectSingleNode($"//commandBars/commandBarData[@guid='{CorelWorkspacePatcher.CorelMateCommandBarGuid}']/menu");
-	if (masterCb == null || masterCb.ChildNodes.Count != 4)
+	if (masterCb == null || masterCb.ChildNodes.Count != 5)
 	{
-		throw new InvalidOperationException("Master CorelMate command bar must contain the 4 direct modal tool items (Curves, Export, Color, Hindi Text Converter).");
+		throw new InvalidOperationException("Master CorelMate command bar must contain the 5 single-word items (Curves, Export, Color, IDCard, Hindi).");
 	}
 
 	var firstChildRef = (masterCb.ChildNodes[0] as System.Xml.XmlElement)?.GetAttribute("guidRef");
 	var secondChildRef = (masterCb.ChildNodes[1] as System.Xml.XmlElement)?.GetAttribute("guidRef");
 	var thirdChildRef = (masterCb.ChildNodes[2] as System.Xml.XmlElement)?.GetAttribute("guidRef");
 	var fourthChildRef = (masterCb.ChildNodes[3] as System.Xml.XmlElement)?.GetAttribute("guidRef");
+	var fifthChildRef = (masterCb.ChildNodes[4] as System.Xml.XmlElement)?.GetAttribute("guidRef");
 	if (firstChildRef != CorelWorkspacePatcher.CmdCurvesModalGuid ||
 		secondChildRef != CorelWorkspacePatcher.CmdExportModalGuid ||
 		thirdChildRef != CorelWorkspacePatcher.CmdColorModalGuid ||
-		fourthChildRef != CorelWorkspacePatcher.CmdHindiConverterModalGuid)
+		fourthChildRef != CorelWorkspacePatcher.CmdIdCardDockerGuid ||
+		fifthChildRef != CorelWorkspacePatcher.CmdHindiConverterModalGuid)
 	{
-		throw new InvalidOperationException("Master CorelMate menu items do not match the 4 direct modal commands.");
+		throw new InvalidOperationException("Master CorelMate menu items do not match the 5 single-word commands/dockers.");
 	}
 
 	var hindiItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CmdHindiConverterModalGuid}']") as System.Xml.XmlElement;
-	if (hindiItem == null || hindiItem.GetAttribute("dynamicCommand") != "CorelMate.Workflows.OpenHindiConverterModal" || hindiItem.GetAttribute("noBmpOnMenu") != "true" || hindiItem.SelectSingleNode("userSmallBitmap") != null)
+	if (hindiItem == null || hindiItem.GetAttribute("type") != "checkButton" || hindiItem.GetAttribute("check") != $"*Docker('{CorelWorkspacePatcher.HindiDockerGuid}')" || hindiItem.GetAttribute("userCaption") != "Hindi" || hindiItem.GetAttribute("noBmpOnMenu") != "true" || hindiItem.SelectSingleNode("userSmallBitmap") != null)
 	{
-		throw new InvalidOperationException("Hindi Text Converter menu item must be text-only and bound to CorelMate.Workflows.OpenHindiConverterModal.");
+		throw new InvalidOperationException("Hindi menu item must be single-word text-only checkButton bound to Hindi Docker.");
+	}
+
+	var idCardItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CmdIdCardDockerGuid}']") as System.Xml.XmlElement;
+	if (idCardItem == null || idCardItem.GetAttribute("type") != "checkButton" || idCardItem.GetAttribute("check") != $"*Docker('{CorelWorkspacePatcher.IdCardDockerGuid}')" || idCardItem.GetAttribute("userCaption") != "IDCard" || idCardItem.GetAttribute("noBmpOnMenu") != "true" || idCardItem.SelectSingleNode("userSmallBitmap") != null)
+	{
+		throw new InvalidOperationException("IDCard menu item must be single-word text-only checkButton bound to IDCard Docker.");
 	}
 
 	// Verify legacy nested flyouts and sub-command bars were removed
@@ -227,9 +262,9 @@ try
 	}
 
 	var cmdItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CmdCurvesModalGuid}']") as System.Xml.XmlElement;
-	if (cmdItem == null || cmdItem.GetAttribute("dynamicCommand") != "CorelMate.Workflows.OpenCurvesModal")
+	if (cmdItem == null || cmdItem.GetAttribute("dynamicCommand") != "CorelMate.Workflows.OpenCurvesModal" || cmdItem.GetAttribute("userCaption") != "Curves")
 	{
-		throw new InvalidOperationException("Workspace dynamic macro command item patch failed.");
+		throw new InvalidOperationException("Workspace Curves single-word dynamic macro command item patch failed.");
 	}
 
 	if (!string.IsNullOrEmpty(cmdItem.GetAttribute("type")))
