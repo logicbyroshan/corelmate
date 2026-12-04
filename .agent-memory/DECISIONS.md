@@ -95,3 +95,16 @@ Context: CorelDRAW's workspace is typically used in Light Theme, but CorelMate p
 Decision: Create dedicated `LightTheme.xaml` and `DarkTheme.xaml` resource profiles and auto-detect system theme via `AppsUseLightTheme` in Windows registry. Provide a manual 1-click ☀️ / 🌙 theme toggle in the header. Consolidate the 6 tabs into 3 clean, spacious tabs: Curves (primary 1-click workflow), Badges, and Tools & Info.
 
 Consequences: Docker UI matches CorelDRAW's native look and feel, eliminates visual clutter, and provides an immediate 1-click text conversion workflow.
+
+## ADR-013: Clean Text-Only 3-Item Navbar Menu & Out-of-Process WPF Modal Runner (`CorelMate.Dialogs`)
+
+Status: Accepted.
+
+Context: Users experienced friction with nested CorelMate submenus, duplicate 16x16 menu bitmaps, and barebones Windows VBA `MsgBox` confirmation/result popups.
+
+Decision:
+1. Flatten the `CorelMate` navbar menu into 3 direct text-only items (`Curves...`, `Export...`, `Color...`) using CorelDRAW's native `noBmpOnMenu="true"` attribute and removing `userSmallBitmap` elements.
+2. Host modern WPF confirmation/options and result modals in a lightweight `.NET Framework 4.8` `WinExe` (`CorelMate.Dialogs.exe`) invoked synchronously from `CorelMate.Workflows` VBA macros with CorelDRAW's `AppWindow.Handle` as owner HWND and a UTF-16 key-value exchange protocol (`ModalDialogProtocol`).
+3. Keep all 7 existing direct VBA workflow procedures intact and preserve automatic fallback to native `MsgBox` if `CorelMate.Dialogs.exe` is unavailable.
+
+Consequences: Zero COM registration or admin rights required, zero DLL locking inside CorelDRAW, works across 32-bit and 64-bit CorelDRAW 2017–2026, adapts automatically to Light/Dark theme, and preserves all working CorelDRAW automation logic untouched.

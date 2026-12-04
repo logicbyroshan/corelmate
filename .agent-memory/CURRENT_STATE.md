@@ -66,3 +66,9 @@ Updated 2026-09-16 during bootstrap.
     - Fixed icon datatype serialization: `SetAttribute("dt", "urn:schemas-microsoft-com:datatypes", "bin.base64")` guarantees authentic `dt:dt="bin.base64"` qualified XML output, allowing CorelDRAW's MSXML parser to properly load `userSmallBitmap`.
     - Eliminated orphan headless `CorelDRW.exe` background processes by replacing `[Activator]::CreateInstance` with `[System.Runtime.InteropServices.Marshal]::GetActiveObject`.
     - Deployed `CorelMate.gms` to both user AppData `Draw\GMS\` and `Draw\Addons\CorelMate\`. Tests verified clean with 0 warnings/errors.
+  - Clean Text-Only 3-Item Navbar & Modern WPF Popup Modals:
+    - Simplified `CorelMate` navbar menu (immediately before `Help`) to 3 clean, direct, text-only items (`Curves...`, `Export...`, `Color...`) with `noBmpOnMenu="true"` and no menu icons, removing nested submenus and legacy duplicate bitmaps.
+    - Added lightweight standalone WPF modal runner `CorelMate.Dialogs` (`net48`, zero external dependencies, auto Light/Dark theme detection matching CorelDRAW, multi-monitor DPI-aware centering attached to CorelDRAW's window handle).
+    - Implemented modern Confirmation/Options modal (`ActionModalWindow`) + modern Result modal (`ResultModalWindow`) for Curves (Current Page / All Pages / Selected Objects with smart selection default), Export (Print CMYK PDF / ID Card JSON+PDF with customizable Save Location folder picker and Open Folder button on completion), and Color (CMYK / RGB with explicit Selected Objects vs Current Page scope toggle).
+    - Added `ModalDialogProtocol` in `CorelMate.Core` with UTF-16 Unicode-safe VBA/WPF file bridge and graceful `MsgBox` fallback if the dialog helper is missing.
+    - Recompiled `assets/gms/CorelMate.gms` natively via CorelDRAW VBE with all 3 new modal entrypoints (`OpenCurvesModal`, `OpenExportModal`, `OpenColorModal`) while keeping all 7 direct workflow subs intact.

@@ -16,20 +16,25 @@ public static class CorelMenuIntegration
     public const string CorelMateMenuFlyoutGuid = CorelWorkspacePatcher.CorelMateMenuFlyoutGuid;
     public const string CorelMateCommandBarGuid = CorelWorkspacePatcher.CorelMateCommandBarGuid;
 
-    // Feature 1: Curves
+    // Direct Modal Tool Commands (3 clean text-only items under CorelMate)
+    public const string CmdCurvesModalGuid      = CorelWorkspacePatcher.CmdCurvesModalGuid;
+    public const string CmdExportModalGuid      = CorelWorkspacePatcher.CmdExportModalGuid;
+    public const string CmdColorModalGuid       = CorelWorkspacePatcher.CmdColorModalGuid;
+
+    // Legacy Feature 1: Curves
     public const string FlyoutCurvesGuid        = CorelWorkspacePatcher.FlyoutCurvesGuid;
     public const string CBarCurvesGuid          = CorelWorkspacePatcher.CBarCurvesGuid;
     public const string CmdCurveCurrentPageGuid = CorelWorkspacePatcher.CmdCurveCurrentPageGuid;
     public const string CmdCurveAllPagesGuid    = CorelWorkspacePatcher.CmdCurveAllPagesGuid;
     public const string CmdCurveSelectionGuid   = CorelWorkspacePatcher.CmdCurveSelectionGuid;
 
-    // Feature 2: Export
+    // Legacy Feature 2: Export
     public const string FlyoutExportGuid        = CorelWorkspacePatcher.FlyoutExportGuid;
     public const string CBarExportGuid          = CorelWorkspacePatcher.CBarExportGuid;
     public const string CmdExportIdCardGuid     = CorelWorkspacePatcher.CmdExportIdCardGuid;
     public const string CmdExportPrintGuid      = CorelWorkspacePatcher.CmdExportPrintGuid;
 
-    // Feature 3: Color
+    // Legacy Feature 3: Color
     public const string FlyoutColorGuid         = CorelWorkspacePatcher.FlyoutColorGuid;
     public const string CBarColorGuid           = CorelWorkspacePatcher.CBarColorGuid;
     public const string CmdColorCmykGuid        = CorelWorkspacePatcher.CmdColorCmykGuid;
@@ -64,127 +69,51 @@ public static class CorelMenuIntegration
     </xsl:copy>
   </xsl:template>
 
-  <!-- Remove legacy CorelMate docker registration -->
+  <!-- Remove legacy CorelMate docker registration and superseded nested flyouts -->
   <xsl:template match=""uiConfig/dockers/dockerData[@guid='{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}']""/>
   <xsl:template match=""//dockerData[@guidRef='{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}']""/>
   <xsl:template match=""//item[@guidRef='a63f9c4c-item-dock-9ac9-3a15c783d5d4']""/>
   <xsl:template match=""//item[@guidRef='a63f9c4c-flyout-curves-3a15c783d5d1']""/>
   <xsl:template match=""//item[@guidRef='a63f9c4c-flyout-export-3a15c783d5d2']""/>
   <xsl:template match=""//item[@guidRef='a63f9c4c-flyout-color-3a15c783d5d3']""/>
+  <xsl:template match=""uiConfig/commandBars/commandBarData[@guid='a63f9c4c-cbar-curves-3a15c783d5d1']""/>
+  <xsl:template match=""uiConfig/commandBars/commandBarData[@guid='a63f9c4c-cbar-export-3a15c783d5d2']""/>
+  <xsl:template match=""uiConfig/commandBars/commandBarData[@guid='a63f9c4c-cbar-color-3a15c783d5d3']""/>
 
-  <!-- Register dynamic menu commands in items -->
+  <!-- Register clean text-only menu commands in items -->
   <xsl:template match=""uiConfig/items"">
     <xsl:copy>
       <xsl:apply-templates select=""node()|@*""/>
 
-      <!-- Master CorelMate Menu Item -->
+      <!-- Master CorelMate Menu Item (text-only) -->
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-4e91-menu-9ac9-3a15c783d5d7'])"">
-        <itemData guid=""a63f9c4c-4e91-menu-9ac9-3a15c783d5d7"" flyoutBarRef=""a63f9c4c-cbef-4276-b686-adb4f77c80d6"" type=""flyout"" userCaption=""CorelMate"" userToolTip=""CorelMate Productivity Suite"" userCreated=""true"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.CorelMate + @"</userSmallBitmap>
-        </itemData>
+        <itemData guid=""a63f9c4c-4e91-menu-9ac9-3a15c783d5d7"" flyoutBarRef=""a63f9c4c-cbef-4276-b686-adb4f77c80d6"" type=""flyout"" noBmpOnMenu=""true"" userCaption=""CorelMate"" userToolTip=""CorelMate Productivity Suite"" userCreated=""true""/>
       </xsl:if>
 
-      <!-- Feature 1: Curves -->
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-flyout-curves-3a15c783d5d1'])"">
-        <itemData guid=""a63f9c4c-flyout-curves-3a15c783d5d1"" flyoutBarRef=""a63f9c4c-cbar-curves-3a15c783d5d1"" type=""flyout"" userCaption=""Curves"" userToolTip=""Text-to-Curves Operations"" userCreated=""true"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.Curves + @"</userSmallBitmap>
-        </itemData>
+      <!-- 3 Direct Modal Tool Items (text-only) -->
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mcurv-3a15c783d5e1'])"">
+        <itemData guid=""a63f9c4c-cmd-mcurv-3a15c783d5e1"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenCurvesModal"" noBmpOnMenu=""true"" userCaption=""Curves..."" userToolTip=""Convert text to curves (Current Page, All Pages, or Selection)""/>
       </xsl:if>
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-cpage-3a15c783d5d1'])"">
-        <itemData guid=""a63f9c4c-cmd-cpage-3a15c783d5d1"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.CurveCurrentPage"" userCaption=""Curve Current Page"" userToolTip=""Convert all text on current page to curves"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.CurveCurrentPage + @"</userSmallBitmap>
-        </itemData>
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mexpo-3a15c783d5e2'])"">
+        <itemData guid=""a63f9c4c-cmd-mexpo-3a15c783d5e2"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenExportModal"" noBmpOnMenu=""true"" userCaption=""Export..."" userToolTip=""Export ID Card template (JSON + PDF) or print-ready CMYK PDF""/>
       </xsl:if>
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-callp-3a15c783d5d2'])"">
-        <itemData guid=""a63f9c4c-cmd-callp-3a15c783d5d2"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.CurveAllPages"" userCaption=""Curve All Pages"" userToolTip=""Convert all text across all pages to curves"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.CurveAllPages + @"</userSmallBitmap>
-        </itemData>
-      </xsl:if>
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-csele-3a15c783d5d3'])"">
-        <itemData guid=""a63f9c4c-cmd-csele-3a15c783d5d3"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.CurveSelection"" userCaption=""Curve Selected Objects"" userToolTip=""Convert selected text objects to curves"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.CurveSelection + @"</userSmallBitmap>
-        </itemData>
-      </xsl:if>
-
-      <!-- Feature 2: Export -->
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-flyout-export-3a15c783d5d2'])"">
-        <itemData guid=""a63f9c4c-flyout-export-3a15c783d5d2"" flyoutBarRef=""a63f9c4c-cbar-export-3a15c783d5d2"" type=""flyout"" userCaption=""Export"" userToolTip=""Export as ID Card or Print PDF"" userCreated=""true"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.Export + @"</userSmallBitmap>
-        </itemData>
-      </xsl:if>
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-eidcd-3a15c783d5d4'])"">
-        <itemData guid=""a63f9c4c-cmd-eidcd-3a15c783d5d4"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ExportAsIdCard"" userCaption=""Export As ID Card"" userToolTip=""Export ID card metadata (JSON) and editable vector PDF template"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.ExportIdCard + @"</userSmallBitmap>
-        </itemData>
-      </xsl:if>
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-eprnt-3a15c783d5d5'])"">
-        <itemData guid=""a63f9c4c-cmd-eprnt-3a15c783d5d5"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ExportAsPrint"" userCaption=""Export As Print"" userToolTip=""Export print-ready CMYK PDF with text curved"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.ExportPrint + @"</userSmallBitmap>
-        </itemData>
-      </xsl:if>
-
-      <!-- Feature 3: Color -->
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-flyout-color-3a15c783d5d3'])"">
-        <itemData guid=""a63f9c4c-flyout-color-3a15c783d5d3"" flyoutBarRef=""a63f9c4c-cbar-color-3a15c783d5d3"" type=""flyout"" userCaption=""Color"" userToolTip=""Convert colors and bitmaps to CMYK or RGB"" userCreated=""true"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.Color + @"</userSmallBitmap>
-        </itemData>
-      </xsl:if>
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-ccmyk-3a15c783d5d6'])"">
-        <itemData guid=""a63f9c4c-cmd-ccmyk-3a15c783d5d6"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ConvertToCmyk"" userCaption=""Convert to CMYK"" userToolTip=""Convert all vector colors and bitmap images to CMYK"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.ConvertCmyk + @"</userSmallBitmap>
-        </itemData>
-      </xsl:if>
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-crgbb-3a15c783d5d7'])"">
-        <itemData guid=""a63f9c4c-cmd-crgbb-3a15c783d5d7"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ConvertToRgb"" userCaption=""Convert to RGB"" userToolTip=""Convert all vector colors and bitmap images to RGB"">
-          <userSmallBitmap xmlns:dt=""urn:schemas-microsoft-com:datatypes"" dt:dt=""bin.base64"">" + CorelMateIcons.ConvertRgb + @"</userSmallBitmap>
-        </itemData>
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mcolr-3a15c783d5e3'])"">
+        <itemData guid=""a63f9c4c-cmd-mcolr-3a15c783d5e3"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenColorModal"" noBmpOnMenu=""true"" userCaption=""Color..."" userToolTip=""Convert vector colors and bitmaps to CMYK or RGB""/>
       </xsl:if>
     </xsl:copy>
   </xsl:template>
 
-  <!-- Append CommandBars for CorelMate and its 3 sub-flyout menus -->
+  <!-- Append CommandBar for CorelMate with 3 direct modal items -->
   <xsl:template match=""uiConfig/commandBars"">
     <xsl:copy>
       <xsl:apply-templates select=""node()|@*""/>
 
-      <!-- Master CorelMate command bar -->
       <xsl:if test=""not(./commandBarData[@guid='a63f9c4c-cbef-4276-b686-adb4f77c80d6'])"">
         <commandBarData guid=""a63f9c4c-cbef-4276-b686-adb4f77c80d6"" type=""menu"" nonLocalizableName=""CorelMate"" flyout=""true"">
           <menu>
-            <item guidRef=""a63f9c4c-flyout-curves-3a15c783d5d1""/>
-            <item guidRef=""a63f9c4c-flyout-export-3a15c783d5d2""/>
-            <item guidRef=""a63f9c4c-flyout-color-3a15c783d5d3""/>
-          </menu>
-        </commandBarData>
-      </xsl:if>
-
-      <!-- Curves command bar -->
-      <xsl:if test=""not(./commandBarData[@guid='a63f9c4c-cbar-curves-3a15c783d5d1'])"">
-        <commandBarData guid=""a63f9c4c-cbar-curves-3a15c783d5d1"" type=""menu"" nonLocalizableName=""Curves"" flyout=""true"">
-          <menu>
-            <item guidRef=""a63f9c4c-cmd-cpage-3a15c783d5d1""/>
-            <item guidRef=""a63f9c4c-cmd-callp-3a15c783d5d2""/>
-            <item guidRef=""a63f9c4c-cmd-csele-3a15c783d5d3""/>
-          </menu>
-        </commandBarData>
-      </xsl:if>
-
-      <!-- Export command bar -->
-      <xsl:if test=""not(./commandBarData[@guid='a63f9c4c-cbar-export-3a15c783d5d2'])"">
-        <commandBarData guid=""a63f9c4c-cbar-export-3a15c783d5d2"" type=""menu"" nonLocalizableName=""Export"" flyout=""true"">
-          <menu>
-            <item guidRef=""a63f9c4c-cmd-eidcd-3a15c783d5d4""/>
-            <item guidRef=""a63f9c4c-cmd-eprnt-3a15c783d5d5""/>
-          </menu>
-        </commandBarData>
-      </xsl:if>
-
-      <!-- Color command bar -->
-      <xsl:if test=""not(./commandBarData[@guid='a63f9c4c-cbar-color-3a15c783d5d3'])"">
-        <commandBarData guid=""a63f9c4c-cbar-color-3a15c783d5d3"" type=""menu"" nonLocalizableName=""Color"" flyout=""true"">
-          <menu>
-            <item guidRef=""a63f9c4c-cmd-ccmyk-3a15c783d5d6""/>
-            <item guidRef=""a63f9c4c-cmd-crgbb-3a15c783d5d7""/>
+            <item guidRef=""a63f9c4c-cmd-mcurv-3a15c783d5e1""/>
+            <item guidRef=""a63f9c4c-cmd-mexpo-3a15c783d5e2""/>
+            <item guidRef=""a63f9c4c-cmd-mcolr-3a15c783d5e3""/>
           </menu>
         </commandBarData>
       </xsl:if>

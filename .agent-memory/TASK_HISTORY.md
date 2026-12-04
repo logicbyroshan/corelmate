@@ -294,3 +294,22 @@ What changed:
 - Updated smoke tests in `tests/CorelMate.Tests/Program.cs`.
 
 Testing performed: Solution Release build passed (0 warnings, 0 errors); CorelMate.Tests smoke tests passed; verified fresh CorelDRAW session indexing of all 7 macros under `CorelMate.Workflows.*` in `GMSManager.Projects`; deployed via `Install-Dev.ps1`.
+
+## 2026-12-04: Clean Text-Only 3-Item Navbar & Modern WPF Popup Modals
+
+Task: Improve CorelMate UI in CorelDRAW while keeping all working navbar features functioning reliably: remove cluttered/duplicate menu icons, simplify steps via 3 direct menu items, and upgrade VBA `MsgBox` popups to modern WPF confirmation and result modals.
+
+Reason: User requested cleaner navbar UX (no icons), easier steps from the nav menu, and modern popup modals without breaking existing working workflows.
+
+Files/areas affected: `src/CorelMate.Core/ModalDialogProtocol.cs`, `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `src/CorelMate.Dialogs/*`, `CorelMate.sln`, `assets/vba/CorelMate.bas`, `assets/gms/CorelMate.gms`, `scripts/Install-Dev.ps1`, `scripts/Build-Release.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/Program.cs`, `.agent-memory/`, `CHANGELOG.md`.
+
+What changed:
+- Flattened the `CorelMate` navbar menu (before `Help`) to 3 clean text-only items (`Curves...`, `Export...`, `Color...`) using `noBmpOnMenu="true"` and removing `userSmallBitmap` elements and legacy nested submenus.
+- Added `CorelMate.Dialogs` (`net48` WPF `WinExe`) providing modern auto Light/Dark themed Confirmation/Options modals (`ActionModalWindow`) and Result modals (`ResultModalWindow` with structured details card and `Open Folder` action), centered on CorelDRAW's window handle.
+- Added `ModalDialogProtocol` in `CorelMate.Core` for UTF-16 Unicode-safe key-value communication between VBA and WPF modals.
+- Added `OpenCurvesModal`, `OpenExportModal`, and `OpenColorModal` to `assets/vba/CorelMate.bas` while preserving all 7 direct workflow subs and automatic `MsgBox` fallback; natively recompiled `assets/gms/CorelMate.gms`.
+- Updated `Install-Dev.ps1`, `Install-CorelMate.ps1`, `Build-Release.ps1`, and `CorelMate.Tests`.
+
+Testing performed: Release solution build (0 warnings, 0 errors); `CorelMate.Tests` passed; native CorelDRAW GMS compilation verified 10 indexed macros; `Install-Dev.ps1` deployed cleanly to CorelDRAW 2026 workspace and Addons/GMS directories.
+
+Follow-up: Merge via mandatory GitHub PR workflow to `main`.

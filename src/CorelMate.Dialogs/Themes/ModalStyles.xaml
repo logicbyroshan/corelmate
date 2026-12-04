@@ -1,0 +1,195 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Primary Action Button -->
+  <Style x:Key="ModalPrimaryButton" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource ModalTextOnAccent}" />
+    <Setter Property="Background" Value="{DynamicResource ModalPrimaryGradient}" />
+    <Setter Property="FontFamily" Value="Segoe UI" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Padding" Value="18,8" />
+    <Setter Property="MinWidth" Value="104" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bd"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="7"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ModalPrimaryHoverGradient}" />
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ModalAccentPressed}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Secondary Button -->
+  <Style x:Key="ModalSecondaryButton" TargetType="Button">
+    <Setter Property="Foreground" Value="{DynamicResource ModalTextPrimary}" />
+    <Setter Property="Background" Value="{DynamicResource ModalSecondaryBtnBg}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ModalSecondaryBtnBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="FontFamily" Value="Segoe UI" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Padding" Value="15,7" />
+    <Setter Property="MinWidth" Value="80" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bd"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="7"
+                  Padding="{TemplateBinding Padding}">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ModalSecondaryBtnHoverBg}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Header Close Button -->
+  <Style x:Key="ModalCloseButton" TargetType="Button">
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource ModalTextSecondary}" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+            <Path Data="M 0,0 L 8,8 M 8,0 L 0,8"
+                  Stroke="{TemplateBinding Foreground}"
+                  StrokeThickness="1.6"
+                  StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ModalCloseHoverBg}" />
+              <Setter Property="Foreground" Value="{DynamicResource ModalTextPrimary}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Selectable Option Card RadioButton -->
+  <Style x:Key="ModalOptionCardRadio" TargetType="RadioButton">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Margin" Value="0,0,0,8" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="CardBorder"
+                  Background="{DynamicResource ModalCardBg}"
+                  BorderBrush="{DynamicResource ModalCardBorder}"
+                  BorderThickness="1.2"
+                  CornerRadius="9"
+                  Padding="13,11">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+
+              <!-- Radio Circle -->
+              <Grid Grid.Column="0" Width="18" Height="18" Margin="0,2,12,0" VerticalAlignment="Top">
+                <Ellipse x:Name="OuterRing"
+                         Width="18" Height="18"
+                         Stroke="{DynamicResource ModalCardHoverBorder}"
+                         StrokeThickness="1.6"
+                         Fill="Transparent" />
+                <Ellipse x:Name="InnerDot"
+                         Width="8" Height="8"
+                         Fill="{DynamicResource ModalAccent}"
+                         Visibility="Collapsed" />
+              </Grid>
+
+              <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
+            </Grid>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource ModalCardHoverBg}" />
+              <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource ModalCardHoverBorder}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="CardBorder" Property="Background" Value="{DynamicResource ModalCardSelectedBg}" />
+              <Setter TargetName="CardBorder" Property="BorderBrush" Value="{DynamicResource ModalAccent}" />
+              <Setter TargetName="OuterRing" Property="Stroke" Value="{DynamicResource ModalAccent}" />
+              <Setter TargetName="InnerDot" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="CardBorder" Property="Opacity" Value="0.48" />
+              <Setter Property="Cursor" Value="Arrow" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Compact Segmented Scope RadioButton -->
+  <Style x:Key="ModalScopePillRadio" TargetType="RadioButton">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FontFamily" Value="Segoe UI" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Foreground" Value="{DynamicResource ModalTextSecondary}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="RadioButton">
+          <Border x:Name="PillBd"
+                  Background="Transparent"
+                  CornerRadius="6"
+                  Padding="10,6">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True">
+              <Setter TargetName="PillBd" Property="Background" Value="{DynamicResource ModalWindowBg}" />
+              <Setter Property="Foreground" Value="{DynamicResource ModalTextPrimary}" />
+              <Setter Property="FontWeight" Value="SemiBold" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter Property="Opacity" Value="0.42" />
+              <Setter Property="Cursor" Value="Arrow" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>

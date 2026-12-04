@@ -10,9 +10,11 @@ $outputRoot = Join-Path $root 'artifacts'
 $staging = Join-Path $outputRoot "CorelMate-$Version"
 $package = Join-Path $outputRoot "CorelMate-$Version-docker.zip"
 $uiAssembly = Join-Path $root "src\CorelMate.UI\bin\$Configuration\net48\CorelMate.UI.dll"
+$dialogsExe = Join-Path $root "src\CorelMate.Dialogs\bin\$Configuration\net48\CorelMate.Dialogs.exe"
 $hostOutput = Join-Path $root "src\CorelMate.Host\bin\$Configuration\net48"
 $managedAssemblies = @(
   'CorelMate.UI.dll',
+  'CorelMate.Dialogs.exe',
   'CorelMate.Host.dll',
   'CorelMate.Badges.dll',
   'CorelMate.Infrastructure.dll',
@@ -37,7 +39,7 @@ if ($LASTEXITCODE -ne 0) { throw 'CorelMate tests failed.' }
 if (-not (Test-Path $uiAssembly -PathType Leaf)) { throw "Required Docker assembly was not built: $uiAssembly" }
 foreach ($assemblyName in $managedAssemblies)
 {
-  $assemblyPath = if ($assemblyName -eq 'CorelMate.UI.dll') { $uiAssembly } else { Join-Path $hostOutput $assemblyName }
+  $assemblyPath = if ($assemblyName -eq 'CorelMate.UI.dll') { $uiAssembly } elseif ($assemblyName -eq 'CorelMate.Dialogs.exe') { $dialogsExe } else { Join-Path $hostOutput $assemblyName }
   if (-not (Test-Path $assemblyPath -PathType Leaf)) { throw "Required package assembly was not built: $assemblyPath" }
   Copy-Item $assemblyPath (Join-Path $staging $assemblyName)
 }
