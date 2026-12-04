@@ -16,6 +16,18 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 11) - Native CorelDRAW Extension Modal Polish & English-to-Hindi Conversion
+
+- **English / Hinglish Phonetic-to-Hindi Support (`EnglishPhoneticProfile`)**:
+  - Added **`English (Type in Hindi)`** source format supporting Romanized/English phonetic words (e.g., `namaste bharat`, `roshan sharma`, `school`, `vidyalaya`) converted through canonical Unicode Devanagari into any destination font/encoding (Unicode, Kruti Dev 010, DevLys 010, Shree Dev 0714, Shree Lipi, Chanakya, Abbasi).
+  - Updated `AutoDetector` so Latin/English fonts in CorelDRAW (such as `Arial`, `Calibri`, `Segoe UI`, `Times New Roman`) are classified as `English (Type in Hindi)` instead of falsely triggering `Kruti Dev 010`.
+- **Native CorelDRAW Extension UI Redesign (`CorelMate.Dialogs`)**:
+  - Set `ShowInTaskbar="False"` on `HindiConverterWindow` so it attaches cleanly inside CorelDRAW without spawning a separate taskbar button.
+  - Replaced oversized floating rounded cards, marketing subtitles, bright green gradients, and noisy warning/candidate walls with a crisp, understated CorelDRAW-native dialog aesthetic (`4px` corners, subtle borders, classic `#0066CC` Corel blue primary action, compact 36px titlebar, live conversion as you type, and a single 1-line status bar).
+- **Installer Guard & Tests**:
+  - Added running-CorelDRAW warning in `Install-Dev.ps1` and `Install-CorelMate.ps1` to prevent CorelDRAW exit from overwriting patched `_default.cdws`.
+  - Expanded `HindiConverterTests` with English-to-Unicode, English-to-KrutiDev010, English-to-ShreeDev0714, and `Arial` Latin font auto-detection tests.
+
 ## CorelMate 1.18.1 (Update 10) - Universal Hindi Font & Encoding Converter
 
 - **Modular Offline Hindi Conversion Engine (`CorelMate.HindiConverter`)**:

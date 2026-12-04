@@ -28,17 +28,22 @@ public sealed class AutoDetector
             var byFont = _registry.FindByFontName(fontNameHint!);
             if (byFont != null)
             {
-                result.Candidates.Add(new DetectionCandidate(
-                    byFont.Id,
-                    byFont.DisplayName,
-                    0.96,
-                    $"Matched active CorelDRAW font name '{fontNameHint}'"));
-                result.RecommendedProfileId = byFont.Id;
-                result.RecommendedDisplayName = byFont.DisplayName;
-                result.Confidence = 0.96;
-                result.IsAmbiguous = false;
-                result.Summary = $"Detected {byFont.DisplayName} (96% confidence via font name '{fontNameHint}').";
-                return result;
+                // If CorelDRAW font is Latin/English (e.g. Arial) but text actually has Devanagari Unicode, let Unicode rule win
+                var hasUnicodeDev = !string.IsNullOrEmpty(inputText) && inputText.Any(UnicodeNormalizer.IsDevanagariChar);
+                if (!(byFont.Id == Profiles.EnglishPhoneticProfile.ProfileId && hasUnicodeDev))
+                {
+                    result.Candidates.Add(new DetectionCandidate(
+                        byFont.Id,
+                        byFont.DisplayName,
+                        0.96,
+                        $"Matched CorelDRAW font '{fontNameHint}'"));
+                    result.RecommendedProfileId = byFont.Id;
+                    result.RecommendedDisplayName = byFont.DisplayName;
+                    result.Confidence = 0.96;
+                    result.IsAmbiguous = false;
+                    result.Summary = $"Detected {byFont.DisplayName} (via '{fontNameHint}').";
+                    return result;
+                }
             }
         }
 
@@ -89,9 +94,9 @@ public sealed class AutoDetector
             return result;
         }
 
-        // 4. Score legacy profiles using distinctive tokens & character distributions
+        // 4. Score legacy profiles using distinctive tokens & character distributions (skip english_phonetic unless selected or matched by font)
         var scored = new List<DetectionCandidate>();
-        foreach (var profile in _registry.GetAllProfiles().Where(p => !p.IsUnicode && p.SupportsDecode))
+        foreach (var profile in _registry.GetAllProfiles().Where(p => !p.IsUnicode && p.SupportsDecode && p.Id != Profiles.EnglishPhoneticProfile.ProfileId))
         {
             var score = ScoreLegacyProfile(text, profile, out var reason);
             if (score > 0.10)

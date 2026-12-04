@@ -7,19 +7,19 @@
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         SizeToContent="Height"
-        Width="444"
+        Width="420"
         FontFamily="Segoe UI"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         KeyDown="Window_KeyDown">
 
-  <Grid Margin="14">
+  <Grid Margin="4">
     <Border Background="{DynamicResource ModalWindowBg}"
             BorderBrush="{DynamicResource ModalBorder}"
             BorderThickness="1"
-            CornerRadius="12">
+            CornerRadius="4">
       <Border.Effect>
-        <DropShadowEffect Color="#000000" BlurRadius="22" ShadowDepth="6" Opacity="0.22" />
+        <DropShadowEffect Color="#000000" BlurRadius="8" ShadowDepth="2" Opacity="0.14" />
       </Border.Effect>
 
       <Grid>
@@ -29,13 +29,13 @@
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- HEADER (Draggable) -->
+        <!-- HEADER (Draggable, CorelDRAW extension style) -->
         <Border Grid.Row="0"
                 Background="{DynamicResource ModalHeaderBg}"
                 BorderBrush="{DynamicResource ModalBorder}"
                 BorderThickness="0,0,0,1"
-                CornerRadius="12,12,0,0"
-                Padding="18,14"
+                CornerRadius="4,4,0,0"
+                Padding="14,9"
                 MouseLeftButtonDown="Header_MouseLeftButtonDown">
           <Grid>
             <Grid.ColumnDefinitions>
@@ -44,18 +44,17 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!-- Crisp Vector Status Badge -->
             <Border x:Name="StatusBadgeBorder"
                     Grid.Column="0"
-                    Width="36" Height="36"
-                    CornerRadius="18"
+                    Width="28" Height="28"
+                    CornerRadius="14"
                     Background="{DynamicResource ModalSuccessBg}"
-                    Margin="0,0,12,0"
+                    Margin="0,0,10,0"
                     VerticalAlignment="Center">
               <Path x:Name="StatusIconPath"
-                    Data="M 1,6 L 5,10 L 13,2"
+                    Data="M 1,5 L 4.5,8.5 L 11,2"
                     Stroke="{DynamicResource ModalSuccessFg}"
-                    StrokeThickness="2.2"
+                    StrokeThickness="2"
                     StrokeStartLineCap="Round"
                     StrokeEndLineCap="Round"
                     StrokeLineJoin="Round"
@@ -66,12 +65,12 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center">
               <TextBlock x:Name="TitleText"
                          Text="Operation Complete"
-                         FontSize="15"
+                         FontSize="13"
                          FontWeight="SemiBold"
                          Foreground="{DynamicResource ModalTextPrimary}" />
               <TextBlock x:Name="SubtitleText"
                          Text="CorelMate"
-                         FontSize="12"
+                         FontSize="11.5"
                          Margin="0,1,0,0"
                          Foreground="{DynamicResource ModalTextSecondary}" />
             </StackPanel>
@@ -79,7 +78,7 @@
             <Button Grid.Column="2"
                     Style="{StaticResource ModalCloseButton}"
                     Click="CloseButton_Click"
-                    VerticalAlignment="Top"
+                    VerticalAlignment="Center"
                     ToolTip="Close (Esc)" />
           </Grid>
         </Border>
@@ -109,8 +108,8 @@
                 Background="{DynamicResource ModalFooterBg}"
                 BorderBrush="{DynamicResource ModalBorder}"
                 BorderThickness="0,1,0,0"
-                CornerRadius="0,0,12,12"
-                Padding="18,12">
+                CornerRadius="0,0,4,4"
+                Padding="14,10">
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button x:Name="OpenFolderButton"
                     Content="Open Folder"

@@ -5,29 +5,28 @@
         AllowsTransparency="True"
         Background="Transparent"
         ResizeMode="CanResizeWithGrip"
-        ShowInTaskbar="True"
+        ShowInTaskbar="False"
         Title="CorelMate — Hindi Text Converter"
-        Width="860"
-        Height="640"
-        MinWidth="740"
-        MinHeight="540"
+        Width="740"
+        Height="510"
+        MinWidth="620"
+        MinHeight="430"
         FontFamily="Segoe UI"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         KeyDown="Window_KeyDown">
 
-  <Grid Margin="12">
+  <Grid Margin="4">
     <Border Background="{DynamicResource ModalWindowBg}"
             BorderBrush="{DynamicResource ModalBorder}"
             BorderThickness="1"
-            CornerRadius="12">
+            CornerRadius="4">
       <Border.Effect>
-        <DropShadowEffect Color="#000000" BlurRadius="22" ShadowDepth="6" Opacity="0.22" />
+        <DropShadowEffect Color="#000000" BlurRadius="8" ShadowDepth="2" Opacity="0.14" />
       </Border.Effect>
 
       <Grid>
         <Grid.RowDefinitions>
-          <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
           <RowDefinition Height="*" />
@@ -35,332 +34,224 @@
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- ROW 0: HEADER (Draggable) -->
+        <!-- ROW 0: COMPACT COREL-STYLE TITLE BAR -->
         <Border Grid.Row="0"
                 Background="{DynamicResource ModalHeaderBg}"
                 BorderBrush="{DynamicResource ModalBorder}"
                 BorderThickness="0,0,0,1"
-                CornerRadius="12,12,0,0"
-                Padding="18,13"
+                CornerRadius="4,4,0,0"
+                Padding="12,7"
                 MouseLeftButtonDown="Header_MouseLeftButtonDown">
           <Grid>
             <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0"
-                    Width="32" Height="32"
-                    CornerRadius="8"
-                    Background="{DynamicResource ModalSubtleBg}"
-                    BorderBrush="{DynamicResource ModalBorder}"
-                    BorderThickness="1"
-                    Margin="0,0,12,0"
-                    VerticalAlignment="Center">
-              <Image Source="pack://application:,,,/CorelMate.Dialogs;component/Assets/corelmate-logo.png"
-                     Width="20" Height="20"
-                     RenderOptions.BitmapScalingMode="HighQuality" />
-            </Border>
+            <TextBlock Grid.Column="0"
+                       Text="CorelMate — Hindi Text Converter"
+                       FontSize="12.5"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource ModalTextPrimary}" />
 
-            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-              <TextBlock Text="Hindi Text Converter"
-                         FontSize="15.5"
-                         FontWeight="SemiBold"
-                         Foreground="{DynamicResource ModalTextPrimary}" />
-              <TextBlock Text="Universal Hindi font &amp; encoding converter — offline canonical Devanagari engine"
-                         FontSize="11.5"
-                         Margin="0,1,0,0"
-                         Foreground="{DynamicResource ModalTextSecondary}" />
-            </StackPanel>
-
-            <Button Grid.Column="2"
+            <Button Grid.Column="1"
                     Style="{StaticResource ModalCloseButton}"
                     Click="CloseButton_Click"
-                    VerticalAlignment="Top"
                     ToolTip="Close (Esc)" />
           </Grid>
         </Border>
 
-        <!-- ROW 1: FORMAT & FONT CONTROLS -->
+        <!-- ROW 1: FORMATS, FONT & SELECTION CONTROLS -->
         <Border Grid.Row="1"
                 Background="{DynamicResource ModalSubtleBg}"
                 BorderBrush="{DynamicResource ModalBorder}"
                 BorderThickness="0,0,0,1"
-                Padding="18,12">
+                Padding="12,10">
           <Grid>
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
+            <!-- Dropdowns row -->
             <Grid Grid.Row="0">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="190" />
+                <ColumnDefinition Width="175" />
               </Grid.ColumnDefinitions>
 
-              <!-- Source Format -->
-              <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                <TextBlock Text="SOURCE FORMAT"
-                           FontSize="10.5"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource ModalTextMuted}"
-                           Margin="2,0,0,4" />
+              <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                <TextBlock Text="From"
+                           FontSize="11"
+                           Foreground="{DynamicResource ModalTextSecondary}"
+                           Margin="1,0,0,3" />
                 <ComboBox x:Name="SourceFormatCombo"
-                          Height="32"
-                          FontSize="12.5"
+                          Height="28"
+                          FontSize="12"
                           DisplayMemberPath="Label"
                           SelectedValuePath="Id"
                           SelectionChanged="FormatCombo_SelectionChanged" />
               </StackPanel>
 
-              <!-- Swap Button -->
               <Button Grid.Column="1"
                       Content="⇄"
-                      ToolTip="Swap Source and Destination formats"
+                      ToolTip="Swap From / To"
                       Style="{StaticResource ModalSecondaryButton}"
-                      MinWidth="38"
-                      Height="32"
-                      Padding="8,2"
-                      FontSize="15"
+                      MinWidth="32"
+                      Height="28"
+                      Padding="6,0"
+                      FontSize="13"
                       VerticalAlignment="Bottom"
-                      Margin="0,0,8,0"
+                      Margin="0,0,6,0"
                       Click="SwapButton_Click" />
 
-              <!-- Destination Format -->
-              <StackPanel Grid.Column="2" Margin="0,0,10,0">
-                <TextBlock Text="DESTINATION FORMAT"
-                           FontSize="10.5"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource ModalTextMuted}"
-                           Margin="2,0,0,4" />
+              <StackPanel Grid.Column="2" Margin="0,0,8,0">
+                <TextBlock Text="To"
+                           FontSize="11"
+                           Foreground="{DynamicResource ModalTextSecondary}"
+                           Margin="1,0,0,3" />
                 <ComboBox x:Name="DestinationFormatCombo"
-                          Height="32"
-                          FontSize="12.5"
+                          Height="28"
+                          FontSize="12"
                           DisplayMemberPath="Label"
                           SelectedValuePath="Id"
                           SelectionChanged="DestinationFormatCombo_SelectionChanged" />
               </StackPanel>
 
-              <!-- Destination Font Preset -->
               <StackPanel Grid.Column="3">
-                <Grid Margin="2,0,0,4">
+                <Grid Margin="1,0,0,3">
                   <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                   </Grid.ColumnDefinitions>
-                  <TextBlock Text="DESTINATION FONT"
-                             FontSize="10.5"
-                             FontWeight="SemiBold"
-                             Foreground="{DynamicResource ModalTextMuted}" />
+                  <TextBlock Text="Font"
+                             FontSize="11"
+                             Foreground="{DynamicResource ModalTextSecondary}" />
                   <TextBlock x:Name="FontInstalledBadge"
                              Grid.Column="1"
                              Text="Installed"
                              FontSize="10.5"
-                             FontWeight="SemiBold"
                              Foreground="{DynamicResource ModalSuccessFg}" />
                 </Grid>
                 <ComboBox x:Name="DestinationFontCombo"
-                          Height="32"
-                          FontSize="12.5"
+                          Height="28"
+                          FontSize="12"
                           IsEditable="True"
                           SelectionChanged="DestinationFontCombo_SelectionChanged"
                           LostFocus="DestinationFontCombo_LostFocus" />
               </StackPanel>
             </Grid>
 
-            <!-- Missing font guidance bar (shown only if destination font is not installed) -->
-            <Border x:Name="MissingFontBanner"
-                    Grid.Row="1"
-                    Visibility="Collapsed"
-                    Background="{DynamicResource ModalWarningBg}"
-                    BorderBrush="{DynamicResource ModalBorder}"
-                    BorderThickness="1"
-                    CornerRadius="6"
-                    Padding="10,6"
-                    Margin="0,8,0,0">
-              <TextBlock x:Name="MissingFontText"
-                         FontSize="11.5"
-                         TextWrapping="Wrap"
-                         Foreground="{DynamicResource ModalWarningFg}" />
-            </Border>
-          </Grid>
-        </Border>
+            <!-- Compact selection bar -->
+            <Grid Grid.Row="1" Margin="0,8,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
 
-        <!-- ROW 2: CORELDRAW SELECTION STRIP -->
-        <Border Grid.Row="2"
-                Background="{DynamicResource ModalWindowBg}"
-                BorderBrush="{DynamicResource ModalBorder}"
-                BorderThickness="0,0,0,1"
-                Padding="18,8">
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <TextBlock x:Name="CorelSelectionStatusText"
-                       Grid.Column="0"
-                       Text="Click 'Load Selected Text' to read selected CorelDRAW text object(s)."
-                       FontSize="12"
-                       Foreground="{DynamicResource ModalTextSecondary}"
-                       VerticalAlignment="Center"
-                       TextTrimming="CharacterEllipsis" />
-
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
-              <CheckBox x:Name="PreviewDestinationFontCheck"
-                        Content="Preview in target font"
-                        IsChecked="True"
-                        VerticalAlignment="Center"
-                        Margin="0,0,12,0"
-                        FontSize="11.5"
-                        Foreground="{DynamicResource ModalTextSecondary}"
-                        Checked="PreviewFontCheck_Changed"
-                        Unchecked="PreviewFontCheck_Changed" />
-              <Button Content="Load Selected Text"
+              <Button Grid.Column="0"
+                      Content="Load Selection"
                       Style="{StaticResource ModalSecondaryButton}"
-                      Padding="11,5"
-                      FontSize="12"
+                      Height="26"
+                      Padding="10,2"
+                      Margin="0,0,10,0"
                       Click="LoadSelectedButton_Click" />
-            </StackPanel>
+
+              <TextBlock x:Name="CorelSelectionStatusText"
+                         Grid.Column="1"
+                         Text="Type in English/Hindi or load selected CorelDRAW text."
+                         FontSize="11.5"
+                         Foreground="{DynamicResource ModalTextSecondary}"
+                         VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis" />
+            </Grid>
           </Grid>
         </Border>
 
-        <!-- ROW 3: INPUT & OUTPUT MULTILINE WORKSPACE -->
-        <Grid Grid.Row="3" Margin="18,12,18,10">
+        <!-- ROW 2: CLEAN SIDE-BY-SIDE INPUT & OUTPUT -->
+        <Grid Grid.Row="2" Margin="12,10,12,8">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="10" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
 
-          <!-- Left: Input Text -->
+          <!-- Input -->
           <Grid Grid.Column="0">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
-              <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-
-            <Grid Grid.Row="0" Margin="2,0,2,5">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <TextBlock Text="INPUT TEXT"
-                         FontSize="11"
-                         FontWeight="SemiBold"
-                         Foreground="{DynamicResource ModalTextSecondary}" />
-              <TextBlock x:Name="InputStatsText"
-                         Grid.Column="1"
-                         Text="0 chars"
-                         FontSize="11"
-                         Foreground="{DynamicResource ModalTextMuted}" />
-            </Grid>
-
+            <TextBlock Grid.Row="0"
+                       Text="Input"
+                       FontSize="11.5"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource ModalTextSecondary}"
+                       Margin="1,0,0,4" />
             <TextBox x:Name="InputTextBox"
                      Grid.Row="1"
                      AcceptsReturn="True"
                      AcceptsTab="True"
                      TextWrapping="Wrap"
                      VerticalScrollBarVisibility="Auto"
-                     Padding="10,8"
-                     FontSize="15"
+                     Padding="8,7"
+                     FontSize="14.5"
                      Background="{DynamicResource ModalCardBg}"
                      Foreground="{DynamicResource ModalTextPrimary}"
                      BorderBrush="{DynamicResource ModalCardBorder}"
                      BorderThickness="1"
                      TextChanged="InputTextBox_TextChanged" />
-
-            <TextBlock x:Name="AutoDetectStatusText"
-                       Grid.Row="2"
-                       Margin="2,5,2,0"
-                       FontSize="11"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource ModalTextMuted}"
-                       Text="Paste Hindi text or load selected CorelDRAW text objects." />
           </Grid>
 
-          <!-- Right: Output Text -->
+          <!-- Output -->
           <Grid Grid.Column="2">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
-              <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-
-            <Grid Grid.Row="0" Margin="2,0,2,5">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <TextBlock Text="OUTPUT TEXT (CONVERTED)"
-                         FontSize="11"
-                         FontWeight="SemiBold"
-                         Foreground="{DynamicResource ModalTextSecondary}" />
-              <TextBlock x:Name="OutputStatsText"
-                         Grid.Column="1"
-                         Text="0 chars"
-                         FontSize="11"
-                         Foreground="{DynamicResource ModalTextMuted}" />
-            </Grid>
-
+            <TextBlock Grid.Row="0"
+                       Text="Output"
+                       FontSize="11.5"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource ModalTextSecondary}"
+                       Margin="1,0,0,4" />
             <TextBox x:Name="OutputTextBox"
                      Grid.Row="1"
                      AcceptsReturn="True"
                      TextWrapping="Wrap"
                      VerticalScrollBarVisibility="Auto"
-                     IsReadOnly="False"
-                     Padding="10,8"
-                     FontSize="15"
+                     Padding="8,7"
+                     FontSize="14.5"
                      Background="{DynamicResource ModalCardBg}"
                      Foreground="{DynamicResource ModalTextPrimary}"
                      BorderBrush="{DynamicResource ModalCardBorder}"
                      BorderThickness="1" />
-
-            <TextBlock x:Name="OutputFontHintText"
-                       Grid.Row="2"
-                       Margin="2,5,2,0"
-                       FontSize="11"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource ModalTextMuted}"
-                       Text="Converted output preserves spaces, line breaks, and punctuation." />
           </Grid>
         </Grid>
 
-        <!-- ROW 4: LOSS-AWARE CONVERSION REPORT BANNER -->
-        <Border x:Name="ReportBanner"
-                Grid.Row="4"
-                Visibility="Collapsed"
-                Margin="18,0,18,10"
-                Padding="12,8"
-                CornerRadius="8"
-                BorderThickness="1"
+        <!-- ROW 3: COMPACT 1-LINE STATUS BAR -->
+        <Border Grid.Row="3"
+                Background="{DynamicResource ModalSubtleBg}"
                 BorderBrush="{DynamicResource ModalBorder}"
-                Background="{DynamicResource ModalSubtleBg}">
-          <StackPanel>
-            <TextBlock x:Name="ReportHeadlineText"
-                       FontSize="12"
-                       FontWeight="SemiBold"
-                       Foreground="{DynamicResource ModalTextPrimary}" />
-            <TextBlock x:Name="ReportDetailsText"
-                       FontSize="11.5"
-                       Margin="0,2,0,0"
-                       TextWrapping="Wrap"
-                       Foreground="{DynamicResource ModalTextSecondary}" />
-          </StackPanel>
+                BorderThickness="0,1,0,0"
+                Padding="12,5">
+          <TextBlock x:Name="StatusLineText"
+                     Text="Ready — select 'English (Type in Hindi)' to type e.g. 'namaste bharat'."
+                     FontSize="11.5"
+                     TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource ModalTextSecondary}" />
         </Border>
 
-        <!-- ROW 5: ACTION FOOTER -->
-        <Border Grid.Row="5"
+        <!-- ROW 4: CLEAN ACTION FOOTER -->
+        <Border Grid.Row="4"
                 Background="{DynamicResource ModalFooterBg}"
                 BorderBrush="{DynamicResource ModalBorder}"
                 BorderThickness="0,1,0,0"
-                CornerRadius="0,0,12,12"
-                Padding="18,12">
+                CornerRadius="0,0,4,4"
+                Padding="12,8">
           <Grid>
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" />
@@ -368,38 +259,39 @@
               <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <!-- Left utility actions -->
             <StackPanel Grid.Column="0" Orientation="Horizontal">
               <Button Content="Clear"
                       Style="{StaticResource ModalSecondaryButton}"
-                      MinWidth="68"
-                      Margin="0,0,8,0"
+                      MinWidth="60"
+                      Margin="0,0,6,0"
                       Click="ClearButton_Click" />
-              <Button Content="Copy Output"
+              <Button Content="Copy"
                       Style="{StaticResource ModalSecondaryButton}"
-                      Margin="0,0,8,0"
+                      MinWidth="62"
+                      Margin="0,0,6,0"
                       Click="CopyOutputButton_Click" />
               <Button x:Name="UndoCorelButton"
                       Content="Undo"
                       Style="{StaticResource ModalSecondaryButton}"
-                      MinWidth="68"
+                      MinWidth="60"
                       IsEnabled="False"
-                      ToolTip="Undo last conversion applied to CorelDRAW"
+                      ToolTip="Undo last conversion applied in CorelDRAW"
                       Click="UndoButton_Click" />
             </StackPanel>
 
-            <!-- Right primary actions -->
             <StackPanel Grid.Column="2" Orientation="Horizontal">
-              <Button x:Name="ApplyToCorelButton"
-                      Content="Apply to Selected CorelDRAW Text"
-                      Style="{StaticResource ModalSecondaryButton}"
-                      Margin="0,0,8,0"
-                      Click="ApplyToCorelButton_Click" />
               <Button x:Name="ConvertButton"
                       Content="Convert"
-                      Style="{StaticResource ModalPrimaryButton}"
-                      IsDefault="True"
+                      Style="{StaticResource ModalSecondaryButton}"
+                      MinWidth="78"
+                      Margin="0,0,6,0"
                       Click="ConvertButton_Click" />
+              <Button x:Name="ApplyToCorelButton"
+                      Content="Apply to Selection"
+                      Style="{StaticResource ModalPrimaryButton}"
+                      MinWidth="128"
+                      IsDefault="True"
+                      Click="ApplyToCorelButton_Click" />
             </StackPanel>
           </Grid>
         </Border>
