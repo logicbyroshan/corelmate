@@ -16,6 +16,14 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 23) - Kev `/v1/systemone` Wire Alignment & Local `Start-DecisionAI.ps1` Script
+
+- **Exact `jaredpalmer/kev` `/v1/systemone` Request & Response Alignment (`SystemOneSchema`)**:
+  - Updated `noul` questions to use `criteria: { "true": ..., "false": ... }` matching `kev.api.Noul`.
+  - Added scalar `"noul": <float>` response parsing alongside winning option `"probabilities[choice]"` extraction so 13-class tag predictions remain calibrated and cleanly recognized.
+- **Local Decision AI Server Helper (`scripts/Start-DecisionAI.ps1`)**:
+  - Added standalone script to bootstrap and run `jaredpalmer/kev-0.8b` locally on CPU (`http://127.0.0.1:8000/v1/systemone`) under `%LOCALAPPDATA%\CorelMate\kev`.
+
 ## CorelMate 1.18.1 (Update 22) - Clean IDCard UI, Add Selected/Update, Always-Latest Scan & Key/Value Strict Guards
 
 - **Real-Sample Field Promotion + Strict Key & Uniqueness Guards (`IdCardTemplateAnalyzer`)**:

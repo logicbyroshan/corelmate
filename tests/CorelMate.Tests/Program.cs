@@ -574,14 +574,15 @@ try
 	}
 
 	var mockSysOneResponse = @"{
+		""model"": ""kev-latest"",
 		""answers"": {
-			""is_id_card"": { ""choice"": ""true"", ""probability"": 0.96 },
-			""photo_frame_id"": { ""choice"": ""id_301"", ""probability"": 0.94 },
-			""role_310"": { ""choice"": ""static_header_or_footer"", ""probability"": 0.98 },
-			""role_311"": { ""choice"": ""dynamic_value"", ""probability"": 0.93 },
-			""tag_311"": { ""choice"": ""name"", ""probability"": 0.91 },
-			""role_312"": { ""choice"": ""dynamic_value"", ""probability"": 0.89 },
-			""tag_312"": { ""choice"": ""designation"", ""probability"": 0.88 }
+			""is_id_card"": { ""type"": ""noul"", ""noul"": 0.96 },
+			""photo_frame_id"": { ""type"": ""choice"", ""choice"": ""id_301"", ""confidence"": 0.91, ""probabilities"": { ""id_301"": 0.94, ""none"": 0.06 } },
+			""role_310"": { ""type"": ""choice"", ""choice"": ""static_header_or_footer"", ""confidence"": 0.97, ""probabilities"": { ""static_header_or_footer"": 0.98 } },
+			""role_311"": { ""type"": ""choice"", ""choice"": ""dynamic_value"", ""confidence"": 0.90, ""probabilities"": { ""dynamic_value"": 0.93 } },
+			""tag_311"": { ""type"": ""choice"", ""choice"": ""name"", ""confidence"": 0.35, ""probabilities"": { ""name"": 0.42 } },
+			""role_312"": { ""type"": ""choice"", ""choice"": ""dynamic_value"", ""confidence"": 0.85, ""probabilities"": { ""dynamic_value"": 0.89 } },
+			""tag_312"": { ""type"": ""choice"", ""choice"": ""designation"", ""confidence"": 0.84, ""probabilities"": { ""designation"": 0.88 } }
 		}
 	}";
 	var parsedDecisions = SystemOneSchema.ParseResponseDecisions(mockSysOneResponse);

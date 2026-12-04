@@ -51,6 +51,10 @@ public static class SystemOneSchema
         "\"(?:probability|confidence|score)\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
+    private static readonly Regex NoulNumericRegex = new Regex(
+        "\"noul\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
     private static readonly Regex NumericEntryRegex = new Regex(
         "\"([^\"]+)\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
@@ -126,7 +130,7 @@ public static class SystemOneSchema
             "    \"is_id_card\": {\n" +
             "      \"type\": \"noul\",\n" +
             "      \"instructions\": \"Does state represent an ID card or badge layout meant for person records?\",\n" +
-            "      \"noul\": { \"true\": \"Yes, this is an ID card design\", \"false\": \"No, this is another type of document\" }\n" +
+            "      \"criteria\": { \"true\": \"Yes, this is an ID card design\", \"false\": \"No, this is another type of document\" }\n" +
             "    }");
 
         if (candidateGraphics.Count > 0)
@@ -228,6 +232,16 @@ public static class SystemOneSchema
                 continue;
             }
 
+            var noulNumMatch = NoulNumericRegex.Match(rawVal);
+            if (noulNumMatch.Success &&
+                double.TryParse(noulNumMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var pTrue))
+            {
+                entry.SelectedOption = pTrue >= 0.5 ? "true" : "false";
+                entry.Probability = pTrue >= 0.5 ? pTrue : 1.0 - pTrue;
+                map[qId] = entry;
+                continue;
+            }
+
             var ansMatch = StringAnswerFieldRegex.Match(rawVal);
             if (ansMatch.Success)
             {
@@ -236,8 +250,28 @@ public static class SystemOneSchema
                     : ansMatch.Groups[1].Value;
             }
 
+            // Prefer the winning option's explicit probability in "probabilities": { ... } if present
+            double? winnerProb = null;
+            if (!string.IsNullOrEmpty(entry.SelectedOption))
+            {
+                var optProbMatch = Regex.Match(
+                    rawVal,
+                    $"\"{Regex.Escape(entry.SelectedOption)}\"\\s*:\\s*([0-9]+(?:\\.[0-9]+)?)",
+                    RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+                if (optProbMatch.Success &&
+                    double.TryParse(optProbMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var opVal) &&
+                    opVal <= 1.0001)
+                {
+                    winnerProb = opVal;
+                }
+            }
+
             var probMatch = ProbabilityFieldRegex.Match(rawVal);
-            if (probMatch.Success &&
+            if (winnerProb.HasValue)
+            {
+                entry.Probability = winnerProb.Value;
+            }
+            else if (probMatch.Success &&
                 double.TryParse(probMatch.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsedProb))
             {
                 entry.Probability = parsedProb;
@@ -364,7 +398,7 @@ public static class SystemOneSchema
 
                 if (newRole == IdCardItemRole.DynamicValue &&
                     decisions.TryGetValue($"tag_{item.ShapeStaticId}", out var tagDecision) &&
-                    tagDecision.Probability >= minConfidenceThreshold &&
+                    tagDecision.Probability >= Math.Min(0.32, minConfidenceThreshold) &&
                     !string.Equals(tagDecision.SelectedOption, "other", StringComparison.OrdinalIgnoreCase))
                 {
                     var mappedPlaceholder = IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel(
