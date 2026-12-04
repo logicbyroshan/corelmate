@@ -55,7 +55,7 @@ When the user clicks **`Send to PrintFlow`** inside the CorelMate **`IDCard`** D
       {
         "id": "field_1",
         "key": "name",
-        "placeholder": "<<Name>>",
+        "placeholder": "@Name",
         "label": "Name",
         "xMm": 6.00,
         "yMm": 49.00,

@@ -16,6 +16,15 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 25) - `@Tag` Placeholders & Select-First `+ Add Field` UX
+
+- **`@Tag` Placeholder Format (`IdCardTemplateAnalyzer`, `IdCardDockerPanel`, `IdCardConfirmWindow`, `CorelDrawDockerBridge`, `docs/PRINTFLOW_API.md`)**:
+  - Replaced `<<Name>>` / `<<...>>` placeholder syntax with concise `@Name` / `@DOB` / `@Photo` / `@CustomField` tags across analysis, Docker mapping rows, confirmation dialogs, PDF placeholder text, and PrintFlow v2.0 JSON.
+  - Added direct designer `@Tag` and `#Tag` recognition on CorelDRAW canvas text objects (e.g. `@Name`, `#FatherName`, `ROLL NO : @RollNo`) while guarding email addresses (`info@school.com`) from false dynamic detection.
+  - Added `IdCardTemplateAnalyzer.FormatTagToken(...)` and `InferTagForManualSelection(...)` helpers so typing `Name`, `@Name`, or `#RollNo` normalizes cleanly to `@Tag`.
+- **Select-First `+ Add Field` Workflow (`IdCardDockerPanel`, `CorelDrawDockerBridge`)**:
+  - Updated `+ Add Sel` to **`+ Add Field`**, requiring text/shape selection on the CorelDRAW canvas first, highlighting newly added/promoted items in the list, focusing `PlaceholderTagTextBox` with text selected, and binding `Enter` directly to `Update`.
+
 ## CorelMate 1.18.1 (Update 24) - Protect High-Confidence Deterministic Matches from Low-Confidence AI Overrides
 
 - **Hybrid Decision AI Safety Guard (`SystemOneSchema.ApplyDecisionsToPlan`)**:

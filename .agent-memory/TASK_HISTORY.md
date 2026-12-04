@@ -526,3 +526,21 @@ What changed:
 Testing performed: Release build, full `CorelMate.Tests` + `HindiConverterTests`, and local installation via `Install-Dev.ps1`.
 
 Follow-up: Re-run `Install-Dev.ps1` with CorelDRAW closed if running CorelDRAW held DLL/workspace locks, then merge via PR.
+
+## 2026-12-04: IDCard `@Tag` Placeholders & Select-First `+ Add Field` Workflow
+
+Task: Replace `<<...>>` placeholder syntax with `@Tag` (`@Name`, `@DOB`, `@Photo`, `@CustomField`) and enforce select-first custom field creation (`select text/shape on CorelDRAW design -> click + Add Field`).
+
+Reason: User requested cleaner `@`/`#` placeholder naming on designs and mapping fields, plus an unmistakable flow where selecting an object in CorelDRAW first lets `+ Add Field` promote/tag it immediately.
+
+Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `src/CorelMate.UI/IdCardConfirmWindow.xaml.cs`, `docs/PRINTFLOW_API.md`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+- Replaced `<<...>>` defaults and regex outputs in `IdCardTemplateAnalyzer` with `@Name`, `@DOB`, `@Photo`, `@Field` and added `@Tag` / `#Tag` recognition on CorelDRAW canvas text (e.g. `@Name`, `#FatherName`, `ROLL NO : @RollNo`) with negative lookbehind guarding email addresses (`info@school.com`).
+- Added `IdCardTemplateAnalyzer.FormatTagToken` and `InferTagForManualSelection` helpers.
+- Updated `CorelDrawDockerBridge`, `IdCardConfirmWindow`, `IdCardDockerPanel`, and `PRINTFLOW_API.md` to `@Tag` formatting, renamed `+ Add Sel` to `+ Add Field` with clear select-first messaging, auto-focused `PlaceholderTagTextBox`, and added Enter key handler to trigger `Update`.
+- Updated existing ID Card test assertions in `tests/CorelMate.Tests/Program.cs` to `@Tag` format and added case #18 verifying `@`/`#` tag parsing and manual selection inference.
+
+Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests`, STA WPF instantiation smoke test (`IdCardDockerPanel`, `IdCardConfirmWindow`), and `scripts\Install-Dev.ps1`.
+
+Follow-up: Merge through GitHub PR workflow to `main`.

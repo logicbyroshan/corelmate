@@ -447,12 +447,12 @@ try
 	if (!jainamPlan.IsIdCardDetected || !jainamPlan.PhotoSlot.Found || jainamPlan.PhotoSlot.ShapeStaticId != 2 ||
 		!jainamPlan.PhotoSlot.SampleContentShapeIds.Contains(3) ||
 		jainamPlan.DynamicFields.Count != 6 ||
-		jainamPlan.DynamicFields[0].Placeholder != "<<Name>>" ||
-		jainamPlan.DynamicFields[1].Placeholder != "<<Designation>>" ||
-		jainamPlan.DynamicFields[2].Placeholder != "<<DOB>>" ||
-		jainamPlan.DynamicFields[3].Placeholder != "<<FatherHusbandName>>" ||
-		jainamPlan.DynamicFields[4].Placeholder != "<<BloodGroup>>" ||
-		jainamPlan.DynamicFields[5].Placeholder != "<<Address>>" ||
+		jainamPlan.DynamicFields[0].Placeholder != "@Name" ||
+		jainamPlan.DynamicFields[1].Placeholder != "@Designation" ||
+		jainamPlan.DynamicFields[2].Placeholder != "@DOB" ||
+		jainamPlan.DynamicFields[3].Placeholder != "@FatherHusbandName" ||
+		jainamPlan.DynamicFields[4].Placeholder != "@BloodGroup" ||
+		jainamPlan.DynamicFields[5].Placeholder != "@Address" ||
 		!jainamPlan.DynamicFields[5].MultiLine ||
 		!jainamPlan.StaticElements.Exists(s => s.ShapeStaticId == 23))
 	{
@@ -487,12 +487,12 @@ try
 	var mananPlan = IdCardTemplateAnalyzer.AnalyzePage(mananInput);
 	if (!mananPlan.IsIdCardDetected || !mananPlan.PhotoSlot.Found || mananPlan.PhotoSlot.ShapeStaticId != 2 || mananPlan.PhotoSlot.ShapeType != "ellipse" ||
 		mananPlan.DynamicFields.Count != 6 ||
-		mananPlan.DynamicFields[0].Placeholder != "<<Name>>" ||
-		mananPlan.DynamicFields[1].Placeholder != "<<Designation>>" ||
-		mananPlan.DynamicFields[2].Placeholder != "<<DOB>>" ||
-		mananPlan.DynamicFields[3].Placeholder != "<<DOJ>>" ||
-		mananPlan.DynamicFields[4].Placeholder != "<<FatherHusbandName>>" ||
-		mananPlan.DynamicFields[5].Placeholder != "<<Mobile>>" ||
+		mananPlan.DynamicFields[0].Placeholder != "@Name" ||
+		mananPlan.DynamicFields[1].Placeholder != "@Designation" ||
+		mananPlan.DynamicFields[2].Placeholder != "@DOB" ||
+		mananPlan.DynamicFields[3].Placeholder != "@DOJ" ||
+		mananPlan.DynamicFields[4].Placeholder != "@FatherHusbandName" ||
+		mananPlan.DynamicFields[5].Placeholder != "@Mobile" ||
 		!mananPlan.DynamicFields[5].MultiLine)
 	{
 		throw new InvalidOperationException("IdCardTemplateAnalyzer failed on stacked Key-over-Value Manan-style ID Card template.");
@@ -504,13 +504,13 @@ try
 	compositeInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 2, Text = "DOB : XX-XX-XXXX\rBLOOD GR. : XXXXX", Font = "Calibri", SizePt = 8.5, XMm = 30, YMm = 22, WidthMm = 48, HeightMm = 12 });
 	var compPlan = IdCardTemplateAnalyzer.AnalyzePage(compositeInput);
 	if (!compPlan.IsIdCardDetected || compPlan.PhotoSlot.ShapeType != "roundedRectangle" || compPlan.PhotoSlot.CornerRadiusMm != 2.5 ||
-		compPlan.DynamicFields.Count != 2 || !compPlan.DynamicFields[0].IsInlineKeyValuePart || compPlan.DynamicFields[0].Placeholder != "<<DOB>>" || compPlan.DynamicFields[1].Placeholder != "<<BloodGroup>>")
+		compPlan.DynamicFields.Count != 2 || !compPlan.DynamicFields[0].IsInlineKeyValuePart || compPlan.DynamicFields[0].Placeholder != "@DOB" || compPlan.DynamicFields[1].Placeholder != "@BloodGroup")
 	{
 		throw new InvalidOperationException("IdCardTemplateAnalyzer failed on inline composite key:value lines or roundedRectangle PowerClip.");
 	}
 
 	var printFlowJson = IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(compPlan);
-	if (!printFlowJson.Contains("\"schemaVersion\": \"2.0\"") || !printFlowJson.Contains("\"shapeType\": \"roundedRectangle\"") || !printFlowJson.Contains("\"placeholder\": \"<<DOB>>\""))
+	if (!printFlowJson.Contains("\"schemaVersion\": \"2.0\"") || !printFlowJson.Contains("\"shapeType\": \"roundedRectangle\"") || !printFlowJson.Contains("\"placeholder\": \"@DOB\""))
 	{
 		throw new InvalidOperationException("PrintFlow v2.0 JSON output validation failed.");
 	}
@@ -548,7 +548,7 @@ try
 	if (!groupedPlan.PhotoSlot.Found || groupedPlan.PhotoSlot.ShapeStaticId != 101 ||
 		groupedPlan.PhotoSlot.SampleContentShapeIds.Contains(100) ||
 		!groupedPlan.PhotoSlot.SampleContentShapeIds.Contains(102) ||
-		groupedPlan.DynamicFields.Count != 1 || groupedPlan.DynamicFields[0].Placeholder != "<<Name>>")
+		groupedPlan.DynamicFields.Count != 1 || groupedPlan.DynamicFields[0].Placeholder != "@Name")
 	{
 		throw new InvalidOperationException("Grouped photo ancestor exclusion or STAFF banner guard failed.");
 	}
@@ -588,8 +588,8 @@ try
 	var parsedDecisions = SystemOneSchema.ParseResponseDecisions(mockSysOneResponse);
 	var aiUpdated = SystemOneSchema.ApplyDecisionsToPlan(realTextCardInput, initialRealPlan, parsedDecisions);
 	if (aiUpdated < 2 || initialRealPlan.DynamicFields.Count != 2 ||
-		!initialRealPlan.DynamicFields.Exists(f => f.Placeholder == "<<Name>>" && f.ShapeStaticId == 311) ||
-		!initialRealPlan.DynamicFields.Exists(f => f.Placeholder == "<<Designation>>" && f.ShapeStaticId == 312))
+		!initialRealPlan.DynamicFields.Exists(f => f.Placeholder == "@Name" && f.ShapeStaticId == 311) ||
+		!initialRealPlan.DynamicFields.Exists(f => f.Placeholder == "@Designation" && f.ShapeStaticId == 312))
 	{
 		throw new InvalidOperationException("SystemOne decision application failed to promote real sample text fields.");
 	}
@@ -617,11 +617,11 @@ try
 	var samplePlan = IdCardTemplateAnalyzer.AnalyzePage(sampleCardInput);
 	if (samplePlan.DynamicFields.Count != 5 ||
 		samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 410 || f.ShapeStaticId == 412 || f.ShapeStaticId == 414 || f.ShapeStaticId == 416 || f.ShapeStaticId == 418) ||
-		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 411 && f.Placeholder == "<<Name>>") ||
-		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 413 && f.Placeholder == "<<Designation>>") ||
-		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 415 && f.Placeholder == "<<DOB>>") ||
-		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 417 && f.Placeholder == "<<BloodGroup>>") ||
-		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 419 && f.Placeholder == "<<Mobile>>"))
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 411 && f.Placeholder == "@Name") ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 413 && f.Placeholder == "@Designation") ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 415 && f.Placeholder == "@DOB") ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 417 && f.Placeholder == "@BloodGroup") ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 419 && f.Placeholder == "@Mobile"))
 	{
 		throw new InvalidOperationException("Real-sample field promotion or Key-never-Value protection failed.");
 	}
@@ -634,9 +634,39 @@ try
 		}
 	}";
 	SystemOneSchema.ApplyDecisionsToPlan(sampleCardInput, samplePlan, SystemOneSchema.ParseResponseDecisions(lowConfidenceNoise));
-	if (!samplePlan.IsIdCardDetected || !samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 415 && f.Placeholder == "<<DOB>>"))
+	if (!samplePlan.IsIdCardDetected || !samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 415 && f.Placeholder == "@DOB"))
 	{
 		throw new InvalidOperationException("Low-confidence AI response should not overturn deterministic ID card or DOB match.");
+	}
+
+	// 18. Explicit @Tag / #Tag syntax & manual selection inference tests
+	var prefixTagInput = new IdCardPageAnalysisInput
+	{
+		DocumentName = "ExplicitPrefixCard",
+		PageIndex = 1,
+		PageWidthMm = 54.0,
+		PageHeightMm = 86.0
+	};
+	prefixTagInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 501, ShapeType = "rectangle", XMm = 17, YMm = 20, WidthMm = 20, HeightMm = 24, HasOutline = true });
+	prefixTagInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 510, Text = "@Name", XMm = 6, YMm = 47, WidthMm = 40, HeightMm = 4 });
+	prefixTagInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 511, Text = "#FatherName", XMm = 6, YMm = 54, WidthMm = 40, HeightMm = 3.5 });
+	prefixTagInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 512, Text = "ROLL NO : @RollNo", XMm = 6, YMm = 60, WidthMm = 40, HeightMm = 3.5 });
+	prefixTagInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 513, Text = "EMAIL : info@school.com", XMm = 6, YMm = 78, WidthMm = 40, HeightMm = 3.5 });
+
+	var prefixPlan = IdCardTemplateAnalyzer.AnalyzePage(prefixTagInput);
+	var manualRollTag = IdCardTemplateAnalyzer.InferTagForManualSelection(string.Empty, "#RollNo", out var manualRollKey, out _);
+	var manualCustomTag = IdCardTemplateAnalyzer.InferTagForManualSelection(string.Empty, "Rohan Verma", out var manualCustomKey, out _);
+	if (prefixPlan.DynamicFields.Count != 3 ||
+		!prefixPlan.DynamicFields.Exists(f => f.ShapeStaticId == 510 && f.Placeholder == "@Name") ||
+		!prefixPlan.DynamicFields.Exists(f => f.ShapeStaticId == 511 && f.Placeholder == "@FatherName" && f.Key == "father_name") ||
+		!prefixPlan.DynamicFields.Exists(f => f.ShapeStaticId == 512 && f.Placeholder == "@IdNumber") ||
+		prefixPlan.DynamicFields.Exists(f => f.ShapeStaticId == 513) ||
+		IdCardTemplateAnalyzer.FormatTagToken("Name") != "@Name" ||
+		IdCardTemplateAnalyzer.FormatTagToken("#dob") != "@Dob" ||
+		manualRollTag != "@RollNo" || manualRollKey != "roll_no" ||
+		manualCustomTag != "@CustomField" || manualCustomKey != "custom_field")
+	{
+		throw new InvalidOperationException("Explicit @Tag / #Tag recognition or manual selection tag inference failed.");
 	}
 }
 finally

@@ -181,7 +181,7 @@ public sealed class IdCardTemplatePlan
 public static class IdCardTemplateAnalyzer
 {
     private static readonly Regex FillerMaskRegex = new Regex(
-        "^(?:[Xx\\*#\\?\\._-]{3,}|[Xx\\?]{2}[-/][Xx\\?]{2}[-/][Xx\\?]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4}|(?:\\+?91[\\s-]?)?[Xx90\\*#-]{3,}(?:[\\s-/]+[Xx0-9\\*#-]{2,})*|0{4,}|<<[^>]+>>|\\{\\{[^}]+\\}\\}|\\[[^\\]]+\\]|\\s+)$",
+        "^(?:[Xx\\*#\\?\\._-]{3,}|[Xx\\?]{2}[-/][Xx\\?]{2}[-/][Xx\\?]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4}|(?:\\+?91[\\s-]?)?[Xx90\\*#-]{3,}(?:[\\s-/]+[Xx0-9\\*#-]{2,})*|0{4,}|[@#]\\s*[A-Za-z][A-Za-z0-9_ ]{0,32}|<<[^>]+>>|\\{\\{[^}]+\\}\\}|\\[[^\\]]+\\]|\\s+)$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex InlineColonLineRegex = new Regex(
@@ -189,7 +189,7 @@ public static class IdCardTemplateAnalyzer
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex InlineMaskContentRegex = new Regex(
-        "(?:[Xx]{3,}|_{3,}|[Xx]{2}[-/][Xx]{2}[-/][Xx]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4}|<<[^>]+>>|\\{\\{[^}]+\\}\\}|\\[[^\\]]+\\])",
+        "(?:[Xx]{3,}|_{3,}|[Xx]{2}[-/][Xx]{2}[-/][Xx]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4}|(?<![A-Za-z0-9._%+-])[@#][A-Za-z][A-Za-z0-9_]*|<<[^>]+>>|\\{\\{[^}]+\\}\\}|\\[[^\\]]+\\])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly HashSet<string> StandaloneDynamicKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -382,7 +382,7 @@ public static class IdCardTemplateAnalyzer
                 ShapeName = "Photo Frame",
                 Role = IdCardItemRole.PhotoFrame,
                 Key = "photo",
-                Placeholder = "<<Photo>>",
+                Placeholder = "@Photo",
                 Label = plan.PhotoSlot.ShapeType,
                 ValueType = "image",
                 PairingMode = plan.PhotoSlot.HasPowerClip ? "powerclip_frame" : "box_frame",
@@ -474,104 +474,104 @@ public static class IdCardTemplateAnalyzer
         {
             canonicalKey = "dob";
             valueType = "date";
-            return "<<DOB>>";
+            return "@DOB";
         }
         if (ContainsAny(upper, "DATE OF JOINING", "D O J", "DOJ", "JOINING"))
         {
             canonicalKey = "doj";
             valueType = "date";
-            return "<<DOJ>>";
+            return "@DOJ";
         }
         if (ContainsAny(upper, "VALID UPTO", "VALIDITY", "EXPIRY", "ISSUE DATE"))
         {
             canonicalKey = "valid_upto";
             valueType = "date";
-            return "<<ValidUpto>>";
+            return "@ValidUpto";
         }
         if (ContainsAny(upper, "FATHER", "HUS", "GUARDIAN", "S/O", "D/O", "W/O"))
         {
             canonicalKey = "father_husband_name";
             valueType = "text";
-            return "<<FatherHusbandName>>";
+            return "@FatherHusbandName";
         }
         if (ContainsAny(upper, "MOTHER"))
         {
             canonicalKey = "mother_name";
             valueType = "text";
-            return "<<MotherName>>";
+            return "@MotherName";
         }
         if (ContainsAny(upper, "BLOOD", "B G", "BG"))
         {
             canonicalKey = "blood_group";
             valueType = "blood_group";
-            return "<<BloodGroup>>";
+            return "@BloodGroup";
         }
         if (ContainsAny(upper, "EMERG"))
         {
             canonicalKey = "emergency_contact";
             valueType = "phone";
-            return "<<EmergencyContact>>";
+            return "@EmergencyContact";
         }
         if (ContainsAny(upper, "MOBILE", "MOB", "PHONE", "CONTACT", "CELL", "WHATSAPP", "TEL"))
         {
             canonicalKey = "mobile";
             valueType = "phone";
-            return "<<Mobile>>";
+            return "@Mobile";
         }
         if (ContainsAny(upper, "ADDRESS", "ADD", "RESIDENCE", "LOCATION"))
         {
             canonicalKey = "address";
             valueType = "address";
-            return "<<Address>>";
+            return "@Address";
         }
         if (ContainsAny(upper, "DESIGNATION", "POST", "ROLE", "JOB TITLE"))
         {
             canonicalKey = "designation";
             valueType = "text";
-            return "<<Designation>>";
+            return "@Designation";
         }
         if (ContainsAny(upper, "DEPARTMENT", "DEPT", "BRANCH", "STREAM"))
         {
             canonicalKey = "department";
             valueType = "text";
-            return "<<Department>>";
+            return "@Department";
         }
         if (ContainsAny(upper, "CLASS", "STANDARD", "STD", "GRADE", "SECTION"))
         {
             canonicalKey = "class_section";
             valueType = "text";
-            return "<<Class>>";
+            return "@Class";
         }
         if (ContainsAny(upper, "ROLL", "ADMISSION", "EMP ID", "EMP CODE", "STAFF ID", "ID NO", "CARD NO", "REG NO", "SR NO"))
         {
             canonicalKey = "id_number";
             valueType = "text";
-            return "<<IdNumber>>";
+            return "@IdNumber";
         }
         if (ContainsAny(upper, "EMAIL", "MAIL"))
         {
             canonicalKey = "email";
             valueType = "email";
-            return "<<Email>>";
+            return "@Email";
         }
         if (ContainsAny(upper, "NAME"))
         {
             canonicalKey = "name";
             valueType = "text";
-            return "<<Name>>";
+            return "@Name";
         }
 
-        // Custom unknown key -> sanitize cleanly into snake_case & PascalCase tag
+        // Custom unknown key -> sanitize cleanly into snake_case & @PascalCase tag
         var words = upper.Split(new[] { ' ', '/' }, StringSplitOptions.RemoveEmptyEntries);
         if (words.Length == 0)
         {
             canonicalKey = "field";
             valueType = "text";
-            return "<<Field>>";
+            return "@Field";
         }
 
         var keySb = new StringBuilder();
-        var tagSb = new StringBuilder("<<");
+        var tagSb = new StringBuilder("@");
         for (var i = 0; i < words.Length && i < 4; i++)
         {
             var w = words[i].ToLowerInvariant();
@@ -580,10 +580,92 @@ public static class IdCardTemplateAnalyzer
             tagSb.Append(char.ToUpperInvariant(w[0]));
             if (w.Length > 1) tagSb.Append(w.Substring(1));
         }
-        tagSb.Append(">>");
         canonicalKey = keySb.ToString();
         valueType = "text";
         return tagSb.ToString();
+    }
+
+    /// <summary>
+    /// Formats a user-entered or inferred tag name into canonical <c>@TagName</c> form.
+    /// </summary>
+    public static string FormatTagToken(string? rawName)
+    {
+        var stripped = Regex.Replace(
+            (rawName ?? string.Empty).Trim(),
+            "^(?:[@#]+|<<|\\{\\{|\\[)+|(?:>>|\\}\\}|\\])+$",
+            string.Empty).Trim();
+        var cleaned = Regex.Replace(stripped, "[^A-Za-z0-9_\\s-]+", " ").Trim();
+        if (string.IsNullOrWhiteSpace(cleaned))
+        {
+            return "@Field";
+        }
+
+        var parts = cleaned.Split(new[] { ' ', '_', '-' }, StringSplitOptions.RemoveEmptyEntries);
+        var sb = new StringBuilder("@");
+        foreach (var part in parts)
+        {
+            sb.Append(char.ToUpperInvariant(part[0]));
+            if (part.Length > 1)
+            {
+                sb.Append(part.Substring(1));
+            }
+        }
+        return sb.Length > 1 ? sb.ToString() : "@Field";
+    }
+
+    /// <summary>
+    /// Infers a clean canonical <c>@Tag</c>, snake_case key, and value type when a user
+    /// manually selects a CorelDRAW text object and clicks <c>+ Add Field</c>.
+    /// </summary>
+    public static string InferTagForManualSelection(
+        string? shapeName,
+        string? text,
+        out string canonicalKey,
+        out string valueType)
+    {
+        var trimmedText = (text ?? string.Empty).Trim();
+        var explicitMatch = Regex.Match(
+            trimmedText,
+            "^(?:[@#]\\s*([A-Za-z][A-Za-z0-9_ ]{0,32})|(?:<<|\\{\\{|\\[)\\s*([^>\\}\\]]+?)\\s*(?:>>|\\}\\}|\\]))$");
+        if (explicitMatch.Success)
+        {
+            var isPrefix = explicitMatch.Groups[1].Success;
+            var inner = (isPrefix ? explicitMatch.Groups[1].Value : explicitMatch.Groups[2].Value).Trim();
+            var normalized = NormalizePlaceholderFromLabel(inner, out canonicalKey, out valueType);
+            if (!isPrefix)
+            {
+                return normalized;
+            }
+
+            var formatted = FormatTagToken(inner);
+            var snakeFromTag = Regex.Replace(formatted.TrimStart('@'), "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant();
+            if (!string.IsNullOrWhiteSpace(snakeFromTag))
+            {
+                canonicalKey = snakeFromTag;
+            }
+            return formatted;
+        }
+
+        if (!string.IsNullOrWhiteSpace(shapeName))
+        {
+            var fromName = NormalizePlaceholderFromLabel(shapeName!, out canonicalKey, out valueType);
+            if (canonicalKey != "field")
+            {
+                return fromName;
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(trimmedText) &&
+            !FillerMaskRegex.IsMatch(trimmedText) &&
+            trimmedText.IndexOf(':') < 0 &&
+            (IsKnownFieldKey(trimmedText) || StandaloneDynamicKeywords.Contains(CleanLabelText(trimmedText))))
+        {
+            return NormalizePlaceholderFromLabel(trimmedText, out canonicalKey, out valueType);
+        }
+
+        canonicalKey = "custom_field";
+        valueType = "text";
+        return "@CustomField";
     }
 
     public static string BuildPrintFlowTemplateJson(IdCardTemplatePlan plan)
@@ -963,14 +1045,29 @@ public static class IdCardTemplateAnalyzer
             ColorHex = ts.ColorHex
         };
 
-        // Handle explicit <<Placeholder>> written directly by designer
-        var explicitMatch = Regex.Match(rawText, "^(?:<<|\\{\\{|\\[)\\s*([^>\\}\\]]+?)\\s*(?:>>|\\}\\}|\\])$");
+        // Handle explicit @Tag, #Tag, or <<Placeholder>> written directly by designer
+        var explicitMatch = Regex.Match(
+            rawText,
+            "^(?:[@#]\\s*([A-Za-z][A-Za-z0-9_ ]{0,32})|(?:<<|\\{\\{|\\[)\\s*([^>\\}\\]]+?)\\s*(?:>>|\\}\\}|\\]))$");
         if (explicitMatch.Success)
         {
-            var inner = explicitMatch.Groups[1].Value.Trim();
-            item.Placeholder = NormalizePlaceholderFromLabel(inner, out var key, out var valType);
-            item.Key = key;
-            item.ValueType = valType;
+            var isPrefixTag = explicitMatch.Groups[1].Success;
+            var inner = (isPrefixTag ? explicitMatch.Groups[1].Value : explicitMatch.Groups[2].Value).Trim();
+            var normalizedTag = NormalizePlaceholderFromLabel(inner, out var key, out var valType);
+            if (isPrefixTag)
+            {
+                var formatted = FormatTagToken(inner);
+                item.Placeholder = formatted;
+                var snakeFromTag = Regex.Replace(formatted.TrimStart('@'), "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant();
+                item.Key = string.IsNullOrWhiteSpace(snakeFromTag) ? key : snakeFromTag;
+                item.ValueType = valType;
+            }
+            else
+            {
+                item.Placeholder = normalizedTag;
+                item.Key = key;
+                item.ValueType = valType;
+            }
             item.Label = inner;
             item.PairingMode = "explicit_tag";
         }
@@ -1034,7 +1131,7 @@ public static class IdCardTemplateAnalyzer
             if (isBelowPhoto)
             {
                 dyn.Key = "name";
-                dyn.Placeholder = "<<Name>>";
+                dyn.Placeholder = "@Name";
                 dyn.Label = "Name";
                 dyn.ValueType = "text";
                 dyn.PairingMode = "inferred_below_photo";
@@ -1078,7 +1175,7 @@ public static class IdCardTemplateAnalyzer
             if (IsDateMask(dyn.SampleValue))
             {
                 dyn.Key = "date";
-                dyn.Placeholder = "<<Date>>";
+                dyn.Placeholder = "@Date";
                 dyn.Label = "Date";
                 dyn.ValueType = "date";
                 dyn.PairingMode = "inferred_date_mask";
@@ -1086,7 +1183,7 @@ public static class IdCardTemplateAnalyzer
             else if (IsPhoneMask(dyn.SampleValue))
             {
                 dyn.Key = "mobile";
-                dyn.Placeholder = "<<Mobile>>";
+                dyn.Placeholder = "@Mobile";
                 dyn.Label = "Mobile";
                 dyn.ValueType = "phone";
                 dyn.PairingMode = "inferred_phone_mask";
@@ -1094,7 +1191,7 @@ public static class IdCardTemplateAnalyzer
             else
             {
                 dyn.Key = "custom_field";
-                dyn.Placeholder = "<<Field>>";
+                dyn.Placeholder = "@Field";
                 dyn.Label = "Custom Field";
                 dyn.ValueType = "text";
                 dyn.PairingMode = "inferred_unkeyed";
@@ -1224,7 +1321,7 @@ public static class IdCardTemplateAnalyzer
         foreach (var f in dynamicFields)
         {
             var baseKey = string.IsNullOrWhiteSpace(f.Key) ? "field" : f.Key;
-            var baseTag = string.IsNullOrWhiteSpace(f.Placeholder) ? "<<Field>>" : f.Placeholder;
+            var baseTag = string.IsNullOrWhiteSpace(f.Placeholder) ? "@Field" : FormatTagToken(f.Placeholder);
 
             if (!usedKeys.TryGetValue(baseKey, out var count))
             {
@@ -1237,9 +1334,7 @@ public static class IdCardTemplateAnalyzer
                 count++;
                 usedKeys[baseKey] = count;
                 f.Key = $"{baseKey}_{count}";
-                f.Placeholder = baseTag.EndsWith(">>", StringComparison.Ordinal)
-                    ? baseTag.Substring(0, baseTag.Length - 2) + count + ">>"
-                    : baseTag + count;
+                f.Placeholder = baseTag + count;
             }
         }
     }
