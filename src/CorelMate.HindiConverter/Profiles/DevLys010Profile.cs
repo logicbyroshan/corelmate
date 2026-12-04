@@ -18,10 +18,10 @@ public static class DevLys010Profile
             id: ProfileId,
             displayName: "DevLys 010",
             family: "DevLys",
-            version: "010 (Verified 190/190 glyph-table match with Kruti Dev 010)",
+            version: "010 (Remington Layout + Single-Byte Shortcuts)",
             defaultFontName: "DevLys 010",
-            mappingSource: "Empirically verified against installed DevLys 010.ttf (190 codepoints, 0 glyph-table diffs vs Kruti Dev 010.ttf)",
-            verificationNotes: "Independently verified against installed DevLys 010.ttf; full bidirectional support via canonical Unicode Devanagari.");
+            mappingSource: "Empirically verified against installed DevLys 010.ttf (196 codepoints, 0 contour diffs vs Kruti Dev 010.ttf) + DevLys alternate shortcut mappings",
+            verificationNotes: "Verified against installed DevLys 010.ttf and DevLys specifications (including single-byte shortcuts ¨=ो, ©=ौ, ¢=े, £=ख्र, Ã=ई, Ä=घ, Ò=भ, Ÿ=त्त्).");
 
         profile.FontPresets.AddRange(new[]
         {

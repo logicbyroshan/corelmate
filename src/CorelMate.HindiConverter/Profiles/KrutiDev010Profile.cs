@@ -148,6 +148,7 @@ public static class KrutiDev010Profile
         // Conjuncts & special ligatures
         d.Add(new MappingRule("Ùk", "त्त", "conjunct"));
         d.Add(new MappingRule("Ù", "त्त्", "conjunct"));
+        d.Add(new MappingRule("Ÿ", "त्त्", "conjunct"));
         d.Add(new MappingRule("ä", "क्त", "conjunct"));
         d.Add(new MappingRule("–", "दृ", "conjunct"));
         d.Add(new MappingRule("—", "कृ", "conjunct"));
