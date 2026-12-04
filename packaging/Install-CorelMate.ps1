@@ -130,9 +130,13 @@ if ((Test-Path $coreDll) -and (Test-Path $hostDll)) {
     Write-Warning "CorelMate assemblies not found beside installer. Manual workspace restart may be required."
 }
 
-# 3. Deploy UserDraw.xslt Addon to User AppData and Program Files
+# 3. Deploy UserDraw.xslt Addon and CorelMate.Dialogs modal host
+$dialogsExe = Join-Path $PSScriptRoot "CorelMate.Dialogs.exe"
+if (-not (Test-Path $dialogsExe)) { $dialogsExe = Join-Path (Split-Path -Parent $PSScriptRoot) "src\CorelMate.Dialogs\bin\Release\net48\CorelMate.Dialogs.exe" }
+$localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+
 if ($xsltContent) {
-    Write-Host "Deploying CorelMate native UI Addon (UserDraw.xslt)..." -ForegroundColor Cyan
+    Write-Host "Deploying CorelMate native UI Addon (UserDraw.xslt) and modal host..." -ForegroundColor Cyan
     $userAddonRoots = Get-ChildItem -Path (Join-Path $appData "Corel") -Filter "Draw" -Recurse -Depth 4 -ErrorAction SilentlyContinue
     foreach ($dRoot in $userAddonRoots) {
         try {
@@ -143,7 +147,25 @@ if ($xsltContent) {
             if (Test-Path $srcCorelMateGms) {
                 Copy-Item -Path $srcCorelMateGms -Destination (Join-Path $uAddon "CorelMate.gms") -Force
             }
-            Write-Host "  [OK] CorelMate Addon deployed to User AppData: $uAddon" -ForegroundColor Green
+            if ((Test-Path $dialogsExe) -and (Test-Path $coreDll)) {
+                Copy-Item -Path $dialogsExe -Destination (Join-Path $uAddon "CorelMate.Dialogs.exe") -Force
+                Copy-Item -Path $coreDll -Destination (Join-Path $uAddon "CorelMate.Core.dll") -Force
+                $gmsFolder = Join-Path $dRoot.FullName "GMS"
+                if (Test-Path $gmsFolder) {
+                    Copy-Item -Path $dialogsExe -Destination (Join-Path $gmsFolder "CorelMate.Dialogs.exe") -Force
+                    Copy-Item -Path $coreDll -Destination (Join-Path $gmsFolder "CorelMate.Core.dll") -Force
+                }
+            }
+            Write-Host "  [OK] CorelMate Addon & modal host deployed to User AppData: $uAddon" -ForegroundColor Green
+        } catch {}
+    }
+
+    if ((Test-Path $dialogsExe) -and (Test-Path $coreDll)) {
+        try {
+            $localModalDir = Join-Path $localAppData "CorelMate"
+            if (-not (Test-Path $localModalDir)) { New-Item -ItemType Directory -Path $localModalDir -Force | Out-Null }
+            Copy-Item -Path $dialogsExe -Destination (Join-Path $localModalDir "CorelMate.Dialogs.exe") -Force
+            Copy-Item -Path $coreDll -Destination (Join-Path $localModalDir "CorelMate.Core.dll") -Force
         } catch {}
     }
 
@@ -172,9 +194,9 @@ try {
 } catch {}
 
 Write-Host "`n=== Installation Complete! ===" -ForegroundColor Green
-Write-Host "CorelMate single Navbar menu installed before Help:" -ForegroundColor Cyan
-Write-Host "  CorelMate (Navbar immediately before Help)" -ForegroundColor White
-Write-Host "    -> Curves: Curve Current Page | Curve All Pages | Curve Selected Objects" -ForegroundColor White
-Write-Host "    -> Export: Export As ID Card | Export As Print" -ForegroundColor White
-Write-Host "    -> Color:  Convert to CMYK | Convert to RGB" -ForegroundColor White
-Write-Host "  (All operations execute directly with confirmation dialogs; Docker is completely removed)`n" -ForegroundColor Gray
+Write-Host "CorelMate clean text-only Navbar menu installed before Help:" -ForegroundColor Cyan
+Write-Host "  CorelMate (Navbar immediately before Help, no icons)" -ForegroundColor White
+Write-Host "    -> Curves...  (Current Page | All Pages | Selected Objects modal)" -ForegroundColor White
+Write-Host "    -> Export...  (Export As Print CMYK PDF | Export As ID Card modal)" -ForegroundColor White
+Write-Host "    -> Color...   (Convert to CMYK | Convert to RGB modal)" -ForegroundColor White
+Write-Host "  (Restart CorelDRAW to see updated menu items; modern WPF modals enabled)`n" -ForegroundColor Gray

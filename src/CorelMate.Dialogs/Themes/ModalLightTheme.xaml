@@ -1,0 +1,42 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="ModalWindowBg" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="ModalHeaderBg" Color="#F8FAFC" />
+  <SolidColorBrush x:Key="ModalFooterBg" Color="#F8FAFC" />
+  <SolidColorBrush x:Key="ModalCardBg" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="ModalCardHoverBg" Color="#F8FAFC" />
+  <SolidColorBrush x:Key="ModalCardSelectedBg" Color="#ECFDF5" />
+  <SolidColorBrush x:Key="ModalSubtleBg" Color="#F1F5F9" />
+  <SolidColorBrush x:Key="ModalBorder" Color="#E2E8F0" />
+  <SolidColorBrush x:Key="ModalCardBorder" Color="#DCE3EC" />
+  <SolidColorBrush x:Key="ModalCardHoverBorder" Color="#94A3B8" />
+
+  <SolidColorBrush x:Key="ModalAccent" Color="#059669" />
+  <SolidColorBrush x:Key="ModalAccentHover" Color="#047857" />
+  <SolidColorBrush x:Key="ModalAccentPressed" Color="#065F46" />
+  <LinearGradientBrush x:Key="ModalPrimaryGradient" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#059669" Offset="0.0" />
+    <GradientStop Color="#10B981" Offset="1.0" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="ModalPrimaryHoverGradient" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#047857" Offset="0.0" />
+    <GradientStop Color="#059669" Offset="1.0" />
+  </LinearGradientBrush>
+
+  <SolidColorBrush x:Key="ModalTextPrimary" Color="#0F172A" />
+  <SolidColorBrush x:Key="ModalTextSecondary" Color="#475569" />
+  <SolidColorBrush x:Key="ModalTextMuted" Color="#64748B" />
+  <SolidColorBrush x:Key="ModalTextOnAccent" Color="#FFFFFF" />
+
+  <SolidColorBrush x:Key="ModalSuccessFg" Color="#059669" />
+  <SolidColorBrush x:Key="ModalSuccessBg" Color="#DCFCE7" />
+  <SolidColorBrush x:Key="ModalWarningFg" Color="#D97706" />
+  <SolidColorBrush x:Key="ModalWarningBg" Color="#FEF3C7" />
+  <SolidColorBrush x:Key="ModalErrorFg" Color="#DC2626" />
+  <SolidColorBrush x:Key="ModalErrorBg" Color="#FEE2E2" />
+
+  <SolidColorBrush x:Key="ModalSecondaryBtnBg" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="ModalSecondaryBtnHoverBg" Color="#F1F5F9" />
+  <SolidColorBrush x:Key="ModalSecondaryBtnBorder" Color="#CBD5E1" />
+  <SolidColorBrush x:Key="ModalCloseHoverBg" Color="#E2E8F0" />
+</ResourceDictionary>

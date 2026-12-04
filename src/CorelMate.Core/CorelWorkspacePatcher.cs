@@ -26,20 +26,25 @@ public static class CorelWorkspacePatcher
     public const string ItemBadgesGuid            = "a63f9c4c-item-badge-9ac9-3a15c783d5d6";
     public const string ItemAboutGuid             = "a63f9c4c-item-about-9ac9-3a15c783d5d7";
 
-    // Feature 1: Curves
+    // Direct Modal Tool Commands (3 clean top-level items under CorelMate)
+    public const string CmdCurvesModalGuid      = "a63f9c4c-cmd-mcurv-3a15c783d5e1";
+    public const string CmdExportModalGuid      = "a63f9c4c-cmd-mexpo-3a15c783d5e2";
+    public const string CmdColorModalGuid       = "a63f9c4c-cmd-mcolr-3a15c783d5e3";
+
+    // Legacy Feature 1: Curves (retained for compatibility & cleanup)
     public const string FlyoutCurvesGuid        = "a63f9c4c-flyout-curves-3a15c783d5d1";
     public const string CBarCurvesGuid          = "a63f9c4c-cbar-curves-3a15c783d5d1";
     public const string CmdCurveCurrentPageGuid = "a63f9c4c-cmd-cpage-3a15c783d5d1";
     public const string CmdCurveAllPagesGuid    = "a63f9c4c-cmd-callp-3a15c783d5d2";
     public const string CmdCurveSelectionGuid   = "a63f9c4c-cmd-csele-3a15c783d5d3";
 
-    // Feature 2: Export
+    // Legacy Feature 2: Export (retained for compatibility & cleanup)
     public const string FlyoutExportGuid        = "a63f9c4c-flyout-export-3a15c783d5d2";
     public const string CBarExportGuid          = "a63f9c4c-cbar-export-3a15c783d5d2";
     public const string CmdExportIdCardGuid     = "a63f9c4c-cmd-eidcd-3a15c783d5d4";
     public const string CmdExportPrintGuid      = "a63f9c4c-cmd-eprnt-3a15c783d5d5";
 
-    // Feature 3: Color
+    // Legacy Feature 3: Color (retained for compatibility & cleanup)
     public const string FlyoutColorGuid         = "a63f9c4c-flyout-color-3a15c783d5d3";
     public const string CBarColorGuid           = "a63f9c4c-cbar-color-3a15c783d5d3";
     public const string CmdColorCmykGuid        = "a63f9c4c-cmd-ccmyk-3a15c783d5d6";
@@ -80,7 +85,7 @@ public static class CorelWorkspacePatcher
 
         if (itemsNode != null)
         {
-            // Remove all legacy docker and obsolete menu items
+            // Remove all legacy docker, obsolete menu items, and superseded nested submenu items
             string[] legacyItemGuids = {
                 DockerHostedItemGuid,
                 ItemShowDockerGuid,
@@ -89,7 +94,17 @@ public static class CorelWorkspacePatcher
                 "a63f9c4c-item-psel-9ac9-3a15c783d5d3",
                 "a63f9c4c-item-inspect-9ac9-3a15c783d5d5",
                 "a63f9c4c-item-badge-9ac9-3a15c783d5d6",
-                "a63f9c4c-item-about-9ac9-3a15c783d5d7"
+                "a63f9c4c-item-about-9ac9-3a15c783d5d7",
+                FlyoutCurvesGuid,
+                FlyoutExportGuid,
+                FlyoutColorGuid,
+                CmdCurveCurrentPageGuid,
+                CmdCurveAllPagesGuid,
+                CmdCurveSelectionGuid,
+                CmdExportIdCardGuid,
+                CmdExportPrintGuid,
+                CmdColorCmykGuid,
+                CmdColorRgbGuid
             };
             foreach (var legId in legacyItemGuids)
             {
@@ -97,7 +112,7 @@ public static class CorelWorkspacePatcher
                 oldNode?.ParentNode?.RemoveChild(oldNode);
             }
 
-            // Master CorelMate flyout item (on Main Navbar)
+            // Master CorelMate flyout item (on Main Navbar, text-only)
             EnsureItemData(itemsNode, CorelMateMenuFlyoutGuid, new Dictionary<string, string>
             {
                 ["type"] = "flyout",
@@ -105,89 +120,35 @@ public static class CorelWorkspacePatcher
                 ["userCaption"] = "CorelMate",
                 ["userToolTip"] = "CorelMate Productivity Suite",
                 ["userCreated"] = "true"
-            }, CorelMateIcons.CorelMate);
+            });
 
-            // --- FEATURE 1: CURVES ---
-            EnsureItemData(itemsNode, FlyoutCurvesGuid, new Dictionary<string, string>
+            // 3 clean direct text-only modal commands (no nested submenus, no menu icons)
+            EnsureItemData(itemsNode, CmdCurvesModalGuid, new Dictionary<string, string>
             {
-                ["type"] = "flyout",
-                ["flyoutBarRef"] = CBarCurvesGuid,
-                ["userCaption"] = "Curves",
-                ["userToolTip"] = "Text-to-Curves Operations",
-                ["userCreated"] = "true"
-            }, CorelMateIcons.Curves);
-            EnsureItemData(itemsNode, CmdCurveCurrentPageGuid, new Dictionary<string, string>
-            {
-                ["dynamicCommand"] = "CorelMate.Workflows.CurveCurrentPage",
+                ["dynamicCommand"] = "CorelMate.Workflows.OpenCurvesModal",
                 ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Curve Current Page",
-                ["userToolTip"] = "Convert all text on current page to curves"
-            }, CorelMateIcons.CurveCurrentPage);
-            EnsureItemData(itemsNode, CmdCurveAllPagesGuid, new Dictionary<string, string>
-            {
-                ["dynamicCommand"] = "CorelMate.Workflows.CurveAllPages",
-                ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Curve All Pages",
-                ["userToolTip"] = "Convert all text across all pages to curves"
-            }, CorelMateIcons.CurveAllPages);
-            EnsureItemData(itemsNode, CmdCurveSelectionGuid, new Dictionary<string, string>
-            {
-                ["dynamicCommand"] = "CorelMate.Workflows.CurveSelection",
-                ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Curve Selected Objects",
-                ["userToolTip"] = "Convert selected text objects to curves"
-            }, CorelMateIcons.CurveSelection);
+                ["userCaption"] = "Curves...",
+                ["userToolTip"] = "Convert text to curves (Current Page, All Pages, or Selection)"
+            });
 
-            // --- FEATURE 2: EXPORT ---
-            EnsureItemData(itemsNode, FlyoutExportGuid, new Dictionary<string, string>
+            EnsureItemData(itemsNode, CmdExportModalGuid, new Dictionary<string, string>
             {
-                ["type"] = "flyout",
-                ["flyoutBarRef"] = CBarExportGuid,
-                ["userCaption"] = "Export",
-                ["userToolTip"] = "Export as ID Card or Print PDF",
-                ["userCreated"] = "true"
-            }, CorelMateIcons.Export);
-            EnsureItemData(itemsNode, CmdExportIdCardGuid, new Dictionary<string, string>
-            {
-                ["dynamicCommand"] = "CorelMate.Workflows.ExportAsIdCard",
+                ["dynamicCommand"] = "CorelMate.Workflows.OpenExportModal",
                 ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Export As ID Card",
-                ["userToolTip"] = "Export ID card template metadata (JSON) and editable vector PDF"
-            }, CorelMateIcons.ExportIdCard);
-            EnsureItemData(itemsNode, CmdExportPrintGuid, new Dictionary<string, string>
-            {
-                ["dynamicCommand"] = "CorelMate.Workflows.ExportAsPrint",
-                ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Export As Print",
-                ["userToolTip"] = "Export print-ready CMYK PDF with text curved"
-            }, CorelMateIcons.ExportPrint);
+                ["userCaption"] = "Export...",
+                ["userToolTip"] = "Export ID Card template (JSON + PDF) or print-ready CMYK PDF"
+            });
 
-            // --- FEATURE 3: COLOR ---
-            EnsureItemData(itemsNode, FlyoutColorGuid, new Dictionary<string, string>
+            EnsureItemData(itemsNode, CmdColorModalGuid, new Dictionary<string, string>
             {
-                ["type"] = "flyout",
-                ["flyoutBarRef"] = CBarColorGuid,
-                ["userCaption"] = "Color",
-                ["userToolTip"] = "Convert colors and bitmaps to CMYK or RGB",
-                ["userCreated"] = "true"
-            }, CorelMateIcons.Color);
-            EnsureItemData(itemsNode, CmdColorCmykGuid, new Dictionary<string, string>
-            {
-                ["dynamicCommand"] = "CorelMate.Workflows.ConvertToCmyk",
+                ["dynamicCommand"] = "CorelMate.Workflows.OpenColorModal",
                 ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Convert to CMYK",
-                ["userToolTip"] = "Convert all vector colors and bitmap images to CMYK"
-            }, CorelMateIcons.ConvertCmyk);
-            EnsureItemData(itemsNode, CmdColorRgbGuid, new Dictionary<string, string>
-            {
-                ["dynamicCommand"] = "CorelMate.Workflows.ConvertToRgb",
-                ["dynamicCategory"] = MacroCategoryGuid,
-                ["userCaption"] = "Convert to RGB",
-                ["userToolTip"] = "Convert all vector colors and bitmap images to RGB"
-            }, CorelMateIcons.ConvertRgb);
+                ["userCaption"] = "Color...",
+                ["userToolTip"] = "Convert vector colors and bitmaps to CMYK or RGB"
+            });
         }
 
-        // 3. Ensure <commandBars> and flyout menus exist
+        // 3. Ensure <commandBars> exists and build clean 3-item CorelMate menu
         var cbs = xml.SelectSingleNode("//commandBars") as XmlElement;
         if (cbs == null)
         {
@@ -197,34 +158,20 @@ public static class CorelWorkspacePatcher
 
         if (cbs != null)
         {
-            // 3a. Master CorelMate command bar (contains Curves, Export, Color)
+            // Remove superseded nested flyout command bars
+            string[] legacyCommandBars = { CBarCurvesGuid, CBarExportGuid, CBarColorGuid };
+            foreach (var oldCbGuid in legacyCommandBars)
+            {
+                var oldCb = cbs.SelectSingleNode($"commandBarData[@guid='{oldCbGuid}']");
+                oldCb?.ParentNode?.RemoveChild(oldCb);
+            }
+
+            // Master CorelMate command bar with 3 direct modal items
             EnsureCommandBarMenu(cbs, CorelMateCommandBarGuid, "CorelMate", new[]
             {
-                FlyoutCurvesGuid,
-                FlyoutExportGuid,
-                FlyoutColorGuid
-            });
-
-            // 3b. Curves command bar
-            EnsureCommandBarMenu(cbs, CBarCurvesGuid, "Curves", new[]
-            {
-                CmdCurveCurrentPageGuid,
-                CmdCurveAllPagesGuid,
-                CmdCurveSelectionGuid
-            });
-
-            // 3c. Export command bar
-            EnsureCommandBarMenu(cbs, CBarExportGuid, "Export", new[]
-            {
-                CmdExportIdCardGuid,
-                CmdExportPrintGuid
-            });
-
-            // 3d. Color command bar
-            EnsureCommandBarMenu(cbs, CBarColorGuid, "Color", new[]
-            {
-                CmdColorCmykGuid,
-                CmdColorRgbGuid
+                CmdCurvesModalGuid,
+                CmdExportModalGuid,
+                CmdColorModalGuid
             });
         }
 
@@ -313,11 +260,10 @@ public static class CorelWorkspacePatcher
             item.RemoveAttribute("type");
         }
 
-        // Ensure noBmpOnMenu is removed so CorelDRAW displays the icon on the menu
-        item.RemoveAttribute("noBmpOnMenu");
-
+        // Clean text-only menu: suppress icons and remove any legacy bitmap nodes
         if (!string.IsNullOrEmpty(iconBase64))
         {
+            item.RemoveAttribute("noBmpOnMenu");
             var bmpNode = item.SelectSingleNode("userSmallBitmap") as XmlElement;
             if (bmpNode == null)
             {
@@ -327,6 +273,12 @@ public static class CorelWorkspacePatcher
             bmpNode.SetAttribute("xmlns:dt", "urn:schemas-microsoft-com:datatypes");
             bmpNode.SetAttribute("dt", "urn:schemas-microsoft-com:datatypes", "bin.base64");
             bmpNode.InnerText = iconBase64!;
+        }
+        else
+        {
+            item.SetAttribute("noBmpOnMenu", "true");
+            var existingBmp = item.SelectSingleNode("userSmallBitmap");
+            existingBmp?.ParentNode?.RemoveChild(existingBmp);
         }
     }
 

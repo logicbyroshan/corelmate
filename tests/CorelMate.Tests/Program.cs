@@ -195,15 +195,31 @@ try
 		throw new InvalidOperationException("CorelMate master menu item must be placed immediately before Help.");
 	}
 
-	// Verify master command bar contains the 3 sub-flyouts
+	// Verify master command bar contains the 3 direct modal tool items
 	var masterCb = wsXmlDoc.SelectSingleNode($"//commandBars/commandBarData[@guid='{CorelWorkspacePatcher.CorelMateCommandBarGuid}']/menu");
 	if (masterCb == null || masterCb.ChildNodes.Count != 3)
 	{
-		throw new InvalidOperationException("Master CorelMate command bar must contain the 3 sub-flyouts (Curves, Export, Color).");
+		throw new InvalidOperationException("Master CorelMate command bar must contain the 3 direct modal tool items (Curves, Export, Color).");
 	}
 
-	var cmdItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CmdCurveCurrentPageGuid}']") as System.Xml.XmlElement;
-	if (cmdItem == null || cmdItem.GetAttribute("dynamicCommand") != "CorelMate.Workflows.CurveCurrentPage")
+	var firstChildRef = (masterCb.ChildNodes[0] as System.Xml.XmlElement)?.GetAttribute("guidRef");
+	var secondChildRef = (masterCb.ChildNodes[1] as System.Xml.XmlElement)?.GetAttribute("guidRef");
+	var thirdChildRef = (masterCb.ChildNodes[2] as System.Xml.XmlElement)?.GetAttribute("guidRef");
+	if (firstChildRef != CorelWorkspacePatcher.CmdCurvesModalGuid ||
+		secondChildRef != CorelWorkspacePatcher.CmdExportModalGuid ||
+		thirdChildRef != CorelWorkspacePatcher.CmdColorModalGuid)
+	{
+		throw new InvalidOperationException("Master CorelMate menu items do not match the 3 direct modal commands.");
+	}
+
+	// Verify legacy nested flyouts and sub-command bars were removed
+	if (wsXmlDoc.SelectSingleNode($"//commandBars/commandBarData[@guid='{CorelWorkspacePatcher.CBarCurvesGuid}']") != null)
+	{
+		throw new InvalidOperationException("Legacy nested Curves commandBar should be removed.");
+	}
+
+	var cmdItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CmdCurvesModalGuid}']") as System.Xml.XmlElement;
+	if (cmdItem == null || cmdItem.GetAttribute("dynamicCommand") != "CorelMate.Workflows.OpenCurvesModal")
 	{
 		throw new InvalidOperationException("Workspace dynamic macro command item patch failed.");
 	}
@@ -213,14 +229,44 @@ try
 		throw new InvalidOperationException("Workspace dynamic macro command item must not have a 'type' attribute.");
 	}
 
-	var bmpNode = cmdItem.SelectSingleNode("userSmallBitmap") as System.Xml.XmlElement;
-	if (bmpNode == null || string.IsNullOrWhiteSpace(bmpNode.InnerText))
+	// Verify text-only menu: noBmpOnMenu="true" and no userSmallBitmap element
+	if (cmdItem.GetAttribute("noBmpOnMenu") != "true")
 	{
-		throw new InvalidOperationException("Item icon userSmallBitmap was not attached.");
+		throw new InvalidOperationException("Text-only CorelMate menu item must set noBmpOnMenu='true'.");
 	}
-	if (bmpNode.GetAttribute("dt", "urn:schemas-microsoft-com:datatypes") != "bin.base64")
+	if (cmdItem.SelectSingleNode("userSmallBitmap") != null)
 	{
-		throw new InvalidOperationException("Item icon userSmallBitmap missing valid dt:dt='bin.base64' attribute.");
+		throw new InvalidOperationException("Text-only CorelMate menu item must not attach userSmallBitmap.");
+	}
+
+	var masterItemData = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CorelMateMenuFlyoutGuid}']") as System.Xml.XmlElement;
+	if (masterItemData == null || masterItemData.GetAttribute("noBmpOnMenu") != "true" || masterItemData.SelectSingleNode("userSmallBitmap") != null)
+	{
+		throw new InvalidOperationException("Master CorelMate flyout item must be text-only with noBmpOnMenu='true'.");
+	}
+
+	// 11. Modal Dialog Protocol Serialization & Parsing Tests
+	var reqRaw = "mode=result\r\nstatus=success\r\ntitle=Export Complete\r\nsubtitle=CorelMate Export\r\nmessage=Line1\\nLine2\r\ndetail1=PDF File|Card_Print.pdf\r\ndetail2=Saved In|E:\\डिज़ाइन\\Cards\\\r\nopenFolder=E:\\डिज़ाइन\\Cards\\\r\nownerHwnd=123456\r\n";
+	var parsedReq = ModalDialogProtocol.ParseRequest(reqRaw);
+	if (parsedReq.Mode != "result" || parsedReq.Status != "success" || parsedReq.Title != "Export Complete" ||
+		parsedReq.OwnerHwnd != 123456 || parsedReq.Details.Count != 2 ||
+		parsedReq.Details[0].Label != "PDF File" || parsedReq.Details[0].Value != "Card_Print.pdf" ||
+		parsedReq.OpenFolderPath != @"E:\डिज़ाइन\Cards\")
+	{
+		throw new InvalidOperationException("ModalDialogProtocol request parsing failed.");
+	}
+
+	var formattedRes = ModalDialogProtocol.FormatResponse(new ModalResponse
+	{
+		Confirmed = true,
+		Action = "export_print",
+		Scope = "page",
+		OutputDirectory = @"E:\डिज़ाइन\Cards"
+	});
+	var parsedRes = ModalDialogProtocol.ParseResponse(formattedRes);
+	if (!parsedRes.Confirmed || parsedRes.Action != "export_print" || parsedRes.Scope != "page" || parsedRes.OutputDirectory != @"E:\डिज़ाइन\Cards")
+	{
+		throw new InvalidOperationException("ModalDialogProtocol response round-trip failed.");
 	}
 
 	// 10. Workspace Archive .cdws In-Place Patch Test

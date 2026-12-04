@@ -16,6 +16,18 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 9) - Clean Text-Only 3-Item Navbar Menu & Modern WPF Popup Modals
+
+- **Clean Text-Only Navbar Menu (No Icons)**: Removed duplicate/cluttered menu bitmaps and set CorelDRAW's native `noBmpOnMenu="true"` attribute across the `CorelMate` navbar menu and commands for a crisp, native menu appearance.
+- **Simplified 3-Item Direct Menu Structure**: Replaced nested `Curves`, `Export`, and `Color` hover flyouts with 3 direct top-level items inside `CorelMate` (`Curves...`, `Export...`, `Color...`), keeping `CorelMate` immediately before `Help`.
+- **Modern WPF Confirmation & Result Modals (`CorelMate.Dialogs`)**:
+  - Added a lightweight `.NET Framework 4.8` WPF modal host that auto-detects Light/Dark theme, attaches to CorelDRAW's window handle, and centers cleanly over CorelDRAW (DPI-aware).
+  - **Curves Modal**: Select `Current Page`, `All Pages`, or `Selected Objects` (smart-defaults to selection when objects are selected), with active document/page/selection summary and modern completion modal.
+  - **Export Modal**: Choose `Export As Print (CMYK PDF)` or `Export As ID Card (JSON + PDF)`, inspect or change the save folder via a native folder picker, and open the output folder directly from the completion modal (`Open Folder`).
+  - **Color Modal**: Choose `Convert to CMYK` or `Convert to RGB` with an explicit `Selected Objects` vs `Current Page` scope toggle and detailed processed-object result modal.
+- **Zero-Regression VBA Pipeline**: Added `OpenCurvesModal`, `OpenExportModal`, and `OpenColorModal` to `assets/vba/CorelMate.bas` and recompiled `assets/gms/CorelMate.gms` natively in CorelDRAW while retaining all 7 direct workflow subs and automatic `MsgBox` fallback.
+- **Installer & Test Updates**: Updated `Install-Dev.ps1`, `Install-CorelMate.ps1`, `Build-Release.ps1`, and `CorelMate.Tests` to deploy and verify `CorelMate.Dialogs.exe`, text-only menu patching, and `ModalDialogProtocol`.
+
 ## CorelMate 1.18.1 (Update 8) - Macro Command Dispatch, Qualified XML Bitmap Datatypes & Zero Orphan Process Guarantee
 
 - **Root Cause Fix for Unresponsive Menu Clicks**: Identified and resolved why clicking menu items in the CorelMate navbar did nothing. In existing user workspace archives (`_default.cdws`), legacy `type="button"` attributes remained attached to `itemData` nodes because `EnsureItemData` never stripped them when updating existing XML elements. In CorelDRAW's engine, `type="button"` intercepts mouse clicks looking for internal C++ command handlers instead of dispatching to dynamic category macros. Added explicit `item.RemoveAttribute("type")` in `CorelWorkspacePatcher.cs` whenever `type` is not specified, cleanly stripping `type="button"` across all workspace files.
@@ -139,4 +151,4 @@ Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.a
 - **Installer & Packaging**:
   - Multi-version detection in `Install-CorelMate.ps1` and `Install-Dev.ps1`.
   - Non-elevated User AppData deployment for unprivileged environments.
-  - Full ZIP packaging with automated safety validation.
+  - Full ZIP packaging with automated safety validation.
