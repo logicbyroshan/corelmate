@@ -192,19 +192,38 @@ public static class IdCardTemplateAnalyzer
         "(?:[Xx]{3,}|_{3,}|[Xx]{2}[-/][Xx]{2}[-/][Xx]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4}|(?<![A-Za-z0-9._%+-])[@#][A-Za-z][A-Za-z0-9_]*|<<[^>]+>>|\\{\\{[^}]+\\}\\}|\\[[^\\]]+\\])",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    private static readonly Regex ClassSectionValueRegex = new Regex(
+        "^(?:CLASS\\s*[-:]?\\s*)?(?:XII|XI|IX|VIII|VII|VI|IV|III|II|V|X|1[0-2](?:TH)?|[1-9](?:ST|ND|RD|TH)|L\\.?K\\.?G\\.?|U\\.?K\\.?G\\.?|K\\.?G\\.(?:\\s*[-I12]+)?|NURSERY|NUR\\.?|PREP|PLAY(?:\\s*GROUP)?)(?:\\s*[-/]\\s*(?:[\"']?[A-Z][\"']?|\\([A-Z]\\)|[A-Z]{1,3})|\\s+[\"'][A-Z][\"']|\\s*\\([A-Z]\\))?$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    private static readonly Regex PlainTwoDigitClassRegex = new Regex(
+        "^1[0-2]$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
     private static readonly HashSet<string> StandaloneDynamicKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "NAME", "FULL NAME", "STUDENT NAME", "EMPLOYEE NAME", "STAFF NAME", "MEMBER NAME",
+        "NAME", "FULL NAME", "STUDENT NAME", "EMPLOYEE NAME", "STAFF NAME", "MEMBER NAME", "CANDIDATE NAME",
         "DESIGNATION", "POST", "ROLE", "JOB TITLE", "DEPARTMENT", "DEPT", "CLASS", "GRADE",
         "SECTION", "BLOOD GROUP", "ROLL NO", "ID NO", "EMP CODE"
+    };
+
+    private static readonly HashSet<string> StandaloneDesignationTitles = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "TEACHER", "ASST. TEACHER", "ASSISTANT TEACHER", "SENIOR TEACHER", "PGT", "TGT", "PRT",
+        "LECTURER", "PROFESSOR", "H.O.D.", "HOD", "COORDINATOR", "VICE PRINCIPAL",
+        "HEADMASTER", "HEADMISTRESS", "SUPERVISOR", "MANAGER", "ACCOUNTANT", "CLERK",
+        "OFFICE ASSISTANT", "OPERATOR", "TECHNICIAN", "ENGINEER", "DOCTOR", "NURSE",
+        "DRIVER", "PEON", "HELPER", "ATTENDANT", "SECURITY", "SECURITY GUARD", "GUARD",
+        "CASHIER", "FACULTY", "INTERN", "TRAINEE", "VOLUNTEER"
     };
 
     private static readonly HashSet<string> StaticCardKeywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "ID CARD", "IDENTITY CARD", "STAFF", "STUDENT", "EMPLOYEE", "DESIGNATION",
         "DATE OF BIRTH", "DATE OF BITH", "DOB", "D.O.B", "DATE OF JOINING", "DOJ",
-        "FATHER", "FATHER/HUS.", "FATHER HUSB NAME", "BLOOD GR.", "BLOOD GROUP",
-        "MOBILE NO", "ADDRESS", "AUTHORIZED SIGNATORY", "AUTHORISED SIGNATORY", "VALID UPTO"
+        "FATHER", "FATHER/HUS.", "FATHER HUSB NAME", "F'S NAME", "FT'S NAME", "FTS NAME",
+        "GUARDIAN", "PARENTS", "PARENT'S NAME", "MOTHER", "BLOOD GR.", "BLOOD GROUP",
+        "CLASS", "SECTION", "MOBILE NO", "ADDRESS", "AUTHORIZED SIGNATORY", "AUTHORISED SIGNATORY", "VALID UPTO"
     };
 
     private static readonly HashSet<string> StaticFooterIndicators = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -221,16 +240,23 @@ public static class IdCardTemplateAnalyzer
     {
         "DATE OF BIRTH", "DATE OF BITH", "D.O.B", "D O B", "DOB", "BIRTH DATE",
         "DATE OF JOINING", "D.O.J", "D O J", "DOJ", "JOINING DATE",
-        "FATHER/HUS.", "FATHER HUS", "FATHER/HUS", "FATHER HUSB NAME", "FATHER NAME", "FATHER'S NAME", "S/O", "D/O", "W/O", "GUARDIAN",
-        "MOTHER NAME", "MOTHER'S NAME",
+        "FATHER/HUS.", "FATHER HUS", "FATHER/HUS", "FATHER HUSB NAME", "FATHER/HUSBAND", "FATHER / HUSBAND",
+        "FATHER NAME", "FATHER'S NAME", "FATHERS NAME", "FATHERS' NAME",
+        "F'S NAME", "FS NAME", "FT'S NAME", "FTS NAME", "F. NAME", "F.NAME", "F/NAME", "F/H NAME",
+        "HUSBAND NAME", "HUSBAND'S NAME", "SON OF", "DAUGHTER OF", "WIFE OF", "CARE OF", "S/O", "D/O", "W/O", "C/O",
+        "GUARDIAN", "GUARDIAN NAME", "GUARDIAN'S NAME", "GUARDIANS NAME", "LOCAL GUARDIAN", "GARDIAN", "GARDIAN NAME",
+        "PARENTS", "PARENTS NAME", "PARENTS' NAME", "PARENT NAME", "PARENT'S NAME", "PARENT / GUARDIAN", "PARENT/GUARDIAN NAME", "FATHER / MOTHER", "FATHER / GUARDIAN",
+        "MOTHER NAME", "MOTHER'S NAME", "MOTHERS NAME", "M'S NAME", "M. NAME", "M/NAME",
         "BLOOD GR.", "BLOOD GR", "BLOOD GROUP", "B.G.", "B G", "BG",
         "MOBILE NO", "MOBILE NO.", "MOB NO", "MOB.", "PHONE", "PHONE NO", "CONTACT NO", "EMERGENCY NO", "EMERG. NO", "TELEPHONE", "TEL",
         "ADDRESS", "RES. ADDRESS", "PERMANENT ADDRESS", "ADD.",
-        "NAME", "FULL NAME", "STUDENT NAME", "EMPLOYEE NAME", "STAFF NAME",
+        "NAME", "FULL NAME", "STUDENT NAME", "EMPLOYEE NAME", "STAFF NAME", "EMP NAME", "EMP. NAME", "CANDIDATE NAME", "MEMBER NAME", "HOLDER NAME", "CARD HOLDER", "CARD HOLDER NAME",
         "DESIGNATION", "POST", "ROLE", "JOB TITLE",
-        "DEPARTMENT", "DEPT.", "DEPT", "BRANCH", "STREAM",
-        "CLASS", "STD", "GRADE", "SECTION",
-        "ROLL NO", "ROLL NO.", "ADMISSION NO", "EMP ID", "EMP CODE", "STAFF ID", "ID NO", "ID NO.", "CARD NO", "REG NO",
+        "DEPARTMENT", "DEPT.", "DEPT", "BRANCH", "STREAM", "COURSE", "BATCH", "SEMESTER", "SEM",
+        "CLASS", "CLASS & SEC", "CLASS & SEC.", "CLASS & SECTION", "CLASS / SEC", "CLASS/SEC", "CLASS / SECTION", "CLASS-SEC",
+        "STD", "STD.", "STANDARD", "GRADE", "GRADE / SEC",
+        "SECTION", "SEC", "SEC.", "DIV", "DIV.", "DIVISION",
+        "ROLL NO", "ROLL NO.", "ADMISSION NO", "ADM. NO", "ADM NO", "EMP ID", "EMP CODE", "STAFF ID", "ID NO", "ID NO.", "CARD NO", "REG NO", "SR NO", "SR. NO",
         "VALID UPTO", "VALIDITY", "EXPIRY", "EMAIL", "E-MAIL"
     };
 
@@ -304,7 +330,9 @@ public static class IdCardTemplateAnalyzer
                 candidateLabelShapes.Add(ts);
                 rawStaticTexts.Add(ts);
             }
-            else if (IsPlaceholderValueText(rawText) || IsStandaloneDynamicRoleKeyword(ts, input.TextShapes, input.PageHeightMm))
+            else if (IsPlaceholderValueText(rawText) ||
+                     IsStandaloneDynamicRoleKeyword(ts, input.TextShapes, input.PageHeightMm) ||
+                     IsUnkeyedClassOrSectionShape(ts, input.PageHeightMm, plan.PhotoSlot))
             {
                 consumedValueIds.Add(ts.StaticId);
                 dynamicCandidates.Add(CreateDynamicItemFromWholeShape(ts, rawText));
@@ -319,8 +347,11 @@ public static class IdCardTemplateAnalyzer
         // 3. Pair dynamic value objects with left-aligned (Image 1) or stacked-above (Image 2) labels
         PairDynamicFieldsWithLabels(dynamicCandidates, candidateLabelShapes, plan.PhotoSlot, input, consumedLabelIds);
 
-        // 3b. Promote unpaired real sample values sitting right next to / below a known Field Key (e.g. "DOB : 15-08-1998", "Blood Grp : B+")
+        // 3b. Promote unpaired real sample values sitting right next to / below a known Field Key (e.g. "DOB : 15-08-1998", "Class : XII - \"A\"")
         PromotePairedRealValuesForUnpairedKeys(dynamicCandidates, candidateLabelShapes, rawStaticTexts, plan.PhotoSlot, input, consumedLabelIds, consumedValueIds);
+
+        // 3c. Promote unkeyed real sample values (Name below photo, Designation below Name or known role title)
+        PromoteUnkeyedRealSampleValues(dynamicCandidates, rawStaticTexts, plan.PhotoSlot, input, consumedLabelIds, consumedValueIds);
 
         // 4. Enforce strict 1-to-1 uniqueness (one shape once, never keep key label as dynamic value, no duplicate canonical fields)
         EnforceStrictFieldUniqueness(dynamicCandidates, consumedLabelIds);
@@ -488,19 +519,31 @@ public static class IdCardTemplateAnalyzer
             valueType = "date";
             return "@ValidUpto";
         }
-        if (ContainsAny(upper, "FATHER", "HUS", "GUARDIAN", "S/O", "D/O", "W/O"))
+        if (ContainsAny(upper, "PARENT"))
+        {
+            canonicalKey = "parents_name";
+            valueType = "text";
+            return "@ParentsName";
+        }
+        if (ContainsAny(upper, "GUARDIAN", "GARDIAN"))
+        {
+            canonicalKey = "guardian_name";
+            valueType = "text";
+            return "@GuardianName";
+        }
+        if (ContainsAny(upper, "FATHER", "HUS", "F S NAME", "FS NAME", "FT S NAME", "FTS NAME", "F NAME", "F/NAME", "F H NAME", "F/H NAME", "S/O", "D/O", "W/O", "C/O", "SON OF", "DAUGHTER OF", "WIFE OF", "CARE OF"))
         {
             canonicalKey = "father_husband_name";
             valueType = "text";
             return "@FatherHusbandName";
         }
-        if (ContainsAny(upper, "MOTHER"))
+        if (ContainsAny(upper, "MOTHER", "M S NAME", "M NAME", "M/NAME"))
         {
             canonicalKey = "mother_name";
             valueType = "text";
             return "@MotherName";
         }
-        if (ContainsAny(upper, "BLOOD", "B G", "BG"))
+        if (ContainsAny(upper, "BLOOD", "B G") || ContainsWord(upper, "BG"))
         {
             canonicalKey = "blood_group";
             valueType = "blood_group";
@@ -512,43 +555,49 @@ public static class IdCardTemplateAnalyzer
             valueType = "phone";
             return "@EmergencyContact";
         }
-        if (ContainsAny(upper, "MOBILE", "MOB", "PHONE", "CONTACT", "CELL", "WHATSAPP", "TEL"))
+        if (ContainsAny(upper, "MOBILE", "MOB", "PHONE", "CONTACT", "WHATSAPP", "TELEPHONE") || ContainsWord(upper, "TEL", "CELL"))
         {
             canonicalKey = "mobile";
             valueType = "phone";
             return "@Mobile";
         }
-        if (ContainsAny(upper, "ADDRESS", "ADD", "RESIDENCE", "LOCATION"))
+        if (ContainsAny(upper, "ADDRESS", "RESIDENCE", "LOCATION") || ContainsWord(upper, "ADD"))
         {
             canonicalKey = "address";
             valueType = "address";
             return "@Address";
         }
-        if (ContainsAny(upper, "DESIGNATION", "POST", "ROLE", "JOB TITLE"))
+        if (ContainsAny(upper, "DESIGNATION", "JOB TITLE") || ContainsWord(upper, "POST", "ROLE"))
         {
             canonicalKey = "designation";
             valueType = "text";
             return "@Designation";
         }
-        if (ContainsAny(upper, "DEPARTMENT", "DEPT", "BRANCH", "STREAM"))
+        if (ContainsAny(upper, "DEPARTMENT", "DEPT", "BRANCH", "STREAM", "COURSE", "BATCH", "SEMESTER") || ContainsWord(upper, "SEM"))
         {
             canonicalKey = "department";
             valueType = "text";
             return "@Department";
         }
-        if (ContainsAny(upper, "CLASS", "STANDARD", "STD", "GRADE", "SECTION"))
+        if (ContainsAny(upper, "CLASS", "STANDARD", "GRADE") || ContainsWord(upper, "STD"))
         {
             canonicalKey = "class_section";
             valueType = "text";
             return "@Class";
         }
-        if (ContainsAny(upper, "ROLL", "ADMISSION", "EMP ID", "EMP CODE", "STAFF ID", "ID NO", "CARD NO", "REG NO", "SR NO"))
+        if (ContainsAny(upper, "SECTION", "DIVISION") || ContainsWord(upper, "SEC", "DIV"))
+        {
+            canonicalKey = "section";
+            valueType = "text";
+            return "@Section";
+        }
+        if (ContainsAny(upper, "ROLL", "ADMISSION", "ADM NO", "EMP ID", "EMP CODE", "STAFF ID", "ID NO", "ID NUMBER", "CARD NO", "REG NO", "SR NO"))
         {
             canonicalKey = "id_number";
             valueType = "text";
             return "@IdNumber";
         }
-        if (ContainsAny(upper, "EMAIL", "MAIL"))
+        if (ContainsAny(upper, "EMAIL", "E MAIL") || ContainsWord(upper, "MAIL"))
         {
             canonicalKey = "email";
             valueType = "email";
@@ -925,20 +974,25 @@ public static class IdCardTemplateAnalyzer
         staticLabelsJoined = string.Empty;
 
         var lines = (ts.Text ?? string.Empty).Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
-        var hasColonPlaceholderLine = false;
+        var hasColonFieldLine = false;
+        var inCardBody = ts.YMm >= pageHeightMm * 0.20 && ts.YMm < pageHeightMm * 0.80;
         foreach (var line in lines)
         {
             var m = InlineColonLineRegex.Match(line.Trim());
             if (!m.Success) continue;
+            var labelPart = m.Groups[1].Value.Trim();
             var rhs = m.Groups[2].Value.Trim();
-            if (!string.IsNullOrEmpty(rhs) && IsPlaceholderValueText(rhs))
+            if (string.IsNullOrEmpty(rhs)) continue;
+
+            if (IsPlaceholderValueText(rhs) ||
+                (inCardBody && IsKnownFieldKey(CleanLabelText(labelPart)) && !IsStaticFooterOrContactValue(labelPart, rhs)))
             {
-                hasColonPlaceholderLine = true;
+                hasColonFieldLine = true;
                 break;
             }
         }
 
-        if (!hasColonPlaceholderLine) return false;
+        if (!hasColonFieldLine) return false;
 
         // Protect footer lines containing concrete real school/company addresses (not masks).
         if (ts.YMm >= pageHeightMm * 0.80 && !InlineMaskContentRegex.IsMatch(ts.Text ?? string.Empty))
@@ -961,7 +1015,10 @@ public static class IdCardTemplateAnalyzer
             {
                 var labelPart = m.Groups[1].Value.Trim();
                 var rhsPart = m.Groups[2].Value.Trim();
-                if (!string.IsNullOrEmpty(rhsPart) && IsPlaceholderValueText(rhsPart))
+                var treatAsInlineField = !string.IsNullOrEmpty(rhsPart) &&
+                                         (IsPlaceholderValueText(rhsPart) ||
+                                          (inCardBody && IsKnownFieldKey(CleanLabelText(labelPart)) && !IsStaticFooterOrContactValue(labelPart, rhsPart)));
+                if (treatAsInlineField)
                 {
                     var keyPlaceholder = NormalizePlaceholderFromLabel(labelPart, out var key, out var valueType);
                     var colonOffsetFraction = Math.Min(0.65, Math.Max(0.22, (labelPart.Length + 2.0) / Math.Max(8.0, lineText.Length)));
@@ -1093,10 +1150,12 @@ public static class IdCardTemplateAnalyzer
         foreach (var dyn in dynamicCandidates)
         {
             if (dyn.IsInlineKeyValuePart || !string.IsNullOrEmpty(dyn.Key)) continue;
+            var isClassValue = IsClassOrSectionValueText(dyn.SampleValue, allowPlainSingleDigit: false);
 
             // 1. Look to the LEFT on same baseline/center row (Image 1 style)
             var horizontalMatch = candidateLabels
                 .Where(lbl => !consumedLabelIds.Contains(lbl.StaticId))
+                .Where(lbl => !isClassValue || IsKnownFieldKey(lbl.Text))
                 .Where(lbl => !IsPurePunctuation(lbl.Text))
                 .Where(lbl => !StaticBannerIndicators.Contains(CleanLabelText(lbl.Text)))
                 .Where(lbl => !StaticFooterIndicators.Contains(CleanLabelText(lbl.Text)))
@@ -1126,7 +1185,8 @@ public static class IdCardTemplateAnalyzer
                                dyn.YMm >= photoSlot.BottomMm - 2.0 &&
                                dyn.YMm <= photoSlot.BottomMm + 16.0 &&
                                !dynamicCandidates.Any(d => d.Key == "name") &&
-                               !IsDateOrPhoneMask(dyn.SampleValue);
+                               !IsDateOrPhoneMask(dyn.SampleValue) &&
+                               !IsClassOrSectionValueText(dyn.SampleValue, allowPlainSingleDigit: false);
 
             if (isBelowPhoto)
             {
@@ -1141,6 +1201,8 @@ public static class IdCardTemplateAnalyzer
             // 3. Look directly ABOVE (Stacked Key-over-Value, Image 2 style)
             var stackedMatch = candidateLabels
                 .Where(lbl => !consumedLabelIds.Contains(lbl.StaticId))
+                .Where(lbl => !isClassValue || IsKnownFieldKey(lbl.Text))
+                .Where(lbl => !photoSlot.Found || IsKnownFieldKey(lbl.Text) || lbl.YMm > photoSlot.BottomMm + 8.0)
                 .Where(lbl => !IsPurePunctuation(lbl.Text))
                 .Where(lbl => !StaticFooterIndicators.Contains(CleanLabelText(lbl.Text)))
                 .Where(lbl => !StaticBannerIndicators.Contains(CleanLabelText(lbl.Text)))
@@ -1171,8 +1233,16 @@ public static class IdCardTemplateAnalyzer
                 continue;
             }
 
-            // 4. Unkeyed inference (date pattern, phone mask, or custom field)
-            if (IsDateMask(dyn.SampleValue))
+            // 4. Unkeyed inference (Class/Section, Date pattern, Phone mask, or Custom field)
+            if (IsClassOrSectionValueText(dyn.SampleValue, allowPlainSingleDigit: false))
+            {
+                dyn.Key = "class_section";
+                dyn.Placeholder = "@Class";
+                dyn.Label = "Class & Section";
+                dyn.ValueType = "text";
+                dyn.PairingMode = "inferred_class_section";
+            }
+            else if (IsDateMask(dyn.SampleValue))
             {
                 dyn.Key = "date";
                 dyn.Placeholder = "@Date";
@@ -1279,6 +1349,150 @@ public static class IdCardTemplateAnalyzer
         }
 
         rawStaticTexts.RemoveAll(s => consumedValueIds.Contains(s.StaticId) && !consumedLabelIds.Contains(s.StaticId));
+    }
+
+    private static void PromoteUnkeyedRealSampleValues(
+        List<IdCardFieldPlanItem> dynamicCandidates,
+        List<IdCardTextShapeInput> rawStaticTexts,
+        IdCardPhotoSlotPlan photoSlot,
+        IdCardPageAnalysisInput input,
+        HashSet<int> consumedLabelIds,
+        HashSet<int> consumedValueIds)
+    {
+        var allTexts = input.TextShapes;
+        var maxBodyY = input.PageHeightMm * 0.84;
+
+        // 1. Real Name directly below Photo Frame without key label or XXX (e.g. "Rohan Verma")
+        if (photoSlot.Found && !dynamicCandidates.Any(d => string.Equals(d.Key, "name", StringComparison.OrdinalIgnoreCase)))
+        {
+            var realNameCandidate = rawStaticTexts
+                .Where(ts => !consumedValueIds.Contains(ts.StaticId) && !consumedLabelIds.Contains(ts.StaticId))
+                .Where(ts => ts.YMm >= photoSlot.BottomMm - 2.0 && ts.YMm <= photoSlot.BottomMm + 16.0 && ts.YMm < maxBodyY)
+                .Where(ts => !IsPurePunctuation(ts.Text) && !IsKnownFieldKey(ts.Text))
+                .Where(ts => !StaticBannerIndicators.Contains(CleanLabelText(ts.Text)) && !StaticFooterIndicators.Contains(CleanLabelText(ts.Text)))
+                .Where(ts => !IsUnkeyedClassOrSectionShape(ts, input.PageHeightMm, photoSlot))
+                .Where(ts => !IsDateOrPhoneMask(ts.Text))
+                .Where(ts => !HasSiblingAdjacentValue(ts, allTexts))
+                .Where(ts =>
+                {
+                    var trimmed = (ts.Text ?? string.Empty).Trim();
+                    return trimmed.Length >= 2 && trimmed.Length <= 42 &&
+                           trimmed.IndexOf('\n') < 0 && trimmed.IndexOf('\r') < 0 &&
+                           !trimmed.EndsWith(":", StringComparison.Ordinal) &&
+                           !InlineColonLineRegex.IsMatch(trimmed);
+                })
+                .OrderByDescending(ts => Math.Abs(ts.CenterXMm - (photoSlot.XMm + photoSlot.WidthMm / 2.0)) <= input.PageWidthMm * 0.25 ? 1 : 0)
+                .ThenBy(ts => Math.Abs(ts.YMm - photoSlot.BottomMm))
+                .ThenByDescending(ts => ts.SizePt)
+                .FirstOrDefault();
+
+            if (realNameCandidate != null)
+            {
+                dynamicCandidates.Add(CreatePromotedRealItem(
+                    realNameCandidate, "name", "@Name", "Name", "text", "inferred_below_photo"));
+                consumedValueIds.Add(realNameCandidate.StaticId);
+            }
+        }
+
+        // 2. Real Designation directly below Name field OR standalone known designation title in body
+        if (!dynamicCandidates.Any(d => string.Equals(d.Key, "designation", StringComparison.OrdinalIgnoreCase)))
+        {
+            var nameField = dynamicCandidates.FirstOrDefault(d => string.Equals(d.Key, "name", StringComparison.OrdinalIgnoreCase));
+            IdCardTextShapeInput? realDesigCandidate = null;
+
+            if (nameField != null)
+            {
+                var nameBottom = nameField.YMm + nameField.HeightMm;
+                var nameCenterX = nameField.XMm + nameField.WidthMm / 2.0;
+
+                realDesigCandidate = rawStaticTexts
+                    .Where(ts => !consumedValueIds.Contains(ts.StaticId) && !consumedLabelIds.Contains(ts.StaticId))
+                    .Where(ts => ts.YMm - nameBottom >= -1.5 && ts.YMm - nameBottom <= 7.0 && ts.YMm < maxBodyY)
+                    .Where(ts => HorizontalOverlapMm(ts.XMm, ts.RightMm, nameField.XMm, nameField.XMm + nameField.WidthMm) > 0.5 ||
+                                 Math.Abs(ts.CenterXMm - nameCenterX) <= 12.0)
+                    .Where(ts => !IsPurePunctuation(ts.Text) && !IsKnownFieldKey(ts.Text))
+                    .Where(ts =>
+                    {
+                        var clean = CleanLabelText(ts.Text);
+                        var isSignatoryFooter = string.Equals(clean, "AUTHORIZED SIGNATORY", StringComparison.OrdinalIgnoreCase) ||
+                                                string.Equals(clean, "AUTHORISED SIGNATORY", StringComparison.OrdinalIgnoreCase) ||
+                                                string.Equals(clean, "ISSUING AUTHORITY", StringComparison.OrdinalIgnoreCase);
+                        return !isSignatoryFooter &&
+                               (!StaticFooterIndicators.Contains(clean) || ts.YMm < input.PageHeightMm * 0.72);
+                    })
+                    .Where(ts => !IsClassOrSectionValueText(ts.Text, allowPlainSingleDigit: false))
+                    .Where(ts => !IsDateOrPhoneMask(ts.Text))
+                    .Where(ts => !HasSiblingAdjacentValue(ts, allTexts))
+                    .Where(ts =>
+                    {
+                        var trimmed = (ts.Text ?? string.Empty).Trim();
+                        var clean = CleanLabelText(trimmed);
+                        var isBannerOnly = StaticBannerIndicators.Contains(clean) && !string.Equals(clean, "STUDENT", StringComparison.OrdinalIgnoreCase) && !string.Equals(clean, "STAFF", StringComparison.OrdinalIgnoreCase);
+                        return trimmed.Length >= 2 && trimmed.Length <= 40 &&
+                               !isBannerOnly &&
+                               trimmed.IndexOf('\n') < 0 && trimmed.IndexOf('\r') < 0 &&
+                               !trimmed.EndsWith(":", StringComparison.Ordinal) &&
+                               !InlineColonLineRegex.IsMatch(trimmed);
+                    })
+                    .OrderBy(ts => Math.Abs(ts.YMm - nameBottom))
+                    .FirstOrDefault();
+            }
+
+            if (realDesigCandidate == null)
+            {
+                var minBodyY = photoSlot.Found ? Math.Max(photoSlot.YMm, input.PageHeightMm * 0.30) : input.PageHeightMm * 0.30;
+                realDesigCandidate = rawStaticTexts
+                    .Where(ts => !consumedValueIds.Contains(ts.StaticId) && !consumedLabelIds.Contains(ts.StaticId))
+                    .Where(ts => ts.YMm >= minBodyY && ts.YMm < input.PageHeightMm * 0.78)
+                    .Where(ts => StandaloneDesignationTitles.Contains(CleanLabelText(ts.Text)))
+                    .Where(ts => !HasSiblingAdjacentValue(ts, allTexts))
+                    .OrderBy(ts => ts.YMm)
+                    .FirstOrDefault();
+            }
+
+            if (realDesigCandidate != null)
+            {
+                dynamicCandidates.Add(CreatePromotedRealItem(
+                    realDesigCandidate, "designation", "@Designation", "Designation", "text", "inferred_below_name"));
+                consumedValueIds.Add(realDesigCandidate.StaticId);
+            }
+        }
+
+        rawStaticTexts.RemoveAll(s => consumedValueIds.Contains(s.StaticId) && !consumedLabelIds.Contains(s.StaticId));
+    }
+
+    private static IdCardFieldPlanItem CreatePromotedRealItem(
+        IdCardTextShapeInput ts,
+        string key,
+        string placeholder,
+        string label,
+        string valueType,
+        string pairingMode)
+    {
+        return new IdCardFieldPlanItem
+        {
+            PageIndex = ts.PageIndex,
+            ShapeStaticId = ts.StaticId,
+            ShapeName = ts.Name,
+            Role = IdCardItemRole.DynamicValue,
+            Key = key,
+            Placeholder = placeholder,
+            Label = label,
+            ValueType = valueType,
+            PairingMode = pairingMode,
+            OriginalText = ts.Text,
+            SampleValue = (ts.Text ?? string.Empty).Trim(),
+            XMm = ts.XMm,
+            YMm = ts.YMm,
+            WidthMm = ts.WidthMm,
+            HeightMm = ts.HeightMm,
+            Alignment = ts.Alignment,
+            Font = ts.Font,
+            SizePt = ts.SizePt,
+            Bold = ts.Bold,
+            Italic = ts.Italic,
+            ColorHex = ts.ColorHex
+        };
     }
 
     private static void EnforceStrictFieldUniqueness(List<IdCardFieldPlanItem> dynamicFields, HashSet<int> consumedLabelIds)
@@ -1473,12 +1687,66 @@ public static class IdCardTemplateAnalyzer
     }
 
     private static bool IsDateMask(string? value)
-        => !string.IsNullOrWhiteSpace(value) &&
-           Regex.IsMatch(value!.Trim(), "^(?:[Xx]{2}[-/][Xx]{2}[-/][Xx]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4})$");
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var t = value!.Trim();
+        return Regex.IsMatch(t, "^(?:[Xx]{2}[-/][Xx]{2}[-/][Xx]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4}|(?:0?[1-9]|[12][0-9]|3[01])[-/.](?:0?[1-9]|1[0-2])[-/.](?:19|20)?\\d{2})$");
+    }
 
     private static bool IsPhoneMask(string? value)
-        => !string.IsNullOrWhiteSpace(value) &&
-           Regex.IsMatch(value!.Trim(), "^(?:\\+?91[\\s-]?[Xx09]{5,}|[09]{10,}|[Xx]{3,}-[Xx]{3,}-[Xx]{4})$");
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var t = value!.Trim();
+        return Regex.IsMatch(t, "^(?:\\+?91[\\s-]?[Xx0-9]{5,}|[09]{10,}|[6-9]\\d{9}|[Xx]{3,}-[Xx]{3,}-[Xx]{4})$");
+    }
+
+    private static bool IsClassOrSectionValueText(string? value, bool allowPlainSingleDigit)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return false;
+        var t = value!.Trim();
+        if (t.Length > 24 || t.IndexOf('\n') >= 0 || t.IndexOf('\r') >= 0) return false;
+        if (ClassSectionValueRegex.IsMatch(t)) return true;
+        return allowPlainSingleDigit
+            ? Regex.IsMatch(t, "^(?:1[0-2]|[1-9])$")
+            : PlainTwoDigitClassRegex.IsMatch(t);
+    }
+
+    private static bool IsUnkeyedClassOrSectionShape(IdCardTextShapeInput ts, double pageHeightMm, IdCardPhotoSlotPlan photoSlot)
+    {
+        var minBodyY = photoSlot.Found
+            ? Math.Max(photoSlot.YMm, pageHeightMm * 0.28)
+            : pageHeightMm * 0.30;
+        if (ts.YMm < minBodyY || ts.YMm >= pageHeightMm * 0.85) return false;
+        if (IsKnownFieldKey(ts.Text)) return false;
+        return IsClassOrSectionValueText(ts.Text, allowPlainSingleDigit: false);
+    }
+
+    private static bool HasSiblingAdjacentValue(IdCardTextShapeInput candidate, List<IdCardTextShapeInput> allTexts)
+    {
+        return allTexts.Any(other =>
+            other.StaticId != candidate.StaticId &&
+            !IsPurePunctuation(other.Text) &&
+            !IsKnownFieldKey(other.Text) &&
+            !StaticFooterIndicators.Contains(CleanLabelText(other.Text)) &&
+            !StaticBannerIndicators.Contains(CleanLabelText(other.Text)) &&
+            ((other.XMm >= candidate.RightMm - 2.0 && other.XMm - candidate.RightMm <= 24.0 &&
+              (Math.Abs(other.CenterYMm - candidate.CenterYMm) <= Math.Max(candidate.HeightMm, 4.0) * 0.85 || Math.Abs(other.YMm - candidate.YMm) <= 3.5)) ||
+             (other.YMm - candidate.BottomMm >= -1.8 && other.YMm - candidate.BottomMm <= 6.5 &&
+              (HorizontalOverlapMm(candidate.XMm, candidate.RightMm, other.XMm, other.RightMm) > 0.5 || Math.Abs(candidate.XMm - other.XMm) <= 6.0) &&
+              IsPlaceholderValueText(other.Text))));
+    }
+
+    private static bool IsStaticFooterOrContactValue(string labelPart, string rhs)
+    {
+        var cleanLabel = CleanLabelText(labelPart);
+        if (string.Equals(cleanLabel, "EMAIL", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(cleanLabel, "E-MAIL", StringComparison.OrdinalIgnoreCase))
+        {
+            // School/institute real email stays static unless filled with XXX or @Tag
+            return !Regex.IsMatch(rhs.Trim(), "^(?:[@#][A-Za-z]|[Xx]{3,})");
+        }
+        return rhs.IndexOf('|') >= 0 || Regex.IsMatch(rhs, "\\b\\d{6}\\b");
+    }
 
     private static bool IsDateOrPhoneMask(string? value)
         => IsDateMask(value) || IsPhoneMask(value);
@@ -1503,6 +1771,9 @@ public static class IdCardTemplateAnalyzer
 
     private static bool ContainsAny(string haystack, params string[] needles)
         => needles.Any(n => haystack.IndexOf(n, StringComparison.OrdinalIgnoreCase) >= 0);
+
+    private static bool ContainsWord(string haystack, params string[] words)
+        => words.Any(w => Regex.IsMatch(haystack, $"\\b{Regex.Escape(w)}\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
 
     private static string SingleLine(string? text)
         => (text ?? string.Empty).Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ").Trim();

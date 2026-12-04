@@ -104,18 +104,31 @@ public static class SystemOneSchema
         sb.AppendLine("    ],");
 
         var textItems = input.TextShapes.Take(40).ToList();
+        var itemLookup = currentPlan.AllItems
+            .Where(x => x.ShapeStaticId > 0 && !x.IsInlineKeyValuePart)
+            .GroupBy(x => x.ShapeStaticId)
+            .ToDictionary(g => g.Key, g => g.First());
+
         sb.AppendLine("    \"texts\": [");
         for (var i = 0; i < textItems.Count; i++)
         {
             var t = textItems[i];
+            itemLookup.TryGetValue(t.StaticId, out var ruleItem);
+            var singleText = SingleLine(t.Text);
+            var belowPhoto = currentPlan.PhotoSlot.Found &&
+                             t.YMm >= currentPlan.PhotoSlot.YMm + currentPlan.PhotoSlot.HeightMm - 2.0 &&
+                             t.YMm <= currentPlan.PhotoSlot.YMm + currentPlan.PhotoSlot.HeightMm + 16.0;
             sb.Append("      { \"id\": ").Append(t.StaticId.ToString(CultureInfo.InvariantCulture))
               .Append(", \"x\": ").Append(t.XMm.ToString("0.0", CultureInfo.InvariantCulture))
               .Append(", \"y\": ").Append(t.YMm.ToString("0.0", CultureInfo.InvariantCulture))
               .Append(", \"w\": ").Append(t.WidthMm.ToString("0.0", CultureInfo.InvariantCulture))
               .Append(", \"h\": ").Append(t.HeightMm.ToString("0.0", CultureInfo.InvariantCulture))
               .Append(", \"pt\": ").Append(t.SizePt.ToString("0.0", CultureInfo.InvariantCulture))
-              .Append(", \"color\": \"").Append(EscapeJson(t.ColorHex))
-              .Append("\", \"text\": \"").Append(EscapeJson(SingleLine(t.Text)))
+              .Append(", \"hasColon\": ").Append(singleText.Contains(":") ? "true" : "false")
+              .Append(", \"belowPhoto\": ").Append(belowPhoto ? "true" : "false")
+              .Append(", \"prelimRole\": \"").Append(EscapeJson(ruleItem?.Role.ToString() ?? "Unknown")).Append('"')
+              .Append(", \"prelimTag\": \"").Append(EscapeJson(ruleItem?.Placeholder ?? string.Empty)).Append('"')
+              .Append(", \"text\": \"").Append(EscapeJson(singleText))
               .Append("\" }");
             sb.AppendLine(i < textItems.Count - 1 ? "," : string.Empty);
         }
@@ -168,30 +181,33 @@ public static class SystemOneSchema
             questionChunks.Add(
                 $"    \"role_{idStr}\": {{\n" +
                 $"      \"type\": \"choice\",\n" +
-                $"      \"instructions\": \"Classify text shape id={idStr} ('{preview}' at y={t.YMm:0.#}mm, {t.SizePt:0.#}pt) on this ID card.\",\n" +
+                $"      \"instructions\": \"Classify text shape id={idStr} ('{preview}' at y={t.YMm:0.#}mm, {t.SizePt:0.#}pt) on this ID card. Layout modes: stacked (key above value), side-by-side (key left value right), or standalone unkeyed values (Name below photo, Designation/Post, Class & Section like XII - \\\"A\\\" or 10th).\",\n" +
                 "      \"criteria\": {\n" +
-                "        \"dynamic_value\": \"Placeholder mask (XXXX), sample person data (person name, designation, DOB, phone, cardholder address), or dynamic field slot to replace per card\",\n" +
-                "        \"static_label\": \"Fixed field caption label kept in template (e.g. DATE OF BIRTH, FATHER/HUS., BLOOD GR., MOBILE NO, ADDRESS:)\",\n" +
-                "        \"static_header_or_footer\": \"Institution name, school/hospital address footer, STAFF/ID CARD banner, or AUTHORIZED SIGNATORY kept fixed across all cards\"\n" +
+                "        \"dynamic_value\": \"Placeholder mask (XXXX), standalone unkeyed field (Name, Designation, Teacher, Student, Class XII/X/10th/XII - A), or sample value paired with a label (Name, Ft's/Father/Mother/Guardian/Parents Name, DOB, Blood Grp, Mobile, Class, Address)\",\n" +
+                "        \"static_label\": \"Fixed field caption label kept in template (e.g. DATE OF BIRTH, FATHER/HUS., FT'S NAME, GUARDIAN NAME, PARENTS NAME, CLASS, SEC, BLOOD GR., MOBILE NO, ADDRESS:)\",\n" +
+                "        \"static_header_or_footer\": \"Institution name, school/hospital address/email footer, STAFF/ID CARD banner ribbon, or bottom AUTHORIZED SIGNATORY kept fixed across all cards\"\n" +
                 "      }\n" +
                 "    }");
 
             questionChunks.Add(
                 $"    \"tag_{idStr}\": {{\n" +
                 $"      \"type\": \"choice\",\n" +
-                $"      \"instructions\": \"If text shape id={idStr} ('{preview}') is dynamic person data, which placeholder tag should print/export use?\",\n" +
+                $"      \"instructions\": \"If text shape id={idStr} ('{preview}') is dynamic cardholder data, which canonical placeholder tag should print/export use?\",\n" +
                 "      \"criteria\": {\n" +
-                "        \"name\": \"Person full name\",\n" +
-                "        \"designation\": \"Role, post, or job title\",\n" +
+                "        \"name\": \"Person full name (Student, Employee, Candidate or Staff name)\",\n" +
+                "        \"designation\": \"Role, post, or job title (e.g. Teacher, Principal, Manager, Clerk, Student)\",\n" +
                 "        \"dob\": \"Date of birth\",\n" +
                 "        \"doj\": \"Date of joining\",\n" +
-                "        \"father_husband_name\": \"Father or husband name\",\n" +
+                "        \"father_husband_name\": \"Father name, Ft's name, F's name, S/O, D/O, or Husband name\",\n" +
+                "        \"mother_name\": \"Mother name\",\n" +
+                "        \"guardian_name\": \"Guardian name\",\n" +
+                "        \"parents_name\": \"Parents name\",\n" +
                 "        \"blood_group\": \"Blood group\",\n" +
-                "        \"mobile\": \"Cardholder mobile or phone number\",\n" +
+                "        \"mobile\": \"Cardholder mobile or emergency contact phone number\",\n" +
                 "        \"address\": \"Cardholder residential address\",\n" +
-                "        \"id_number\": \"Employee/Student/Roll/ID number\",\n" +
-                "        \"class_section\": \"Class/Grade/Section\",\n" +
-                "        \"department\": \"Department/Branch\",\n" +
+                "        \"id_number\": \"Employee/Student/Admission/Roll/ID number\",\n" +
+                "        \"class_section\": \"Class, Grade, Standard or Section (e.g. XII, X, 10, 10th, XII - A, X - B, LKG, UKG)\",\n" +
+                "        \"department\": \"Department/Branch/Stream\",\n" +
                 "        \"valid_upto\": \"Validity or expiry date\",\n" +
                 "        \"other\": \"Not dynamic or other custom field\"\n" +
                 "      }\n" +
@@ -391,6 +407,10 @@ public static class SystemOneSchema
                     item.PairingMode == "horizontal_key_value" ||
                     item.PairingMode == "stacked_key_above_value" ||
                     item.PairingMode == "paired_real_sample" ||
+                    item.PairingMode == "inferred_below_photo" ||
+                    item.PairingMode == "inferred_below_name" ||
+                    item.PairingMode == "inferred_class_section" ||
+                    item.PairingMode == "keyword_standalone" ||
                     item.PairingMode == "explicit_tag" ||
                     item.PairingMode == "field_label";
 
@@ -401,13 +421,24 @@ public static class SystemOneSchema
                 if (item.Role != newRole && (!isHighConfidenceRule || roleDecision.Probability >= 0.88))
                 {
                     item.Role = newRole;
+                    if (newRole == IdCardItemRole.DynamicValue && string.IsNullOrWhiteSpace(item.Placeholder))
+                    {
+                        item.Key = "custom_field";
+                        item.Placeholder = "@Field";
+                    }
                     updatedCount++;
                 }
+
+                var hasSpecificRuleTag = isHighConfidenceRule &&
+                                         !string.IsNullOrWhiteSpace(item.Key) &&
+                                         !string.Equals(item.Key, "custom_field", StringComparison.OrdinalIgnoreCase) &&
+                                         !string.Equals(item.Key, "field", StringComparison.OrdinalIgnoreCase);
 
                 if (newRole == IdCardItemRole.DynamicValue &&
                     decisions.TryGetValue($"tag_{item.ShapeStaticId}", out var tagDecision) &&
                     tagDecision.Probability >= Math.Min(0.32, minConfidenceThreshold) &&
-                    !string.Equals(tagDecision.SelectedOption, "other", StringComparison.OrdinalIgnoreCase))
+                    !string.Equals(tagDecision.SelectedOption, "other", StringComparison.OrdinalIgnoreCase) &&
+                    (!hasSpecificRuleTag || tagDecision.Probability >= 0.78))
                 {
                     var mappedPlaceholder = IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel(
                         tagDecision.SelectedOption.Replace('_', ' '),

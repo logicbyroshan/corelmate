@@ -565,10 +565,12 @@ try
 	realTextCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 310, Text = "Sunrise Public School", XMm = 6, YMm = 8, WidthMm = 42, HeightMm = 8, SizePt = 14 });
 	realTextCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 311, Text = "Rohan Verma", XMm = 8, YMm = 49, WidthMm = 38, HeightMm = 4, SizePt = 11 });
 	realTextCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 312, Text = "Senior Teacher", XMm = 10, YMm = 54, WidthMm = 34, HeightMm = 3.5, SizePt = 9 });
+	realTextCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 313, Text = "Red House", XMm = 12, YMm = 61, WidthMm = 30, HeightMm = 3.5, SizePt = 9 });
 
 	var initialRealPlan = IdCardTemplateAnalyzer.AnalyzePage(realTextCardInput);
 	var sysOneReqJson = SystemOneSchema.BuildRequestJson(realTextCardInput, initialRealPlan, "kev-0.8b");
-	if (!sysOneReqJson.Contains("\"model\": \"kev-0.8b\"") || !sysOneReqJson.Contains("\"role_311\"") || !sysOneReqJson.Contains("\"tag_311\""))
+	if (!sysOneReqJson.Contains("\"model\": \"kev-0.8b\"") || !sysOneReqJson.Contains("\"role_311\"") || !sysOneReqJson.Contains("\"tag_313\"") ||
+		!sysOneReqJson.Contains("\"guardian_name\"") || !sysOneReqJson.Contains("\"parents_name\""))
 	{
 		throw new InvalidOperationException("SystemOne request JSON construction failed.");
 	}
@@ -582,14 +584,17 @@ try
 			""role_311"": { ""type"": ""choice"", ""choice"": ""dynamic_value"", ""confidence"": 0.90, ""probabilities"": { ""dynamic_value"": 0.93 } },
 			""tag_311"": { ""type"": ""choice"", ""choice"": ""name"", ""confidence"": 0.35, ""probabilities"": { ""name"": 0.42 } },
 			""role_312"": { ""type"": ""choice"", ""choice"": ""dynamic_value"", ""confidence"": 0.85, ""probabilities"": { ""dynamic_value"": 0.89 } },
-			""tag_312"": { ""type"": ""choice"", ""choice"": ""designation"", ""confidence"": 0.84, ""probabilities"": { ""designation"": 0.88 } }
+			""tag_312"": { ""type"": ""choice"", ""choice"": ""designation"", ""confidence"": 0.84, ""probabilities"": { ""designation"": 0.88 } },
+			""role_313"": { ""type"": ""choice"", ""choice"": ""dynamic_value"", ""confidence"": 0.86, ""probabilities"": { ""dynamic_value"": 0.90 } },
+			""tag_313"": { ""type"": ""choice"", ""choice"": ""department"", ""confidence"": 0.85, ""probabilities"": { ""department"": 0.88 } }
 		}
 	}";
 	var parsedDecisions = SystemOneSchema.ParseResponseDecisions(mockSysOneResponse);
 	var aiUpdated = SystemOneSchema.ApplyDecisionsToPlan(realTextCardInput, initialRealPlan, parsedDecisions);
-	if (aiUpdated < 2 || initialRealPlan.DynamicFields.Count != 2 ||
+	if (aiUpdated < 1 || initialRealPlan.DynamicFields.Count != 3 ||
 		!initialRealPlan.DynamicFields.Exists(f => f.Placeholder == "@Name" && f.ShapeStaticId == 311) ||
-		!initialRealPlan.DynamicFields.Exists(f => f.Placeholder == "@Designation" && f.ShapeStaticId == 312))
+		!initialRealPlan.DynamicFields.Exists(f => f.Placeholder == "@Designation" && f.ShapeStaticId == 312) ||
+		!initialRealPlan.DynamicFields.Exists(f => f.Placeholder == "@Department" && f.ShapeStaticId == 313))
 	{
 		throw new InvalidOperationException("SystemOne decision application failed to promote real sample text fields.");
 	}
@@ -626,17 +631,21 @@ try
 		throw new InvalidOperationException("Real-sample field promotion or Key-never-Value protection failed.");
 	}
 
-	// Verify low-confidence AI predictions do not overturn high-confidence deterministic rule matches
+	// Verify low-confidence AI predictions do not overturn high-confidence deterministic rule or tag matches
 	var lowConfidenceNoise = @"{
 		""answers"": {
 			""is_id_card"": { ""type"": ""noul"", ""noul"": 0.30 },
-			""role_415"": { ""type"": ""choice"", ""choice"": ""static_label"", ""probabilities"": { ""static_label"": 0.63 } }
+			""role_415"": { ""type"": ""choice"", ""choice"": ""static_label"", ""probabilities"": { ""static_label"": 0.63 } },
+			""role_417"": { ""type"": ""choice"", ""choice"": ""dynamic_value"", ""probabilities"": { ""dynamic_value"": 0.80 } },
+			""tag_417"": { ""type"": ""choice"", ""choice"": ""name"", ""probabilities"": { ""name"": 0.42 } }
 		}
 	}";
 	SystemOneSchema.ApplyDecisionsToPlan(sampleCardInput, samplePlan, SystemOneSchema.ParseResponseDecisions(lowConfidenceNoise));
-	if (!samplePlan.IsIdCardDetected || !samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 415 && f.Placeholder == "@DOB"))
+	if (!samplePlan.IsIdCardDetected ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 415 && f.Placeholder == "@DOB") ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 417 && f.Placeholder == "@BloodGroup"))
 	{
-		throw new InvalidOperationException("Low-confidence AI response should not overturn deterministic ID card or DOB match.");
+		throw new InvalidOperationException("Low-confidence AI response should not overturn deterministic ID card, DOB, or BloodGroup tag match.");
 	}
 
 	// 18. Explicit @Tag / #Tag syntax & manual selection inference tests
@@ -667,6 +676,50 @@ try
 		manualCustomTag != "@CustomField" || manualCustomKey != "custom_field")
 	{
 		throw new InvalidOperationException("Explicit @Tag / #Tag recognition or manual selection tag inference failed.");
+	}
+
+	// 19. Unkeyed Name / Designation / Class-Section (XII - "A", X, 10th) + Ft's/Guardian/Parents/Mother + Inline Real Values
+	var schoolRealCard = new IdCardPageAnalysisInput
+	{
+		DocumentName = "IndianSchoolUnkeyedAndKeysCard",
+		PageIndex = 1,
+		PageWidthMm = 54.0,
+		PageHeightMm = 86.0
+	};
+	schoolRealCard.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 601, ShapeType = "rectangle", XMm = 17, YMm = 18, WidthMm = 20, HeightMm = 23, HasOutline = true });
+	schoolRealCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 610, Text = "Aarav Patel", XMm = 6, YMm = 43, WidthMm = 42, HeightMm = 4, SizePt = 11 }); // unkeyed real Name below photo
+	schoolRealCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 611, Text = "Student", XMm = 12, YMm = 47.5, WidthMm = 30, HeightMm = 3.2, SizePt = 8.5 }); // unkeyed Designation below Name
+	schoolRealCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 612, Text = "XII - \"A\"", XMm = 14, YMm = 51.5, WidthMm = 26, HeightMm = 3.2, SizePt = 8.5 }); // unkeyed Class - "Section"
+	schoolRealCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 613, Text = "FT'S NAME", XMm = 5, YMm = 56, WidthMm = 18, HeightMm = 2.6, SizePt = 7 }); // stacked key
+	schoolRealCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 614, Text = "Mahesh Patel", XMm = 5, YMm = 59, WidthMm = 36, HeightMm = 3, SizePt = 8 }); // stacked real value
+	schoolRealCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 615, Text = "GUARDIAN NAME :", XMm = 5, YMm = 63.5, WidthMm = 20, HeightMm = 2.6, SizePt = 7 }); // side-by-side key
+	schoolRealCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 616, Text = "Suresh Gupta", XMm = 26, YMm = 63.5, WidthMm = 24, HeightMm = 2.8, SizePt = 7.5 }); // side-by-side real value
+	schoolRealCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 617, Text = "PARENTS NAME : Ramesh & Sunita\rMOTHER'S NAME : Kavita Patel", XMm = 5, YMm = 68, WidthMm = 44, HeightMm = 6, SizePt = 7 }); // inline real composite
+
+	var schoolPlan = IdCardTemplateAnalyzer.AnalyzePage(schoolRealCard);
+	if (schoolPlan.DynamicFields.Count != 7 ||
+		!schoolPlan.DynamicFields.Exists(f => f.ShapeStaticId == 610 && f.Placeholder == "@Name") ||
+		!schoolPlan.DynamicFields.Exists(f => f.ShapeStaticId == 611 && f.Placeholder == "@Designation") ||
+		!schoolPlan.DynamicFields.Exists(f => f.ShapeStaticId == 612 && f.Placeholder == "@Class") ||
+		!schoolPlan.DynamicFields.Exists(f => f.ShapeStaticId == 614 && f.Placeholder == "@FatherHusbandName") ||
+		!schoolPlan.DynamicFields.Exists(f => f.ShapeStaticId == 616 && f.Placeholder == "@GuardianName") ||
+		!schoolPlan.DynamicFields.Exists(f => f.ShapeStaticId == 617 && f.Placeholder == "@ParentsName") ||
+		!schoolPlan.DynamicFields.Exists(f => f.ShapeStaticId == 617 && f.Placeholder == "@MotherName"))
+	{
+		throw new InvalidOperationException("Unkeyed Name/Designation/Class-Section or Father/Guardian/Parents/Mother recognition failed.");
+	}
+
+	// Verify standalone X / 10 / 10th / inline Class : X - "B" variations also map cleanly
+	foreach (var clsSample in new[] { "X", "XII", "10", "10th", "X - \"B\"" })
+	{
+		var clsInput = new IdCardPageAnalysisInput { DocumentName = "ClsCheck", PageIndex = 1, PageWidthMm = 54, PageHeightMm = 86 };
+		clsInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 1, ShapeType = "rectangle", XMm = 17, YMm = 18, WidthMm = 20, HeightMm = 24, HasOutline = true });
+		clsInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 2, Text = clsSample, XMm = 12, YMm = 55, WidthMm = 30, HeightMm = 4 });
+		var clsPlan = IdCardTemplateAnalyzer.AnalyzePage(clsInput);
+		if (!clsPlan.DynamicFields.Exists(f => f.ShapeStaticId == 2 && f.Placeholder == "@Class"))
+		{
+			throw new InvalidOperationException($"Standalone class sample '{clsSample}' was not recognized as @Class.");
+		}
 	}
 }
 finally
