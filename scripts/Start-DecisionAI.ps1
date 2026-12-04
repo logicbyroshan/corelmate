@@ -30,14 +30,19 @@ try {
     }
 
     $env:KEV_DTYPE = "fp32"
+    $env:PYTHONUNBUFFERED = "1"
+    $env:HF_HUB_DISABLE_SYMLINKS_WARNING = "1"
+
+    $serveArgs = "-u -m kev.serve --run $Model --device $Device --port $Port"
     if ($Background) {
+        $logOut = Join-Path $localAppData "CorelMate\kev-stdout.log"
+        $logErr = Join-Path $localAppData "CorelMate\kev-stderr.log"
         Write-Host "Starting local Decision AI server ($Model on http://127.0.0.1:$Port/v1/systemone) in background..." -ForegroundColor Cyan
-        $argsList = "run --extra serve --no-dev python -m kev.serve --run $Model --device $Device --port $Port"
-        $proc = Start-Process -FilePath "uv" -ArgumentList $argsList -WorkingDirectory $kevDir -WindowStyle Minimized -PassThru
-        Write-Host "[OK] Kev server started (PID=$($proc.Id)). First launch downloads model weights (~1.6 GB) if not cached." -ForegroundColor Green
+        $proc = Start-Process -FilePath $venvPython -ArgumentList $serveArgs -WorkingDirectory $kevDir -RedirectStandardOutput $logOut -RedirectStandardError $logErr -WindowStyle Hidden -PassThru
+        Write-Host "[OK] Kev server started (PID=$($proc.Id)). Logs: $logOut" -ForegroundColor Green
     } else {
         Write-Host "Starting local Decision AI server ($Model on http://127.0.0.1:$Port/v1/systemone)..." -ForegroundColor Cyan
-        uv run --extra serve --no-dev python -m kev.serve --run $Model --device $Device --port $Port
+        & $venvPython -u -m kev.serve --run $Model --device $Device --port $Port
     }
 }
 finally {
