@@ -403,3 +403,21 @@ What changed:
 Testing performed: Release solution build, `CorelMate.Tests` + `HindiConverterTests`, STA WPF smoke check, and local deployment via `Install-Dev.ps1`.
 
 Follow-up: Re-run `scripts\Install-Dev.ps1` with CorelDRAW closed if CorelDRAW is currently running, then merge via PR.
+
+## 2026-12-04: Google Input Tools-Style Word Suggestions & Hinglish Phonetic Fixes
+
+Task: Add interactive Google Input Tools–style word alternative selection to the Hindi Docker and fix real-world Hinglish conversion mistakes spotted across common Indian names/words.
+
+Reason: Rule-based transliteration needs user-selectable word alternatives (short/long vowels, dental/retroflex, sibilants, anusvara) that update both Unicode and legacy font targets and remember user choices.
+
+Files/areas affected: `src/CorelMate.HindiConverter/Core/Models.cs`, `src/CorelMate.HindiConverter/Core/ConversionEngine.cs`, `src/CorelMate.HindiConverter/Profiles/EnglishPhoneticProfile.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/HindiDockerPanel.*`, `tests/CorelMate.Tests/HindiConverterTests.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+- Fixed `ri` vocalic trigger after vowels (`harish` -> `हरीश`), `m` anusvara overtriggering (`mamta` -> `ममता`), `-a`/`-i`/`-u`/`-ai` ending rules (`kavita` -> `कविता`, `desai` -> `देसाई`, `raju` -> `राजू`), and expanded lexicon.
+- Implemented `GetCandidatesForWord` and `GetUnicodeWordVariants` in `EnglishPhoneticProfile` plus `ConversionRequest.WordOverrides`.
+- Added cursor-tracking suggestion pill bar (`Click` + `Alt+1..6` shortcuts) in `HindiDockerPanel` with local persistence in `%LOCALAPPDATA%\CorelMate\hindi_word_overrides.txt` and override propagation into `DevLys`/`Kruti`/`Shree` and CorelDRAW selection apply.
+- Expanded `HindiConverterTests.cs` with real-word assertions, suggestion generation checks, and override chaining tests.
+
+Testing performed: Release build, full `CorelMate.Tests` + `HindiConverterTests`, STA WPF suggestion bar E2E test, and local deployment via `Install-Dev.ps1`.
+
+Follow-up: Re-run `Install-Dev.ps1` with CorelDRAW closed if CorelDRAW is open, then merge via PR.

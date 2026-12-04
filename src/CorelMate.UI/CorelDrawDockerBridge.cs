@@ -169,7 +169,8 @@ internal static class CorelDrawDockerBridge
         List<DockerSelectedTextItem> sourceItems,
         string sourceProfileId,
         string destinationProfileId,
-        bool allowUncertainAutoDetect)
+        bool allowUncertainAutoDetect,
+        IDictionary<string, string>? wordOverrides = null)
     {
         var list = new List<DockerSelectedTextItem>();
         foreach (var src in sourceItems)
@@ -180,7 +181,8 @@ internal static class CorelDrawDockerBridge
                 SourceProfileId = sourceProfileId,
                 DestinationProfileId = destinationProfileId,
                 SourceFontNameHint = src.FontName,
-                AllowUncertainAutoDetect = allowUncertainAutoDetect
+                AllowUncertainAutoDetect = allowUncertainAutoDetect,
+                WordOverrides = wordOverrides
             });
 
             list.Add(new DockerSelectedTextItem
@@ -208,7 +210,8 @@ internal static class CorelDrawDockerBridge
         string destinationProfileId,
         string destinationFontName,
         string? singleObjectOverrideText,
-        bool allowUncertainAutoDetect)
+        bool allowUncertainAutoDetect,
+        IDictionary<string, string>? wordOverrides = null)
     {
         var summary = new DockerApplySummary();
         var app = TryConnectRunningCorelDraw();
@@ -263,7 +266,8 @@ internal static class CorelDrawDockerBridge
                     SourceProfileId = sourceProfileId,
                     DestinationProfileId = destinationProfileId,
                     SourceFontNameHint = fontName,
-                    AllowUncertainAutoDetect = allowUncertainAutoDetect
+                    AllowUncertainAutoDetect = allowUncertainAutoDetect,
+                    WordOverrides = wordOverrides
                 });
 
                 if (!conv.Success)

@@ -159,13 +159,46 @@
       </Grid>
 
       <TextBox x:Name="InputTextBox"
-               MinHeight="88"
-               MaxHeight="150"
+               MinHeight="82"
+               MaxHeight="140"
                AcceptsReturn="True"
                TextWrapping="Wrap"
                VerticalScrollBarVisibility="Auto"
                TextChanged="InputTextBox_TextChanged"
+               SelectionChanged="InputTextBox_SelectionChanged"
+               PreviewKeyDown="InputTextBox_PreviewKeyDown"
                Style="{StaticResource DockerTextBoxStyle}" />
+
+      <!-- Google Input Tools-Style Word Correction Bar -->
+      <Border x:Name="WordSuggestionsBorder"
+              Visibility="Collapsed"
+              Background="{StaticResource CorelDockerSurface}"
+              BorderBrush="{StaticResource CorelDockerBorder}"
+              BorderThickness="1"
+              CornerRadius="2"
+              Padding="6,4"
+              Margin="0,6,0,0">
+        <StackPanel>
+          <Grid Margin="0,0,0,3">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="ActiveWordLabel"
+                       Grid.Column="0"
+                       Text="Suggestions"
+                       FontSize="10.5"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource CorelDockerTextSecondary}"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="1"
+                       Text="Click to fix (Alt+1..6)"
+                       FontSize="10"
+                       Foreground="{StaticResource CorelDockerTextMuted}" />
+          </Grid>
+          <WrapPanel x:Name="SuggestionsWrapPanel" Orientation="Horizontal" />
+        </StackPanel>
+      </Border>
 
       <!-- Output Text Section -->
       <Grid Margin="0,8,0,4">
@@ -192,11 +225,12 @@
       </Grid>
 
       <TextBox x:Name="OutputTextBox"
-               MinHeight="88"
-               MaxHeight="150"
+               MinHeight="82"
+               MaxHeight="140"
                AcceptsReturn="True"
                TextWrapping="Wrap"
                VerticalScrollBarVisibility="Auto"
+               SelectionChanged="OutputTextBox_SelectionChanged"
                Style="{StaticResource DockerTextBoxStyle}" />
 
       <!-- Compact Status Line -->

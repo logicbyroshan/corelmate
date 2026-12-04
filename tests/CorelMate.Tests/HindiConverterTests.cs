@@ -470,7 +470,60 @@ public static class HindiConverterTests
             DestinationProfileId = EnglishPhoneticProfile.ProfileId
         }).OutputText);
 
-        Console.WriteLine($"All Universal Hindi Converter 5-profile + Bidirectional English<->Hindi tests passed ({HindiTestVectors.All.Count} vectors + verified TTF glyph fixes + ShreeDev/ShreeLipi round-trips + legacy-to-legacy + bilingual transliteration).");
+        // 10. Real-world Hinglish Phonetic Fixes & Google Input Tools-Style Multi-Candidate Suggestions
+        var realWordChecks = new (string Input, string ExpectedUnicode)[]
+        {
+            ("harish", "हरीश"),
+            ("sarita", "सरिता"),
+            ("mamta", "ममता"),
+            ("ganpati", "गणपति"),
+            ("kavita", "कविता"),
+            ("desai", "देसाई"),
+            ("raju", "राजू"),
+            ("devi", "देवी"),
+            ("patidar", "पाटीदार")
+        };
+        foreach (var (inp, exp) in realWordChecks)
+        {
+            var r = bilingualEngine.Convert(new ConversionRequest
+            {
+                InputText = inp,
+                SourceProfileId = EnglishPhoneticProfile.ProfileId,
+                DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+            });
+            AssertEqual($"Hinglish word '{inp}'", exp, r.OutputText);
+        }
+
+        // Unfamiliar Hinglish ending -a / -i / -u rule test (not in lexicon)
+        AssertEqual("Rule-based -a ending 'rashmika'", "रश्मिका", bilingualEngine.Convert(new ConversionRequest
+        {
+            InputText = "rashmika",
+            SourceProfileId = EnglishPhoneticProfile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText);
+
+        var damorCandidates = EnglishPhoneticProfile.GetCandidatesForWord("damor");
+        if (damorCandidates.Count < 3 || !damorCandidates.Contains("डामोर") || !damorCandidates.Contains("दमोर"))
+            throw new InvalidOperationException($"Expected multiple ranked suggestions for 'damor', got: {string.Join(", ", damorCandidates)}");
+
+        var hindiVariants = EnglishPhoneticProfile.GetUnicodeWordVariants("हिंदी");
+        if (!hindiVariants.Contains("हिन्दी"))
+            throw new InvalidOperationException($"Expected 'हिन्दी' variant for 'हिंदी', got: {string.Join(", ", hindiVariants)}");
+
+        // WordOverride propagation through Unicode -> DevLys 010
+        var overriddenDevLys = bilingualEngine.Convert(new ConversionRequest
+        {
+            InputText = "roshan damor",
+            SourceProfileId = EnglishPhoneticProfile.ProfileId,
+            DestinationProfileId = DevLys010Profile.ProfileId,
+            WordOverrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["damor"] = "दामोर"
+            }
+        });
+        AssertEqual("WordOverride 'damor'->'दामोर' chained into DevLys010", "jks'ku nkeksgj".Replace("sgj", "sj"), overriddenDevLys.OutputText);
+
+        Console.WriteLine($"All Universal Hindi Converter 5-profile + Bidirectional + Suggestion tests passed ({HindiTestVectors.All.Count} vectors + verified TTF glyph fixes + ShreeDev/ShreeLipi + bilingual + multi-candidate selection).");
     }
 
     private static void AssertEqual(string label, string expected, string actual)
