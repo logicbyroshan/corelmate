@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-04: IDCard Pre-Export Dynamic/Static Confirmation & PrintFlow API Sender
+
+Task: Ensure IDCard analysis works automatically on the active current page, shows the user a clear Dynamic vs Static confirmation dialog before generating PDF/JSON files, and provides an API endpoint integration to automatically send the PDF + JSON metadata to PrintFlow and start printing on click.
+
+Files/areas affected: `src/CorelMate.Core/PrintFlowPayload.cs`, `src/CorelMate.UI/PrintFlowApiClient.cs`, `src/CorelMate.UI/IdCardConfirmWindow.xaml`, `src/CorelMate.UI/IdCardConfirmWindow.xaml.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `docs/PRINTFLOW_API.md`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Added `IdCardConfirmWindow` showing Photo slot geometry, side-by-side lists of **Dynamic** fields (to be stripped/mapped) vs **Static** items (kept in background PDF), and Cancel / Confirm & Generate buttons, invoked automatically on `Generate Template...` after re-scanning the active page.
+2. Added `PrintFlowEndpointHelper` and `PrintFlowApiClient` sending `multipart/form-data` (`metadata`, `documentName`, `autoStartPrint`, `templatePdf`) on explicit user click to PrintFlow's configurable URL, documented in `docs/PRINTFLOW_API.md`.
+3. Added endpoint validation and API envelope JSON unit tests in `tests/CorelMate.Tests/Program.cs`.
+
 ## 2026-12-04: Smart ID Card Template Analyzer & Non-Destructive PrintFlow PDF/JSON Generator
 
 Task: Upgrade `IDCard` Docker so it checks if the active page has an ID Card design, identifies the photo frame (box/rounded/oval/curve + inner/PowerClip sample image) and fonts, differentiates static elements from dynamic placeholders across inline, horizontal, stacked key-over-value, and unkeyed layouts, maps `<<Name>>`/`<<DOB>>`/etc. into PrintFlow v2.0 JSON, and exports either Clean Empty PDF or Mapping Tags PDF via `Generate Template` without mutating the designer's working `.cdr`. (Per user answer, row/column gap adjustment was skipped for now.)

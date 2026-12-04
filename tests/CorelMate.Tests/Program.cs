@@ -514,6 +514,27 @@ try
 	{
 		throw new InvalidOperationException("PrintFlow v2.0 JSON output validation failed.");
 	}
+
+	// 14. PrintFlow API Payload & URL Validation Tests
+	if (!PrintFlowEndpointHelper.TryValidateEndpointUrl("http://localhost:5000/api/printflow/templates/import", out var pfUri, out _) || pfUri == null)
+	{
+		throw new InvalidOperationException("Valid PrintFlow endpoint URL was rejected.");
+	}
+	if (PrintFlowEndpointHelper.TryValidateEndpointUrl("ftp://invalid-scheme/upload", out _, out _))
+	{
+		throw new InvalidOperationException("Non-HTTP scheme should be rejected for PrintFlow API endpoint.");
+	}
+
+	var apiEnvelope = PrintFlowEndpointHelper.BuildApiEnvelopeJson(new PrintFlowUploadRequest
+	{
+		DocumentName = "InlineCompositeCard",
+		AutoStartPrint = true,
+		TemplateJsonContent = printFlowJson
+	}, compPlan);
+	if (!apiEnvelope.Contains("\"autoStartPrint\": true") || !apiEnvelope.Contains("\"template\": {"))
+	{
+		throw new InvalidOperationException("PrintFlow API envelope JSON construction failed.");
+	}
 }
 finally
 {

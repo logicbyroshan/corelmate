@@ -16,6 +16,13 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 19) - Pre-Export Confirmation & PrintFlow API Upload Endpoint
+
+- **Mandatory Pre-Export Confirmation (`IdCardConfirmWindow`, `IdCardDockerPanel`)**:
+  - Automatically scans the active current page right before export (preserving user Role/Tag edits) and opens a confirmation modal clearly listing the detected **Photo Slot**, every **Dynamic** slot to be stripped/replaced & mapped (`<<Name>>`, `<<Designation>>`, `<<DOB>>`, etc.), and every **Static** element kept intact in the background PDF before writing files.
+- **PrintFlow API Delivery Contract & Sender (`PrintFlowEndpointHelper`, `PrintFlowApiClient`, `docs/PRINTFLOW_API.md`)**:
+  - Added an explicit user-triggered **`Send to PrintFlow`** workflow in the `IDCard` Docker with configurable endpoint URL (`printflow_endpoint.txt`, default `http://localhost:5000/api/printflow/templates/import`) and **`Auto-start print job on PrintFlow`** toggle, posting `multipart/form-data` (`metadata` JSON + `templatePdf` + `autoStartPrint`) to start PrintFlow printing cleanly.
+
 ## CorelMate 1.18.1 (Update 18) - Smart ID Card Template Analyzer & PrintFlow PDF/JSON Generator
 
 - **Smart ID Card Detection & PrintFlow v2.0 Analyzer (`IdCardTemplateAnalyzer`)**:

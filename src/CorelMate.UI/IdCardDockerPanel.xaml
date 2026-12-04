@@ -233,7 +233,7 @@
         </Grid.ColumnDefinitions>
         <Button x:Name="ExportButton"
                 Grid.Column="0"
-                Content="Generate Template"
+                Content="Generate Template..."
                 Click="ExportButton_Click"
                 Style="{StaticResource DockerPrimaryButtonStyle}" />
         <Button x:Name="OpenFolderButton"
@@ -244,6 +244,36 @@
                 Style="{StaticResource DockerSecondaryButtonStyle}"
                 ToolTip="Open output folder in Explorer" />
       </Grid>
+
+      <Border Style="{StaticResource DockerDividerStyle}" />
+
+      <!-- PrintFlow API Delivery (Future Integration) -->
+      <TextBlock Text="PrintFlow API" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="40" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="URL" Style="{StaticResource DockerFieldLabelStyle}" />
+        <TextBox x:Name="PrintFlowEndpointTextBox"
+                 Grid.Column="1"
+                 LostFocus="PrintFlowEndpointTextBox_LostFocus"
+                 Style="{StaticResource DockerCompactTextBoxStyle}"
+                 ToolTip="PrintFlow HTTP endpoint receiving exported Template PDF + JSON metadata" />
+      </Grid>
+
+      <CheckBox x:Name="AutoStartPrintCheckBox"
+                Content="Auto-start print job on PrintFlow"
+                IsChecked="True"
+                Style="{StaticResource DockerCheckBoxStyle}"
+                Margin="0,4,0,4" />
+
+      <Button x:Name="SendPrintFlowButton"
+              Content="Send to PrintFlow"
+              Click="SendPrintFlowButton_Click"
+              Style="{StaticResource DockerSecondaryButtonStyle}"
+              ToolTip="Send generated Template PDF + JSON to PrintFlow API to start printing" />
 
     </StackPanel>
   </ScrollViewer>
