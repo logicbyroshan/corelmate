@@ -544,3 +544,22 @@ What changed:
 Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests`, STA WPF instantiation smoke test (`IdCardDockerPanel`, `IdCardConfirmWindow`), and `scripts\Install-Dev.ps1`.
 
 Follow-up: Merge through GitHub PR workflow to `main`.
+
+## 2026-12-04: Expand IDCard Field Heuristics & Decision AI Context (Class/Section, Unkeyed Name/Designation, Parent Variants)
+
+Task: Improve both deterministic field rules and local `kev-0.8b` `/v1/systemone` decision accuracy across stacked, side-by-side, inline real-sample, and unkeyed ID Card layouts (especially Indian school Class & Section patterns like `XII - "A"`, `X`, `10`, `10th` and `Ft's` / `Guardian` / `Parents` / `Mother` name labels).
+
+Reason: Real cards often omit `XXXX` masks or omit keys completely on Name, Designation, and Class - "Section", and mix stacked, side-by-side, and inline formats.
+
+Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.Core/SystemOneSchema.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+- Expanded `KnownKeyLabels` and `NormalizePlaceholderFromLabel` with `@GuardianName`, `@ParentsName`, `@MotherName`, `Ft's Name` / `F's Name` -> `@FatherHusbandName`, and separate `Section` (`@Section`) vs `Class & Sec` (`@Class`).
+- Added `PromoteUnkeyedRealSampleValues` promoting real unkeyed Name below Photo and real Designation below Name or matching `StandaloneDesignationTitles`.
+- Added `ClassSectionValueRegex` and `IsUnkeyedClassOrSectionShape` recognizing `XII`, `X`, `10`, `10th`, `XII - "A"`, `LKG - "A"`, `UKG` both standalone and paired.
+- Updated `TryAnalyzeCompositeInlineLines` to accept mid-card real values on known keys (`CLASS : 10th - "B"`, `PARENTS NAME : Ramesh & Sunita`) while guarding school/footer contact lines.
+- Enriched `SystemOneSchema` `state.texts` (`hasColon`, `belowPhoto`, `prelimRole`, `prelimTag`), expanded `role_{id}` / `tag_{id}` criteria, and protected new unkeyed rule inferences against low-confidence AI flips.
+
+Testing performed: Release build, full `CorelMate.Tests` + `HindiConverterTests`, and local deployment via `scripts\Install-Dev.ps1`.
+
+Follow-up: Merge through GitHub PR workflow to `main`.

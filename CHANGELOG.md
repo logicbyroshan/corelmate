@@ -16,6 +16,17 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 26) - Enhanced ID Card Field Rules & Decision AI Schema (Stacked, Side-by-Side, Unkeyed Class/Designation/Name & Parent Variants)
+
+- **Expanded Field Key & Tag Normalization (`IdCardTemplateAnalyzer`)**:
+  - Added full support for `Ft's Name`, `F's Name`, `F/Name`, `S/O`/`D/O`/`W/O`/`C/O`, `Guardian Name` (`@GuardianName`), `Parents Name` (`@ParentsName`), `Mother's Name` (`@MotherName`), `Class & Sec` (`@Class`), and standalone `Section`/`Div` (`@Section`).
+- **Unkeyed Real-Sample Value & Class/Section Detection (`IdCardTemplateAnalyzer`)**:
+  - Promoted unkeyed real `Name` directly below photo frames and unkeyed real `Designation` right below `Name` or matching known role titles (`Teacher`, `Principal`, `Student`, `Manager`, etc.) without requiring `XXXX` masks.
+  - Added `ClassSectionValueRegex` recognizing Roman/numeric/quoted-section formats (`XII`, `X`, `10`, `10th`, `XII - "A"`, `X - "B"`, `LKG - "A"`, `UKG`) both standalone and in stacked/side-by-side/inline layouts.
+  - Extended `TryAnalyzeCompositeInlineLines` to accept mid-card real values on known keys (e.g. `PARENTS NAME : Ramesh & Sunita`, `CLASS : 10th - "B"`) while protecting static footer/school contact lines.
+- **Richer Decision AI `/v1/systemone` Prompt & State Context (`SystemOneSchema`)**:
+  - Enriched `state.texts` with `hasColon`, `belowPhoto`, `prelimRole`, and `prelimTag` hints, expanded `role_{id}` instructions across all 3 layout modes, and added `guardian_name` and `parents_name` tag choices alongside `kev-0.8b` rule protection.
+
 ## CorelMate 1.18.1 (Update 25) - `@Tag` Placeholders & Select-First `+ Add Field` UX
 
 - **`@Tag` Placeholder Format (`IdCardTemplateAnalyzer`, `IdCardDockerPanel`, `IdCardConfirmWindow`, `CorelDrawDockerBridge`, `docs/PRINTFLOW_API.md`)**:
