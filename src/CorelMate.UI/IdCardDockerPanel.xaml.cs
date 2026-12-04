@@ -257,10 +257,12 @@ public partial class IdCardDockerPanel : UserControl
                 if (existing.Role == IdCardItemRole.StaticKept && sel.Role != IdCardItemRole.StaticKept)
                 {
                     existing.Role = sel.Role;
-                    if (string.IsNullOrWhiteSpace(existing.Placeholder))
+                    if (string.IsNullOrWhiteSpace(existing.Placeholder) ||
+                        string.Equals(existing.Placeholder, "@Field", StringComparison.OrdinalIgnoreCase))
                     {
                         existing.Placeholder = sel.Placeholder;
                         existing.Key = sel.Key;
+                        EnsureUniqueManualKey(_currentSnapshot.Plan, existing);
                     }
                     updatedCount++;
                 }
@@ -280,15 +282,20 @@ public partial class IdCardDockerPanel : UserControl
         UpdateDetectionSummary(_currentSnapshot.Plan);
         BindMappingRows();
 
-        // Focus newly added item cleanly in list for immediate Tag editing
+        // Focus newly added item cleanly in list and highlight Tag box so user can immediately type field name
         var focusId = selectedItems[0].ShapeStaticId;
         if (FieldsListBox.ItemsSource is List<IdCardMappingRowViewModel> rows)
         {
             var matchRow = rows.FirstOrDefault(r => r.Item.ShapeStaticId == focusId);
-            if (matchRow != null) FieldsListBox.SelectedItem = matchRow;
+            if (matchRow != null)
+            {
+                FieldsListBox.SelectedItem = matchRow;
+                PlaceholderTagTextBox.Focus();
+                PlaceholderTagTextBox.SelectAll();
+            }
         }
 
-        SetStatus("success", $"Added {addedCount}, promoted {updatedCount} selected shape(s).");
+        SetStatus("success", $"Added {addedCount}, promoted {updatedCount} selected shape(s). Type Tag (e.g. @Name) and press Update if needed.");
     }
 
     private void FieldsListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -335,14 +342,12 @@ public partial class IdCardDockerPanel : UserControl
         var rawTag = (PlaceholderTagTextBox.Text ?? string.Empty).Trim();
         if (!string.IsNullOrEmpty(rawTag))
         {
-            var cleanedTagInner = rawTag.Trim('<', '>', '{', '}', '[', ']').Trim();
-            var normalizedTag = rawTag.StartsWith("<<", StringComparison.Ordinal) && rawTag.EndsWith(">>", StringComparison.Ordinal)
-                ? rawTag
-                : $"<<{cleanedTagInner}>>";
+            var normalizedTag = IdCardTemplateAnalyzer.FormatTagToken(rawTag);
             item.Placeholder = normalizedTag;
-            var stripped = normalizedTag.Trim('<', '>', ' ');
+            var stripped = normalizedTag.TrimStart('@');
             item.Key = Regex.Replace(stripped, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant();
             if (string.IsNullOrWhiteSpace(item.Label)) item.Label = stripped;
+            PlaceholderTagTextBox.Text = normalizedTag;
         }
 
         var overrideKey = $"{_currentSnapshot.Plan.PageIndex}:{item.ShapeStaticId}:{item.InlineLineStart}";
@@ -352,6 +357,15 @@ public partial class IdCardDockerPanel : UserControl
         UpdateDetectionSummary(_currentSnapshot.Plan);
         BindMappingRows();
         SetStatus("success", $"Updated '{item.Placeholder}' ({item.RoleBadge}).");
+    }
+
+    private void PlaceholderTagTextBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter && UpdateMappingButton.IsEnabled)
+        {
+            UpdateMappingButton_Click(sender, e);
+            e.Handled = true;
+        }
     }
 
     private void BrowseFolderButton_Click(object sender, RoutedEventArgs e)
@@ -573,10 +587,10 @@ public partial class IdCardDockerPanel : UserControl
 
         var n = 2;
         var baseKey = item.Key;
-        var baseTag = item.Placeholder.Trim('<', '>', ' ');
+        var baseTag = IdCardTemplateAnalyzer.FormatTagToken(item.Placeholder).TrimStart('@');
         while (usedKeys.Contains($"{baseKey}_{n}")) n++;
         item.Key = $"{baseKey}_{n}";
-        item.Placeholder = $"<<{baseTag}{n}>>";
+        item.Placeholder = $"@{baseTag}{n}";
     }
 
     private static IdCardFieldPlanItem CloneItem(IdCardFieldPlanItem src) => new()

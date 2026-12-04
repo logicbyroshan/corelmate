@@ -472,7 +472,7 @@ internal static class CorelDrawDockerBridge
             dynamic? selRange = app.ActiveSelectionRange;
             if (selRange == null)
             {
-                statusMessage = "Select an object on the CorelDRAW page first, then click + Add Sel.";
+                statusMessage = "Select text or a photo shape on your CorelDRAW design first, then click + Add Field.";
                 return list;
             }
 
@@ -480,7 +480,7 @@ internal static class CorelDrawDockerBridge
             var selCount = ReadInt(() => (int)nonNullSelRange.Count);
             if (selCount == 0)
             {
-                statusMessage = "Select an object on the CorelDRAW page first, then click + Add Sel.";
+                statusMessage = "Select text or a photo shape on your CorelDRAW design first, then click + Add Field.";
                 return list;
             }
 
@@ -511,17 +511,11 @@ internal static class CorelDrawDockerBridge
                     var italic = ReadBool(() => (bool)shape.Text.Story.Italic);
                     var alignInt = ReadInt(() => (int)shape.Text.AlignProperties.Alignment, 1);
 
-                    var inferredTag = IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel(
-                        string.IsNullOrWhiteSpace(name) ? text : name,
+                    var inferredTag = IdCardTemplateAnalyzer.InferTagForManualSelection(
+                        name,
+                        text,
                         out var key,
                         out var valType);
-
-                    if (key == "field" || text.IndexOf('X') >= 0)
-                    {
-                        key = "custom_field";
-                        inferredTag = "<<CustomField>>";
-                        valType = "text";
-                    }
 
                     list.Add(new IdCardFieldPlanItem
                     {
@@ -558,7 +552,7 @@ internal static class CorelDrawDockerBridge
                         ShapeName = string.IsNullOrWhiteSpace(name) ? "Photo Frame" : name,
                         Role = IdCardItemRole.PhotoFrame,
                         Key = "photo",
-                        Placeholder = "<<Photo>>",
+                        Placeholder = "@Photo",
                         Label = mappedType,
                         ValueType = "image",
                         PairingMode = "manual_selection",
@@ -1253,7 +1247,7 @@ internal static class CorelDrawDockerBridge
                 var primary = itemsForShape[0];
                 if (useMappingTagsInPdf)
                 {
-                    var tag = string.IsNullOrWhiteSpace(primary.Placeholder) ? "<<Field>>" : primary.Placeholder;
+                    var tag = string.IsNullOrWhiteSpace(primary.Placeholder) ? "@Field" : primary.Placeholder;
                     ApplyPreservingFormatting(shape, tag, string.Empty);
                     anyMutation = true;
                 }
@@ -1300,7 +1294,7 @@ internal static class CorelDrawDockerBridge
             {
                 var prefix = line.Substring(0, colonIdx + 1);
                 var replacement = useMappingTagsInPdf
-                    ? " " + (string.IsNullOrWhiteSpace(matchItem.Placeholder) ? "<<Field>>" : matchItem.Placeholder)
+                    ? " " + (string.IsNullOrWhiteSpace(matchItem.Placeholder) ? "@Field" : matchItem.Placeholder)
                     : string.Empty;
                 replacedLines.Add(prefix + replacement);
                 skipUntilExclusive = matchItem.InlineLineStart + matchItem.InlineLineCount;

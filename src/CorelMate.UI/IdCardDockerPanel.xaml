@@ -74,13 +74,13 @@
                    Style="{StaticResource DockerSectionHeaderTextStyle}" />
         <Button x:Name="AddSelectedButton"
                 Grid.Column="1"
-                Content="+ Add Sel"
+                Content="+ Add Field"
                 Height="20"
                 Padding="6,0"
                 FontSize="10"
                 Click="AddSelectedButton_Click"
                 Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Add currently selected CorelDRAW text or photo shape to mapping" />
+                ToolTip="First select text or photo shape on your CorelDRAW design, then click to add as dynamic field" />
         <CheckBox x:Name="ShowStaticCheckBox"
                   Grid.Column="3"
                   Content="Static"
@@ -159,8 +159,9 @@
         <TextBox x:Name="PlaceholderTagTextBox"
                  Grid.Column="1"
                  IsEnabled="False"
+                 KeyDown="PlaceholderTagTextBox_KeyDown"
                  Style="{StaticResource DockerCompactTextBoxStyle}"
-                 ToolTip="Mapping tag such as &lt;&lt;Name&gt;&gt;, &lt;&lt;DOB&gt;&gt;, &lt;&lt;Mobile&gt;&gt;" />
+                 ToolTip="Mapping tag such as @Name, @DOB, @Mobile (press Enter to update)" />
         <Button x:Name="UpdateMappingButton"
                 Grid.Column="3"
                 Content="Update"
@@ -188,7 +189,7 @@
                 Style="{StaticResource DockerCheckBoxStyle}" />
 
       <CheckBox x:Name="PutTagsPdfCheckBox"
-                Content="Write &lt;&lt;Tag&gt;&gt; placeholders in PDF"
+                Content="Write @Tag placeholders in PDF"
                 IsChecked="False"
                 Margin="16,2,0,2"
                 Style="{StaticResource DockerCheckBoxStyle}" />

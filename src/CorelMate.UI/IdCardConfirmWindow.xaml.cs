@@ -24,7 +24,7 @@ public partial class IdCardConfirmWindow : Window
 
         var pdfLabel = !exportPdf
             ? "JSON only"
-            : (useMappingTagsInPdf ? "Mapping Tags PDF (<<Tag>>)" : "Clean Empty PDF");
+            : (useMappingTagsInPdf ? "Mapping Tags PDF (@Tag)" : "Clean Empty PDF");
         var outLabel = exportJson ? $"{pdfLabel} + PrintFlow JSON" : pdfLabel;
         var cardStatus = plan.IsIdCardDetected
             ? $"ID Card ({plan.PageWidthMm:0.#} × {plan.PageHeightMm:0.#} mm • {plan.Orientation})"
@@ -48,7 +48,7 @@ public partial class IdCardConfirmWindow : Window
         foreach (var f in plan.DynamicFields)
         {
             var labelPart = !string.IsNullOrWhiteSpace(f.Label) &&
-                            !string.Equals(f.Label, f.Placeholder.Trim('<', '>'), StringComparison.OrdinalIgnoreCase)
+                            !string.Equals(f.Label, f.Placeholder.Trim('<', '>', '@', '#'), StringComparison.OrdinalIgnoreCase)
                 ? $"Label: {f.Label}  •  "
                 : string.Empty;
             var samplePart = string.IsNullOrWhiteSpace(f.SampleValue) ? f.OriginalText : f.SampleValue;
@@ -60,7 +60,7 @@ public partial class IdCardConfirmWindow : Window
         }
 
         DynamicListBox.ItemsSource = dynamicRows;
-        var actionWord = useMappingTagsInPdf ? "Tagged as <<...>>" : "Stripped in PDF";
+        var actionWord = useMappingTagsInPdf ? "Tagged as @Field" : "Stripped in PDF";
         DynamicHeaderText.Text = $"Dynamic — {actionWord} ({dynamicRows.Count})";
 
         var staticRows = new List<ConfirmSummaryRow>();
