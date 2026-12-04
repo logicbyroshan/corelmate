@@ -26,7 +26,7 @@ public sealed class AutoDetector
         if (!string.IsNullOrWhiteSpace(fontNameHint))
         {
             var byFont = _registry.FindByFontName(fontNameHint!);
-            if (byFont != null)
+            if (byFont != null && byFont.Id != Profiles.EnglishPhoneticProfile.ProfileId)
             {
                 result.Candidates.Add(new DetectionCandidate(
                     byFont.Id,
@@ -91,7 +91,7 @@ public sealed class AutoDetector
 
         // 4. Score legacy profiles using distinctive tokens & character distributions
         var scored = new List<DetectionCandidate>();
-        foreach (var profile in _registry.GetAllProfiles().Where(p => !p.IsUnicode && p.SupportsDecode))
+        foreach (var profile in _registry.GetAllProfiles().Where(p => !p.IsUnicode && p.SupportsDecode && p.Id != Profiles.EnglishPhoneticProfile.ProfileId))
         {
             var score = ScoreLegacyProfile(text, profile, out var reason);
             if (score > 0.10)

@@ -46,7 +46,30 @@
                 ToolTip="Refresh selection and installed fonts" />
       </Grid>
 
-      <Border Style="{StaticResource DockerDividerStyle}" Margin="0,2,0,8" />
+      <Border Style="{StaticResource DockerDividerStyle}" Margin="0,2,0,6" />
+
+      <!-- 2 Conversion Mode Checkboxes: Default Font Map vs Bidirectional English-Hindi -->
+      <Grid Margin="0,0,0,7">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="6" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <CheckBox x:Name="FontMapModeCheckBox"
+                  Grid.Column="0"
+                  Content="Hindi Font Map"
+                  IsChecked="True"
+                  Click="ModeCheckBox_Click"
+                  ToolTip="Default: convert between Unicode, DevLys, Kruti Dev, Shree Dev, and Shree Lipi keeping the same Hindi words"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
+        <CheckBox x:Name="EnglishHindiModeCheckBox"
+                  Grid.Column="2"
+                  Content="English ↔ Hindi"
+                  IsChecked="False"
+                  Click="ModeCheckBox_Click"
+                  ToolTip="Type or select English/Hinglish → Unicode Hindi / DevLys / Kruti / Shree, or convert Hindi → English"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
+      </Grid>
 
       <!-- Encoding & Font Section -->
       <Grid>
