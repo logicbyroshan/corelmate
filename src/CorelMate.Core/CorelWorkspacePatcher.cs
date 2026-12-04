@@ -22,6 +22,10 @@ public static class CorelWorkspacePatcher
     public const string IdCardDockerClassName = "CorelMate.UI.IdCardDockerPanel";
     public const string IdCardDockerHostedItemGuid = "eaa2648a-69d1-46dd-8527-9cd9a00c4681";
 
+    public const string FontsDockerGuid = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}";
+    public const string FontsDockerClassName = "CorelMate.UI.FontsDockerPanel";
+    public const string FontsDockerHostedItemGuid = "eaa2648a-69d1-46dd-8527-9cd9a00c4682";
+
     public const string MenuBarGuid = "f3016f3c-2847-4557-b61a-a2d05319cf18";
     public const string CorelMateMenuFlyoutGuid = "a63f9c4c-4e91-menu-9ac9-3a15c783d5d7";
     public const string CorelMateCommandBarGuid = "a63f9c4c-cbef-4276-b686-adb4f77c80d6";
@@ -41,6 +45,7 @@ public static class CorelWorkspacePatcher
     public const string CmdColorModalGuid           = "a63f9c4c-cmd-mcolr-3a15c783d5e3";
     public const string CmdHindiConverterModalGuid  = "a63f9c4c-cmd-mhind-3a15c783d5e4";
     public const string CmdIdCardDockerGuid         = "a63f9c4c-cmd-midcd-3a15c783d5e5";
+    public const string CmdFontsDockerGuid          = "a63f9c4c-cmd-mfont-3a15c783d5e6";
 
     // Legacy Feature 1: Curves (retained for compatibility & cleanup)
     public const string FlyoutCurvesGuid        = "a63f9c4c-flyout-curves-3a15c783d5d1";
@@ -98,6 +103,7 @@ public static class CorelWorkspacePatcher
         {
             EnsureDockerData(dockersNode, IdCardDockerGuid, "IDCard", IdCardDockerHostedItemGuid);
             EnsureDockerData(dockersNode, HindiDockerGuid, "Hindi", HindiDockerHostedItemGuid);
+            EnsureDockerData(dockersNode, FontsDockerGuid, "Fonts", FontsDockerHostedItemGuid);
         }
 
         // 2. Ensure <items> exists
@@ -149,6 +155,12 @@ public static class CorelWorkspacePatcher
                 {
                     ["type"] = "wpfhost",
                     ["hostedType"] = $"{uiAssemblyPath},{HindiDockerClassName}"
+                });
+
+                EnsureItemData(itemsNode, FontsDockerHostedItemGuid, new Dictionary<string, string>
+                {
+                    ["type"] = "wpfhost",
+                    ["hostedType"] = $"{uiAssemblyPath},{FontsDockerClassName}"
                 });
             }
 
@@ -202,6 +214,14 @@ public static class CorelWorkspacePatcher
                 ["userCaption"] = "Hindi",
                 ["userToolTip"] = "Toggle Hindi Text Converter Docker"
             });
+
+            EnsureItemData(itemsNode, CmdFontsDockerGuid, new Dictionary<string, string>
+            {
+                ["type"] = "checkButton",
+                ["check"] = $"*Docker('{FontsDockerGuid}')",
+                ["userCaption"] = "Fonts",
+                ["userToolTip"] = "Toggle Missing Google Fonts Installer & Pre-Open Curve Docker"
+            });
         }
 
         // 3. Ensure <commandBars> exists and build clean 5-item single-word CorelMate menu
@@ -222,14 +242,15 @@ public static class CorelWorkspacePatcher
                 oldCb?.ParentNode?.RemoveChild(oldCb);
             }
 
-            // Master CorelMate command bar with 5 single-word items
+            // Master CorelMate command bar with 6 single-word items
             EnsureCommandBarMenu(cbs, CorelMateCommandBarGuid, "CorelMate", new[]
             {
                 CmdCurvesModalGuid,
                 CmdExportModalGuid,
                 CmdColorModalGuid,
                 CmdIdCardDockerGuid,
-                CmdHindiConverterModalGuid
+                CmdHindiConverterModalGuid,
+                CmdFontsDockerGuid
             });
         }
 
@@ -268,12 +289,13 @@ public static class CorelWorkspacePatcher
             }
         }
 
-        // 5. Register both Dockers in Window menu and right-side Docker tray strip
+        // 5. Register all Dockers in Window menu and right-side Docker tray strip
         var winMode = xml.SelectSingleNode($"//modeData[@guid='{WindowMenuModeGuid}']") as XmlElement;
         if (winMode != null)
         {
             EnsureMenuItemRef(winMode, CmdIdCardDockerGuid);
             EnsureMenuItemRef(winMode, CmdHindiConverterModalGuid);
+            EnsureMenuItemRef(winMode, CmdFontsDockerGuid);
         }
 
         var tray = xml.SelectSingleNode($"//viewHost[@guid='{RightDockTrayGuid}']") as XmlElement;
@@ -281,13 +303,14 @@ public static class CorelWorkspacePatcher
         {
             EnsureTrayDockerRef(tray, IdCardDockerGuid);
             EnsureTrayDockerRef(tray, HindiDockerGuid);
+            EnsureTrayDockerRef(tray, FontsDockerGuid);
         }
 
-        // 6. Append a divider and our 2 Dockers (IDCard, Hindi) at the end of the right-tray '+' Dockers list
+        // 6. Append a divider and our Dockers (IDCard, Hindi, Fonts) at the end of the right-tray '+' Dockers list
         var dockersMenu = xml.SelectSingleNode($"//commandBars/commandBarData[@guid='{DockersListCommandBarGuid}']/menu") as XmlElement;
         if (dockersMenu != null)
         {
-            AppendDockersMenuItems(dockersMenu, IdCardDockerGuid, CmdIdCardDockerGuid, CmdHindiConverterModalGuid);
+            AppendDockersMenuItems(dockersMenu, CmdIdCardDockerGuid, CmdHindiConverterModalGuid, CmdFontsDockerGuid);
         }
     }
 
@@ -428,10 +451,14 @@ public static class CorelWorkspacePatcher
         }
     }
 
-    private static void AppendDockersMenuItems(XmlElement dockersMenu, string _, string idCardItemGuid, string hindiItemGuid)
+    private static void AppendDockersMenuItems(XmlElement dockersMenu, params string[] dockerMenuItemGuids)
     {
         // Remove any prior insertions of our items (plus legacy docker item) so ordering stays clean at bottom
-        foreach (var g in new[] { ItemShowDockerGuid, idCardItemGuid, hindiItemGuid })
+        var removalSet = new HashSet<string>(dockerMenuItemGuids, StringComparer.OrdinalIgnoreCase)
+        {
+            ItemShowDockerGuid
+        };
+        foreach (var g in removalSet)
         {
             var nodes = dockersMenu.SelectNodes($"item[@guidRef='{g}']");
             if (nodes == null) continue;
@@ -454,13 +481,12 @@ public static class CorelWorkspacePatcher
         sep.SetAttribute("guidRef", SeparatorItemGuid);
         dockersMenu.AppendChild(sep);
 
-        var idCardItem = doc.CreateElement("item");
-        idCardItem.SetAttribute("guidRef", idCardItemGuid);
-        dockersMenu.AppendChild(idCardItem);
-
-        var hindiItem = doc.CreateElement("item");
-        hindiItem.SetAttribute("guidRef", hindiItemGuid);
-        dockersMenu.AppendChild(hindiItem);
+        foreach (var guidRef in dockerMenuItemGuids)
+        {
+            var item = doc.CreateElement("item");
+            item.SetAttribute("guidRef", guidRef);
+            dockersMenu.AppendChild(item);
+        }
     }
 
     public static bool PatchWorkspaceArchive(string cdwsPath, string uiAssemblyPath, out string message)

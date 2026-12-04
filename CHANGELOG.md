@@ -16,6 +16,14 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 17) - Missing Google Fonts Auto-Installer & Pre-Open Curve Docker
+
+- **Dedicated `Fonts` Right-Side WPF Docker (`FontsDockerPanel`, `{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}`)**:
+  - Added single-word **`Fonts`** native CorelDRAW right-side Docker wired into `CorelMate` navbar (`Curves`, `Export`, `Color`, `IDCard`, `Hindi`, `Fonts`), `Window` menu, `RightDockTrayGuid`, the right-tray `+` Dockers list (`Separator -> IDCard -> Hindi -> Fonts`), and `assets/vba/CorelMate.bas` (`ToggleFontsDocker`).
+  - Scans active document fonts (`doc.FontList` + recursive page/group/PowerClip text shapes) against Windows `InstalledFontCollection`, clearly flagging `Installed` vs `Missing` fonts.
+  - **Keyless Google Fonts Auto-Installer + Optional Local Vault (`GoogleFontsInstaller`, `GoogleFontsCatalogParser`)**: On explicit user action, queries Google Fonts public endpoints (`fonts.google.com/metadata/fonts`, `fonts.google.com/download/list`, and CSS2 `.ttf` fallback) or an optional local `.ttf`/`.otf` backup folder, validates font binaries, installs per-user under `%LOCALAPPDATA%\Microsoft\Windows\Fonts`, registers in `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts`, broadcasts GDI `WM_FONTCHANGE`, and refreshes CorelDRAW (`ForceUpdateFontTable()`).
+  - **Pre-Open `.cdr` Font Handling & Curve Option (`CdrFontInspector`, `CorelDrawDockerBridge`)**: Lets users pick a `.cdr` file via `Open .cdr File...`, inspects `META-INF/metadata.xml` and `styles/document.cdss` inside closed `.cdr` ZIP archives *before* CorelDRAW opens the file, optionally installs missing Google Fonts first so CorelDRAW opens with zero Missing Fonts warnings, and optionally converts missing-font or all text shapes into curves in an undoable `BeginCommandGroup` on open.
+
 ## CorelMate 1.18.1 (Update 16) - Right-Tray '+' Dockers List Integration
 
 - **Right-Tray `+` Quick-Select Dockers List (`CorelWorkspacePatcher`, `CorelMenuIntegration`)**:

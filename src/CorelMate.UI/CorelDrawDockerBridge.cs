@@ -93,6 +93,36 @@ internal sealed class IdCardExportResult
     public string Message { get; set; } = string.Empty;
 }
 
+internal sealed class DocumentFontEntry
+{
+    public string FontName { get; set; } = string.Empty;
+    public int ShapeCount { get; set; }
+    public bool IsInstalled { get; set; }
+    public string SourceNote { get; set; } = string.Empty;
+
+    public string StatusBadge => IsInstalled ? "Installed" : "Missing";
+    public string CountLabel => ShapeCount > 0 ? $"{ShapeCount} shape(s)" : "Doc font";
+}
+
+internal sealed class DocumentFontsSnapshot
+{
+    public bool CorelConnected { get; set; }
+    public bool HasActiveDocument { get; set; }
+    public string DocumentName { get; set; } = string.Empty;
+    public string DocumentFullPath { get; set; } = string.Empty;
+    public bool IsDirty { get; set; }
+    public string StatusMessage { get; set; } = string.Empty;
+    public List<DocumentFontEntry> Fonts { get; } = new();
+}
+
+internal sealed class CurveFontsResult
+{
+    public bool Success { get; set; }
+    public int CurvedCount { get; set; }
+    public int SkippedCount { get; set; }
+    public string Message { get; set; } = string.Empty;
+}
+
 /// <summary>
 /// Safe late-bound COM bridge used by CorelDRAW right-side WPF Dockers.
 /// Never launches a new CorelDRW process if CorelDRAW is not currently running.
@@ -578,6 +608,326 @@ internal static class CorelDrawDockerBridge
             result.Message = $"Export failed: {ex.Message}";
             return result;
         }
+    }
+
+    public static DocumentFontsSnapshot InspectActiveDocumentFonts()
+    {
+        var snapshot = new DocumentFontsSnapshot();
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            snapshot.StatusMessage = "CorelDRAW not connected.";
+            return snapshot;
+        }
+
+        snapshot.CorelConnected = true;
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                snapshot.StatusMessage = "No open document. Use Open .cdr below.";
+                return snapshot;
+            }
+
+            snapshot.HasActiveDocument = true;
+            snapshot.DocumentName = ReadDocumentName(doc);
+            snapshot.DocumentFullPath = ReadString(() => (string)(doc.FullFileName ?? string.Empty));
+            try { snapshot.IsDirty = (bool)doc.Dirty; } catch { }
+
+            var installedFamilies = GoogleFontsInstaller.GetInstalledFontFamilySet();
+            var countsByFont = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            var pageCount = Math.Max(1, ReadInt(() => (int)doc.Pages.Count, 1));
+            for (var p = 1; p <= pageCount; p++)
+            {
+                dynamic? page = null;
+                try { page = doc.Pages(p); } catch { continue; }
+                if (page == null) continue;
+
+                var textShapes = new List<dynamic>();
+                CollectTextShapesRecursive(page.Shapes.All(), textShapes, new HashSet<int>());
+                foreach (dynamic shape in textShapes)
+                {
+                    var fontName = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty)).Trim();
+                    if (string.IsNullOrEmpty(fontName)) continue;
+
+                    countsByFont[fontName] = countsByFont.TryGetValue(fontName, out var cur) ? cur + 1 : 1;
+                }
+            }
+
+            // Include document.FontList entries that may sit on master layers or styles
+            try
+            {
+                dynamic? fontList = doc.FontList;
+                if (fontList != null)
+                {
+                    var flCount = ReadInt(() => (int)fontList.Count);
+                    for (var i = 1; i <= flCount; i++)
+                    {
+                        var fName = ReadString(() => (string)(fontList.Item(i) ?? string.Empty)).Trim();
+                        if (!string.IsNullOrEmpty(fName) && !countsByFont.ContainsKey(fName))
+                        {
+                            countsByFont[fName] = 0;
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+
+            var missingCount = 0;
+            foreach (var kvp in countsByFont)
+            {
+                var isInstalled = GoogleFontsInstaller.IsFontInstalled(kvp.Key, installedFamilies);
+                if (!isInstalled) missingCount++;
+
+                snapshot.Fonts.Add(new DocumentFontEntry
+                {
+                    FontName = kvp.Key,
+                    ShapeCount = kvp.Value,
+                    IsInstalled = isInstalled,
+                    SourceNote = isInstalled ? "Ready on Windows" : "Missing locally"
+                });
+            }
+
+            snapshot.Fonts.Sort((a, b) =>
+            {
+                var byMissing = a.IsInstalled.CompareTo(b.IsInstalled);
+                return byMissing != 0
+                    ? byMissing
+                    : string.Compare(a.FontName, b.FontName, StringComparison.OrdinalIgnoreCase);
+            });
+
+            snapshot.StatusMessage = $"{snapshot.DocumentName} • {snapshot.Fonts.Count} font(s), {missingCount} missing";
+        }
+        catch (Exception ex)
+        {
+            snapshot.StatusMessage = $"Scan error: {ex.Message}";
+        }
+
+        return snapshot;
+    }
+
+    public static bool ForceCorelFontTableRefresh()
+    {
+        var app = TryConnectRunningCorelDraw();
+        if (app == null) return false;
+
+        try
+        {
+            app.ForceUpdateFontTable();
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool OpenCdrDocument(
+        string filePath,
+        bool curveAfterOpen,
+        bool curveAllText,
+        ISet<string>? targetMissingFonts,
+        out CurveFontsResult curveResult,
+        out string message)
+    {
+        curveResult = new CurveFontsResult();
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        {
+            message = "Selected .cdr file does not exist.";
+            return false;
+        }
+
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            message = "CorelDRAW is not running.";
+            return false;
+        }
+
+        try
+        {
+            ForceCorelFontTableRefresh();
+            dynamic? openedDoc = app.OpenDocument(filePath, 0);
+            if (openedDoc == null)
+            {
+                message = "CorelDRAW did not return an opened document.";
+                return false;
+            }
+
+            try { app.Activate(); } catch { }
+
+            if (curveAfterOpen)
+            {
+                curveResult = CurveDocumentFontsInternal(app, openedDoc, curveAllText, targetMissingFonts);
+                message = $"Opened '{Path.GetFileName(filePath)}'. {curveResult.Message}";
+            }
+            else
+            {
+                message = $"Opened '{Path.GetFileName(filePath)}'.";
+            }
+
+            try { app.Refresh(); } catch { }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = $"Open failed: {ex.Message}";
+            return false;
+        }
+    }
+
+    public static CurveFontsResult CurveActiveDocumentFonts(bool curveAllText, ISet<string>? targetFontNames)
+    {
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            return new CurveFontsResult { Message = "CorelDRAW is not running." };
+        }
+
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                return new CurveFontsResult { Message = "No active document." };
+            }
+
+            return CurveDocumentFontsInternal(app, doc, curveAllText, targetFontNames);
+        }
+        catch (Exception ex)
+        {
+            return new CurveFontsResult { Message = $"Curve failed: {ex.Message}" };
+        }
+    }
+
+    public static bool ReloadActiveDocument(out string message)
+    {
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            message = "CorelDRAW is not running.";
+            return false;
+        }
+
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                message = "No active document.";
+                return false;
+            }
+
+            var fullPath = ReadString(() => (string)(doc.FullFileName ?? string.Empty));
+            if (string.IsNullOrWhiteSpace(fullPath) || !File.Exists(fullPath))
+            {
+                message = "Save the document first before reloading.";
+                return false;
+            }
+
+            var dirty = false;
+            try { dirty = (bool)doc.Dirty; } catch { }
+            if (dirty)
+            {
+                message = "Active document has unsaved changes; save or close it manually before reopening.";
+                return false;
+            }
+
+            doc.Close();
+            ForceCorelFontTableRefresh();
+            app.OpenDocument(fullPath, 0);
+            try { app.Refresh(); } catch { }
+            message = $"Reloaded '{Path.GetFileName(fullPath)}' with refreshed fonts.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = $"Reload failed: {ex.Message}";
+            return false;
+        }
+    }
+
+    private static CurveFontsResult CurveDocumentFontsInternal(
+        dynamic app,
+        dynamic doc,
+        bool curveAllText,
+        ISet<string>? targetFontNames)
+    {
+        var result = new CurveFontsResult();
+        var targets = new List<dynamic>();
+
+        var pageCount = Math.Max(1, ReadInt(() => (int)doc.Pages.Count, 1));
+        for (var p = 1; p <= pageCount; p++)
+        {
+            dynamic? page = null;
+            try { page = doc.Pages(p); } catch { continue; }
+            if (page == null) continue;
+
+            var pageShapes = new List<dynamic>();
+            CollectTextShapesRecursive(page.Shapes.All(), pageShapes, new HashSet<int>());
+            foreach (dynamic shape in pageShapes)
+            {
+                if (curveAllText)
+                {
+                    targets.Add(shape);
+                    continue;
+                }
+
+                var shapeFont = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty)).Trim();
+                if (targetFontNames != null && targetFontNames.Contains(shapeFont))
+                {
+                    targets.Add(shape);
+                }
+            }
+        }
+
+        if (targets.Count == 0)
+        {
+            result.Success = true;
+            result.Message = curveAllText
+                ? "No editable text shapes found to curve."
+                : "No missing-font text shapes found to curve.";
+            return result;
+        }
+
+        doc.BeginCommandGroup("CorelMate: Curve Document Fonts");
+        try
+        {
+            for (var i = targets.Count - 1; i >= 0; i--)
+            {
+                dynamic shape = targets[i];
+                try
+                {
+                    var isLocked = false;
+                    try { isLocked = (bool)shape.Locked; } catch { }
+                    if (isLocked)
+                    {
+                        shape.Locked = false;
+                    }
+
+                    shape.ConvertToCurves();
+                    result.CurvedCount++;
+                }
+                catch
+                {
+                    result.SkippedCount++;
+                }
+            }
+        }
+        finally
+        {
+            doc.EndCommandGroup();
+            try { app.Refresh(); } catch { }
+        }
+
+        result.Success = result.CurvedCount > 0 || result.SkippedCount == 0;
+        result.Message = $"Curved {result.CurvedCount} text shape(s)" +
+                         (result.SkippedCount > 0 ? $" ({result.SkippedCount} skipped)." : ".");
+        return result;
     }
 
     private static void CollectPageFields(dynamic doc, dynamic page, int pageIndex, List<IdCardFieldItem> fields, ref int runningIndex)
