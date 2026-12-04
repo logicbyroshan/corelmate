@@ -6,11 +6,8 @@ using CorelMate.HindiConverter.Core;
 namespace CorelMate.HindiConverter.Profiles;
 
 /// <summary>
-/// Offline bidirectional Sanscript/ITRANS + natural Hinglish phonetic transliterator.
-/// - Decode (English/Hinglish -> Canonical Unicode Devanagari): converts Romanized Hindi
-///   and everyday Indian DTP/English card words into Devanagari, chaining into any Hindi font map.
-/// - Encode (Canonical Unicode Devanagari -> English/Roman): converts Unicode (or any legacy
-///   Hindi font routed through canonical Unicode) into readable Romanized Hindi using Hindi schwa deletion.
+/// Offline bidirectional Sanscript/ITRANS + natural Hinglish phonetic transliterator
+/// with Google Input Tools–style multi-candidate generation for interactive word correction.
 /// </summary>
 public static class EnglishPhoneticProfile
 {
@@ -30,189 +27,108 @@ public static class EnglishPhoneticProfile
         public string? Matra { get; }
     }
 
-    // Curated Indian DTP, surname, place, and ID-card/poster word lexicon
-    // where casual Hinglish spelling drops long vowels or uses English orthography.
+    // Curated Indian DTP, first-name, surname, place, and ID-card/poster word lexicon
     private static readonly Dictionary<string, string> CommonWordLexicon = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["roshan"] = "रोशन",
-        ["damor"] = "डामोर",
-        ["bharat"] = "भारत",
-        ["bharatiya"] = "भारतीय",
-        ["bhartiya"] = "भारतीय",
-        ["hindi"] = "हिंदी",
-        ["india"] = "इंडिया",
-        ["indian"] = "इंडियन",
-        ["namaste"] = "नमस्ते",
-        ["namaskar"] = "नमस्कार",
-        ["sharma"] = "शर्मा",
-        ["verma"] = "वर्मा",
-        ["gupta"] = "गुप्ता",
-        ["singh"] = "सिंह",
-        ["patel"] = "पटेल",
-        ["yadav"] = "यादव",
-        ["mishra"] = "मिश्रा",
-        ["tiwari"] = "तिवारी",
-        ["pandey"] = "पांडेय",
-        ["dubey"] = "दुबे",
-        ["parmar"] = "परमार",
-        ["thakor"] = "ठाकोर",
-        ["thakur"] = "ठाकुर",
-        ["chauhan"] = "चौहान",
-        ["solanki"] = "सोलंकी",
-        ["rathod"] = "राठौड़",
-        ["rathore"] = "राठौर",
-        ["meena"] = "मीणा",
-        ["katara"] = "कटारा",
-        ["kharadi"] = "खराड़ी",
-        ["ninama"] = "निनामा",
-        ["bhagora"] = "भगोरा",
-        ["pargi"] = "पारगी",
-        ["dindor"] = "डिंडोर",
-        ["kumar"] = "कुमार",
-        ["kumari"] = "कुमारी",
-        ["shri"] = "श्री",
-        ["shree"] = "श्री",
-        ["shrimati"] = "श्रीमती",
-        ["raisen"] = "रायसेन",
-        ["bhopal"] = "भोपाल",
-        ["indore"] = "इंदौर",
-        ["ujjain"] = "उज्जैन",
-        ["jabalpur"] = "जबलपुर",
-        ["gwalior"] = "ग्वालियर",
-        ["delhi"] = "दिल्ली",
-        ["dilli"] = "दिल्ली",
-        ["jaipur"] = "जयपुर",
-        ["udaipur"] = "उदयपुर",
-        ["banswara"] = "बांसवाड़ा",
-        ["dungarpur"] = "डूंगरपुर",
-        ["dahod"] = "दाहोद",
-        ["ahmedabad"] = "अहमदाबाद",
-        ["surat"] = "सूरत",
-        ["vadodara"] = "वडोदरा",
-        ["rajkot"] = "राजकोट",
-        ["lucknow"] = "लखनऊ",
-        ["mumbai"] = "मुंबई",
-        ["pune"] = "पुणे",
-        ["patna"] = "पटना",
-        ["ranchi"] = "रांची",
-        ["gujarat"] = "गुजरात",
-        ["rajasthan"] = "राजस्थान",
-        ["school"] = "स्कूल",
-        ["skool"] = "स्कूल",
-        ["college"] = "कॉलेज",
-        ["public"] = "पब्लिक",
-        ["convent"] = "कॉन्वेंट",
-        ["academy"] = "एकेडमी",
-        ["institute"] = "इंस्टीट्यूट",
-        ["hospital"] = "हॉस्पिटल",
-        ["high"] = "हाई",
-        ["higher"] = "हायर",
-        ["secondary"] = "सेकेंडरी",
-        ["primary"] = "प्राइमरी",
-        ["english"] = "इंग्लिश",
-        ["medium"] = "मीडियम",
-        ["vidyalaya"] = "विद्यालय",
-        ["vidyalay"] = "विद्यालय",
-        ["mahavidyalaya"] = "महाविद्यालय",
-        ["shiksha"] = "शिक्षा",
-        ["prakash"] = "प्रकाश",
-        ["vikas"] = "विकास",
-        ["sarkar"] = "सरकार",
-        ["pradesh"] = "प्रदेश",
-        ["madhya"] = "मध्य",
-        ["uttar"] = "उत्तर",
-        ["mahila"] = "महिला",
-        ["balika"] = "बालिका",
-        ["shishu"] = "शिशु",
-        ["mandir"] = "मंदिर",
-        ["sanskrit"] = "संस्कृत",
-        ["krishna"] = "कृष्ण",
-        ["vishnu"] = "विष्णु",
-        ["ganesh"] = "गणेश",
-        ["mahesh"] = "महेश",
-        ["ramesh"] = "रमेश",
-        ["suresh"] = "सुरेश",
-        ["dinesh"] = "दिनेश",
-        ["rajesh"] = "राजेश",
-        ["naresh"] = "नरेश",
-        ["mukesh"] = "मुकेश",
-        ["rakesh"] = "राकेश",
-        ["deepak"] = "दीपक",
-        ["anil"] = "अनिल",
-        ["sunil"] = "सुनील",
-        ["ram"] = "राम",
-        ["shyam"] = "श्याम",
-        ["kiran"] = "किरण",
-        ["asha"] = "आशा",
-        ["pooja"] = "पूजा",
-        ["priya"] = "प्रिया",
-        ["seva"] = "सेवा",
-        ["samiti"] = "समिति",
-        ["kendra"] = "केंद्र",
-        ["nagar"] = "नगर",
-        ["gram"] = "ग्राम",
-        ["village"] = "ग्राम",
-        ["jila"] = "जिला",
-        ["district"] = "जिला",
-        ["tehsil"] = "तहसील",
-        ["taluka"] = "तालुका",
-        ["thana"] = "थाना",
-        ["state"] = "राज्य",
-        ["city"] = "शहर",
-        ["road"] = "रोड",
-        ["market"] = "मार्केट",
-        ["colony"] = "कॉलोनी",
-        ["ward"] = "वार्ड",
-        ["patrika"] = "पत्रिका",
-        ["parichay"] = "परिचय",
-        ["patra"] = "पत्र",
-        ["kard"] = "कार्ड",
-        ["card"] = "कार्ड",
-        ["id"] = "आईडी",
-        ["roll"] = "रोल",
-        ["no"] = "नंबर",
-        ["number"] = "नंबर",
-        ["name"] = "नाम",
-        ["naam"] = "नाम",
-        ["father"] = "पिता",
-        ["pita"] = "पिता",
-        ["mother"] = "माता",
-        ["mata"] = "माता",
-        ["address"] = "पता",
-        ["pata"] = "पता",
-        ["class"] = "कक्षा",
-        ["kaksha"] = "कक्षा",
-        ["mobile"] = "मोबाइल",
-        ["phone"] = "फ़ोन",
-        ["email"] = "ईमेल",
-        ["website"] = "वेबसाइट",
-        ["photo"] = "फ़ोटो",
-        ["pincode"] = "पिनकोड",
-        ["pin"] = "पिन",
-        ["date"] = "दिनांक",
-        ["dinank"] = "दिनांक",
-        ["time"] = "समय",
-        ["janm"] = "जन्म",
-        ["tithi"] = "तिथि",
-        ["varsh"] = "वर्ष",
-        ["satra"] = "सत्र",
-        ["principal"] = "प्राचार्य",
-        ["teacher"] = "शिक्षक",
-        ["student"] = "छात्र",
-        ["signature"] = "हस्ताक्षर",
-        ["mahoday"] = "महोदय",
-        ["dhanyawad"] = "धन्यवाद",
-        ["dhanyavad"] = "धन्यवाद",
-        ["thanks"] = "धन्यवाद",
-        ["welcome"] = "स्वागतम्",
-        ["swagat"] = "स्वागत",
-        ["swagatam"] = "स्वागतम्",
-        ["shubh"] = "शुभ",
-        ["happy"] = "शुभ",
-        ["dipawali"] = "दीपावली",
-        ["diwali"] = "दिवाली",
-        ["holi"] = "होली",
-        ["jayanti"] = "जयंती"
+        ["roshan"] = "रोशन", ["damor"] = "डामोर", ["bharat"] = "भारत", ["bharatiya"] = "भारतीय",
+        ["bhartiya"] = "भारतीय", ["bharati"] = "भारती", ["bharti"] = "भारती", ["hindi"] = "हिंदी",
+        ["india"] = "इंडिया", ["indian"] = "इंडियन", ["namaste"] = "नमस्ते", ["namaskar"] = "नमस्कार",
+        ["sharma"] = "शर्मा", ["verma"] = "वर्मा", ["gupta"] = "गुप्ता", ["singh"] = "सिंह",
+        ["patel"] = "पटेल", ["patil"] = "पाटील", ["patidar"] = "पाटीदार", ["yadav"] = "यादव",
+        ["mishra"] = "मिश्रा", ["tiwari"] = "तिवारी", ["pandey"] = "पांडेय", ["dubey"] = "दुबे",
+        ["parmar"] = "परमार", ["thakor"] = "ठाकोर", ["thakur"] = "ठाकुर", ["chauhan"] = "चौहान",
+        ["solanki"] = "सोलंकी", ["rathod"] = "राठौड़", ["rathore"] = "राठौर", ["meena"] = "मीणा",
+        ["katara"] = "कटारा", ["kharadi"] = "खराड़ी", ["ninama"] = "निनामा", ["bhagora"] = "भगोरा",
+        ["pargi"] = "पारगी", ["dindor"] = "डिंडोर", ["kumar"] = "कुमार", ["kumari"] = "कुमारी",
+        ["rajkumar"] = "राजकुमार", ["shri"] = "श्री", ["shree"] = "श्री", ["shrimati"] = "श्रीमती",
+        ["raisen"] = "रायसेन", ["bhopal"] = "भोपाल", ["indore"] = "इंदौर", ["ujjain"] = "उज्जैन",
+        ["jabalpur"] = "जबलपुर", ["gwalior"] = "ग्वालियर", ["delhi"] = "दिल्ली", ["dilli"] = "दिल्ली",
+        ["jaipur"] = "जयपुर", ["udaipur"] = "उदयपुर", ["banswara"] = "बांसवाड़ा", ["dungarpur"] = "डूंगरपुर",
+        ["dahod"] = "दाहोद", ["ahmedabad"] = "अहमदाबाद", ["surat"] = "सूरत", ["vadodara"] = "वडोदरा",
+        ["rajkot"] = "राजकोट", ["lucknow"] = "लखनऊ", ["mumbai"] = "मुंबई", ["pune"] = "पुणे",
+        ["patna"] = "पटना", ["ranchi"] = "रांची", ["gujarat"] = "गुजरात", ["rajasthan"] = "राजस्थान",
+        ["maharashtra"] = "महाराष्ट्र", ["madhya"] = "मध्य", ["uttar"] = "उत्तर", ["pradesh"] = "प्रदेश",
+        ["school"] = "स्कूल", ["skool"] = "स्कूल", ["college"] = "कॉलेज", ["public"] = "पब्लिक",
+        ["convent"] = "कॉन्वेंट", ["academy"] = "एकेडमी", ["institute"] = "इंस्टीट्यूट", ["hospital"] = "हॉस्पिटल",
+        ["high"] = "हाई", ["higher"] = "हायर", ["secondary"] = "सेकेंडरी", ["primary"] = "प्राइमरी",
+        ["english"] = "इंग्लिश", ["medium"] = "मीडियम", ["vidyalaya"] = "विद्यालय", ["vidyalay"] = "विद्यालय",
+        ["mahavidyalaya"] = "महाविद्यालय", ["shiksha"] = "शिक्षा", ["prakash"] = "प्रकाश", ["vikas"] = "विकास",
+        ["sarkar"] = "सरकार", ["mahila"] = "महिला", ["balika"] = "बालिका", ["shishu"] = "शिशु",
+        ["mandir"] = "मंदिर", ["sanskrit"] = "संस्कृत", ["krishna"] = "कृष्ण", ["vishnu"] = "विष्णु",
+        ["ganesh"] = "गणेश", ["mahesh"] = "महेश", ["ramesh"] = "रमेश", ["suresh"] = "सुरेश",
+        ["dinesh"] = "दिनेश", ["rajesh"] = "राजेश", ["naresh"] = "नरेश", ["mukesh"] = "मुकेश",
+        ["rakesh"] = "राकेश", ["manish"] = "मनीष", ["harish"] = "हरीश", ["deepak"] = "दीपक",
+        ["sandeep"] = "संदीप", ["kuldeep"] = "कुलदीप", ["vishal"] = "विशाल", ["rahul"] = "राहुल",
+        ["kunal"] = "कुणाल", ["karan"] = "करण", ["tarun"] = "तरुण", ["varun"] = "वरुण",
+        ["anil"] = "अनिल", ["sunil"] = "सुनील", ["ram"] = "राम", ["shyam"] = "श्याम",
+        ["raju"] = "राजू", ["ramu"] = "रामू", ["kalu"] = "कालू", ["bablu"] = "बबलू",
+        ["chhotu"] = "छोटू", ["mintu"] = "मिंटू", ["pintu"] = "पिंटू", ["banti"] = "बंटी",
+        ["kavita"] = "कविता", ["mamta"] = "ममता", ["babita"] = "बबीता", ["sunita"] = "सुनीता",
+        ["anita"] = "अनीता", ["sarita"] = "सरिता", ["geeta"] = "गीता", ["seema"] = "सीमा",
+        ["reema"] = "रीमा", ["neelam"] = "नीलम", ["poonam"] = "पूनम", ["sonam"] = "सोनम",
+        ["monika"] = "मोनिका", ["priyanka"] = "प्रियंका", ["kajal"] = "काजल", ["payal"] = "पायल",
+        ["komal"] = "कोमल", ["sheetal"] = "शीतल", ["kalpana"] = "कल्पना", ["vandana"] = "वंदना",
+        ["archana"] = "अर्चना", ["bhavna"] = "भावना", ["sapna"] = "सपना", ["swati"] = "स्वाति",
+        ["preeti"] = "प्रीति", ["arti"] = "आरती", ["aarti"] = "आरती", ["shanti"] = "शांति",
+        ["kiran"] = "किरण", ["asha"] = "आशा", ["pooja"] = "पूजा", ["priya"] = "प्रिया",
+        ["devi"] = "देवी", ["lakshmi"] = "लक्ष्मी", ["laxmi"] = "लक्ष्मी", ["saraswati"] = "सरस्वती",
+        ["parvati"] = "पार्वती", ["durga"] = "दुर्गा", ["kali"] = "काली", ["ganpati"] = "गणपति",
+        ["hanuman"] = "हनुमान", ["mahadev"] = "महादेव", ["prajapati"] = "प्रजापति", ["kumawat"] = "कुमावत",
+        ["vishwakarma"] = "विश्वकर्मा", ["malviya"] = "मालवीय", ["banjara"] = "बंजारा",
+        ["tripathi"] = "त्रिपाठी", ["chaturvedi"] = "चतुर्वेदी", ["pandit"] = "पंडित", ["dwivedi"] = "द्विवेदी",
+        ["pathak"] = "पाठक", ["joshi"] = "जोशी", ["bhatt"] = "भट्ट", ["kulkarni"] = "कुलकर्णी",
+        ["deshmukh"] = "देशमुख", ["sahu"] = "साहू", ["jaiswal"] = "जायसवाल", ["agrawal"] = "अग्रवाल",
+        ["agarwal"] = "अग्रवाल", ["mahajan"] = "महाजन", ["chopra"] = "चोपड़ा", ["malhotra"] = "मल्होत्रा",
+        ["khanna"] = "खन्ना", ["mehta"] = "मेहता", ["desai"] = "देसाई", ["modi"] = "मोदी",
+        ["gandhi"] = "गांधी", ["nehru"] = "नेहरू", ["ambedkar"] = "अंबेडकर", ["subhash"] = "सुभाष",
+        ["azad"] = "आज़ाद", ["seva"] = "सेवा", ["samiti"] = "समिति", ["kendra"] = "केंद्र",
+        ["nagar"] = "नगर", ["gram"] = "ग्राम", ["village"] = "ग्राम", ["jila"] = "जिला",
+        ["district"] = "जिला", ["tehsil"] = "तहसील", ["taluka"] = "तालुका", ["thana"] = "थाना",
+        ["state"] = "राज्य", ["city"] = "शहर", ["road"] = "रोड", ["market"] = "मार्केट",
+        ["colony"] = "कॉलोनी", ["ward"] = "वार्ड", ["patrika"] = "पत्रिका", ["parichay"] = "परिचय",
+        ["patra"] = "पत्र", ["kard"] = "कार्ड", ["card"] = "कार्ड", ["id"] = "आईडी",
+        ["roll"] = "रोल", ["no"] = "नंबर", ["number"] = "नंबर", ["name"] = "नाम", ["naam"] = "नाम",
+        ["father"] = "पिता", ["pita"] = "पिता", ["mother"] = "माता", ["mata"] = "माता",
+        ["address"] = "पता", ["pata"] = "पता", ["class"] = "कक्षा", ["kaksha"] = "कक्षा",
+        ["mobile"] = "मोबाइल", ["phone"] = "फ़ोन", ["email"] = "ईमेल", ["website"] = "वेबसाइट",
+        ["photo"] = "फ़ोटो", ["pincode"] = "पिनकोड", ["pin"] = "पिन", ["date"] = "दिनांक",
+        ["dinank"] = "दिनांक", ["time"] = "समय", ["janm"] = "जन्म", ["tithi"] = "तिथि",
+        ["varsh"] = "वर्ष", ["satra"] = "सत्र", ["principal"] = "प्राचार्य", ["teacher"] = "शिक्षक",
+        ["student"] = "छात्र", ["signature"] = "हस्ताक्षर", ["mahoday"] = "महोदय",
+        ["dhanyawad"] = "धन्यवाद", ["dhanyavad"] = "धन्यवाद", ["thanks"] = "धन्यवाद",
+        ["welcome"] = "स्वागतम्", ["swagat"] = "स्वागत", ["swagatam"] = "स्वागतम्",
+        ["shubh"] = "शुभ", ["happy"] = "शुभ", ["dipawali"] = "दीपावली", ["diwali"] = "दिवाली",
+        ["holi"] = "होली", ["jayanti"] = "जयंती"
+    };
+
+    // Curated alternative spellings (Google Input Tools–style top suggestions)
+    private static readonly Dictionary<string, string[]> KnownAlternatives = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["hindi"] = new[] { "हिंदी", "हिन्दी" },
+        ["damor"] = new[] { "डामोर", "दमोर", "दामोर", "डमोर" },
+        ["roshan"] = new[] { "रोशन", "रौशन" },
+        ["kiran"] = new[] { "किरण", "किरन", "कीरन" },
+        ["manish"] = new[] { "मनीष", "मनिष", "मनीश" },
+        ["harish"] = new[] { "हरीश", "हरिश", "हरीष" },
+        ["ramesh"] = new[] { "रमेश", "रमेष" },
+        ["meena"] = new[] { "मीणा", "मीना" },
+        ["rathod"] = new[] { "राठौड़", "राठोड", "राठौड" },
+        ["thakor"] = new[] { "ठाकोर", "ठाकौर", "थकोर", "ठाकुर" },
+        ["parmar"] = new[] { "परमार", "परमर" },
+        ["chauhan"] = new[] { "चौहान", "चोहान", "चौहन" },
+        ["patel"] = new[] { "पटेल", "पाटेल" },
+        ["patil"] = new[] { "पाटील", "पटिल", "पाटिल" },
+        ["patidar"] = new[] { "पाटीदार", "पातिदार", "पटिदार" },
+        ["kal"] = new[] { "कल", "काल" },
+        ["kam"] = new[] { "कम", "काम" },
+        ["nam"] = new[] { "नाम", "नम" },
+        ["ram"] = new[] { "राम", "रम" },
+        ["bharati"] = new[] { "भारती", "भरती" },
+        ["shri"] = new[] { "श्री", "श्रि" },
+        ["shree"] = new[] { "श्री", "श्रे" },
+        ["mandir"] = new[] { "मंदिर", "मन्दिर" },
+        ["sanjay"] = new[] { "संजय", "सञ्जय" },
+        ["soni"] = new[] { "सोनी", "सोनि", "सोणी" }
     };
 
     private static readonly TokenDef[] VowelTokens =
@@ -316,6 +232,29 @@ public static class EnglishPhoneticProfile
         ['ो'] = "o", ['ौ'] = "au", ['ॉ'] = "o", ['ॅ'] = "e"
     };
 
+    private static readonly (char Source, char Target)[] VariantCharPairs =
+    {
+        ('द', 'ड'), ('ड', 'द'),
+        ('त', 'ट'), ('ट', 'त'),
+        ('थ', 'ठ'), ('ठ', 'थ'),
+        ('ध', 'ढ'), ('ढ', 'ध'),
+        ('न', 'ण'), ('ण', 'न'),
+        ('श', 'ष'), ('ष', 'श'), ('श', 'स'), ('स', 'श'),
+        ('ि', 'ी'), ('ी', 'ि'),
+        ('ु', 'ू'), ('ू', 'ु'),
+        ('े', 'ै'), ('ै', 'े'),
+        ('ो', 'ौ'), ('ौ', 'ो')
+    };
+
+    private static readonly (string From, string To)[] VariantStringReplacements =
+    {
+        ("ड़", "द"), ("द", "ड़"),
+        ("ड", "ड़"), ("ड़", "ड"),
+        ("फ़", "फ"), ("फ", "फ़"),
+        ("ज़", "ज"), ("ज", "ज़"),
+        ("ं", "न्"), ("ं", "म्"),
+    };
+
     public static EncodingProfile Create()
     {
         var profile = new EncodingProfile
@@ -329,7 +268,7 @@ public static class EnglishPhoneticProfile
             SupportsEncode = true,
             VerificationStatus = VerificationStatus.VerifiedComplete,
             MappingSource = "Sanscript/ITRANS phonetic rules + Indian DTP lexicon + Hindi schwa deletion",
-            VerificationNotes = "Bidirectional phonetic transliteration between English/Hinglish and Canonical Unicode Devanagari.",
+            VerificationNotes = "Bidirectional phonetic transliteration with multi-candidate suggestions.",
             DefaultFontName = "Arial"
         };
 
@@ -344,7 +283,10 @@ public static class EnglishPhoneticProfile
         return profile;
     }
 
-    public static string TransliterateToUnicode(string input, out int tokenCount)
+    public static string TransliterateToUnicode(
+        string input,
+        out int tokenCount,
+        IDictionary<string, string>? wordOverrides = null)
     {
         tokenCount = 0;
         if (string.IsNullOrEmpty(input))
@@ -366,7 +308,14 @@ public static class EnglishPhoneticProfile
                 }
 
                 var word = input.Substring(start, i - start);
-                sb.Append(TransliterateWordToDevanagari(word));
+                if (wordOverrides != null && wordOverrides.TryGetValue(word, out var custom) && !string.IsNullOrWhiteSpace(custom))
+                {
+                    sb.Append(custom);
+                }
+                else
+                {
+                    sb.Append(TransliterateWordToDevanagari(word));
+                }
                 tokenCount++;
                 continue;
             }
@@ -392,6 +341,186 @@ public static class EnglishPhoneticProfile
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Generates ranked Google Input Tools–style Unicode Hindi suggestions for a single English/Hinglish word.
+    /// </summary>
+    public static IReadOnlyList<string> GetCandidatesForWord(
+        string englishWord,
+        IDictionary<string, string>? wordOverrides = null,
+        int maxResults = 6)
+    {
+        var results = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        void AddUnique(string candidate)
+        {
+            if (!string.IsNullOrWhiteSpace(candidate) && results.Count < maxResults && seen.Add(candidate))
+            {
+                results.Add(candidate);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(englishWord))
+        {
+            return results;
+        }
+
+        var trimmed = englishWord.Trim();
+        if (wordOverrides != null && wordOverrides.TryGetValue(trimmed, out var overrideWord))
+        {
+            AddUnique(overrideWord);
+        }
+
+        var primary = TransliterateWordToDevanagari(trimmed);
+        AddUnique(primary);
+
+        if (KnownAlternatives.TryGetValue(trimmed, out var curated))
+        {
+            foreach (var alt in curated)
+            {
+                AddUnique(alt);
+            }
+        }
+
+        // Generate systematic phonetic variants directly from English spelling
+        var lower = IsTitleCaseWord(trimmed)
+            ? char.ToLowerInvariant(trimmed[0]) + trimmed.Substring(1)
+            : trimmed;
+
+        // 1. Toggle ending vowel length (-a vs -aa, -i vs -ee, -u vs -oo)
+        if (lower.EndsWith("a", StringComparison.Ordinal) && !lower.EndsWith("aa", StringComparison.Ordinal) && lower.Length > 2)
+        {
+            AddUnique(TransliterateWordCore(lower.Substring(0, lower.Length - 1) + "aa", preferLongFinalA: true));
+            AddUnique(TransliterateWordCore(lower, preferLongFinalA: false));
+        }
+        else if (lower.EndsWith("i", StringComparison.Ordinal) && !lower.EndsWith("ai", StringComparison.Ordinal) && lower.Length > 2)
+        {
+            AddUnique(TransliterateWordCore(lower.Substring(0, lower.Length - 1) + "ee"));
+            AddUnique(TransliterateWordCore(lower, preferLongFinalI: false));
+        }
+        else if (lower.EndsWith("u", StringComparison.Ordinal) && lower.Length > 2)
+        {
+            AddUnique(TransliterateWordCore(lower.Substring(0, lower.Length - 1) + "oo"));
+            AddUnique(TransliterateWordCore(lower, preferLongFinalU: false));
+        }
+
+        // 2. Retroflex/Dental substitutions (D/T/N/Th/Dh/Sh) and first-vowel lengthening (e.g. a->aa after first consonant)
+        foreach (var swapped in GenerateLatinVariants(lower))
+        {
+            AddUnique(TransliterateWordCore(swapped));
+            if (results.Count >= maxResults) break;
+        }
+
+        // 3. Devanagari character/matra alternatives around primary output
+        if (results.Count < maxResults)
+        {
+            foreach (var devVar in GenerateDevanagariVariants(primary))
+            {
+                AddUnique(devVar);
+                if (results.Count >= maxResults) break;
+            }
+        }
+
+        return results;
+    }
+
+    public static IReadOnlyList<string> GetUnicodeWordVariants(string unicodeWord, int maxResults = 6)
+    {
+        var results = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(unicodeWord)) return results;
+
+        var trimmed = unicodeWord.Trim();
+        if (seen.Add(trimmed)) results.Add(trimmed);
+
+        foreach (var v in GenerateDevanagariVariants(trimmed))
+        {
+            if (seen.Add(v))
+            {
+                results.Add(v);
+                if (results.Count >= maxResults) break;
+            }
+        }
+
+        return results;
+    }
+
+    private static IEnumerable<string> GenerateLatinVariants(string word)
+    {
+        // Dental <-> Retroflex single-step swaps on word letters
+        for (var i = 0; i < word.Length; i++)
+        {
+            var c = word[i];
+            if (c == 'd') yield return word.Substring(0, i) + 'D' + word.Substring(i + 1);
+            else if (c == 't') yield return word.Substring(0, i) + 'T' + word.Substring(i + 1);
+            else if (c == 'n') yield return word.Substring(0, i) + 'N' + word.Substring(i + 1);
+            else if (c == 'D') yield return word.Substring(0, i) + 'd' + word.Substring(i + 1);
+            else if (c == 'T') yield return word.Substring(0, i) + 't' + word.Substring(i + 1);
+        }
+
+        // Lengthen 'a' -> 'aa', 'i' -> 'ee', 'u' -> 'oo' inside word
+        for (var i = 1; i < word.Length; i++)
+        {
+            var c = word[i];
+            if (c == 'a' && !IsVowelChar(word[i - 1]) && (i + 1 >= word.Length || word[i + 1] != 'a'))
+            {
+                yield return word.Substring(0, i) + "aa" + word.Substring(i + 1);
+            }
+            else if (c == 'i' && !IsVowelChar(word[i - 1]) && (i + 1 >= word.Length || word[i + 1] != 'i'))
+            {
+                yield return word.Substring(0, i) + "ee" + word.Substring(i + 1);
+            }
+            else if (c == 'u' && !IsVowelChar(word[i - 1]) && (i + 1 >= word.Length || word[i + 1] != 'u'))
+            {
+                yield return word.Substring(0, i) + "oo" + word.Substring(i + 1);
+            }
+        }
+
+        // Toggle 'sh' <-> 'Sh'
+        if (word.Contains("sh"))
+        {
+            yield return word.Replace("sh", "Sh");
+        }
+        if (word.EndsWith("ai", StringComparison.Ordinal) && word.Length > 3)
+        {
+            yield return word.Substring(0, word.Length - 2) + "aai";
+        }
+    }
+
+    private static IEnumerable<string> GenerateDevanagariVariants(string devWord)
+    {
+        // Ending aa/bare alternation
+        if (devWord.EndsWith("ा", StringComparison.Ordinal) && devWord.Length > 2)
+        {
+            yield return devWord.Substring(0, devWord.Length - 1);
+        }
+        else if (devWord.Length >= 2 && IsConsonantChar(devWord[devWord.Length - 1]))
+        {
+            yield return devWord + "ा";
+        }
+
+        for (var i = 0; i < devWord.Length; i++)
+        {
+            var ch = devWord[i];
+            foreach (var pair in VariantCharPairs)
+            {
+                if (ch == pair.Source)
+                {
+                    yield return devWord.Substring(0, i) + pair.Target + devWord.Substring(i + 1);
+                }
+            }
+        }
+
+        foreach (var pair in VariantStringReplacements)
+        {
+            var idx = devWord.IndexOf(pair.From, StringComparison.Ordinal);
+            if (idx >= 0)
+            {
+                yield return devWord.Substring(0, idx) + pair.To + devWord.Substring(idx + pair.From.Length);
+            }
+        }
     }
 
     public static string TransliterateFromUnicode(string unicodeInput, out int tokenCount)
@@ -459,24 +588,32 @@ public static class EnglishPhoneticProfile
             return exact;
         }
 
-        // Normalize Title Case words ("Roshan", "Deepak", "Tushar", "Anil") so leading capitals
-        // don't accidentally invoke uppercase ITRANS retroflex/long symbols ('D'->ड, 'T'->ट, 'A'->आ).
         if (IsTitleCaseWord(word))
         {
             word = char.ToLowerInvariant(word[0]) + word.Substring(1);
         }
 
+        return TransliterateWordCore(word);
+    }
+
+    private static string TransliterateWordCore(
+        string word,
+        bool preferLongFinalA = true,
+        bool preferLongFinalI = true,
+        bool preferLongFinalU = true)
+    {
         var sb = new StringBuilder(word.Length * 2);
         var i = 0;
         var prevWasConsonant = false;
 
         while (i < word.Length)
         {
-            // Consonant cluster "ksh" / "tr" / "gy"
-            // Also handle "ri" as vocalic ऋ/ृ ONLY before a consonant (not before a vowel like "kriya"/"priya")
-            if (i + 2 <= word.Length &&
+            // Vocalic 'ri' -> ऋ / ृ ONLY when word-initial before consonant or directly after consonant (NEVER after a vowel like 'harish' or 'sarita')
+            if (i + 2 < word.Length &&
                 string.Compare(word, i, "ri", 0, 2, StringComparison.OrdinalIgnoreCase) == 0 &&
-                word.Length > i + 2 && !IsVowelChar(word[i + 2]) && word[i + 2] != 'y')
+                (prevWasConsonant || i == 0) &&
+                !IsVowelChar(word[i + 2]) &&
+                word[i + 2] != 'y')
             {
                 sb.Append(prevWasConsonant ? 'ृ' : 'ऋ');
                 i += 2;
@@ -484,15 +621,17 @@ public static class EnglishPhoneticProfile
                 continue;
             }
 
-            // Nasalization (n/m followed immediately by stop/sibilant consonant) -> Anusvara 'ं'
+            // Nasalization: 'n' before non-nasal stop/sibilant -> Anusvara 'ं'; 'm' -> 'ं' ONLY before 'b'/'p' labials (except word-start/mamta)
             if ((word[i] == 'n' || word[i] == 'm') && i > 0 && !prevWasConsonant)
             {
                 var nextIdx = i + 1;
-                if (nextIdx < word.Length && IsStopOrSibilant(word[nextIdx]) && !IsVowelChar(word[nextIdx]))
+                if (nextIdx < word.Length && !IsVowelChar(word[nextIdx]))
                 {
                     var nextCh = char.ToLowerInvariant(word[nextIdx]);
-                    if (!(word[i] == 'n' && (nextCh == 'h' || nextCh == 'y' || nextCh == 'n' || nextCh == 'm')) &&
-                        !(word[i] == 'm' && (nextCh == 'm' || nextCh == 'r' || nextCh == 'l' || nextCh == 'y')))
+                    var useAnusvaraForN = word[i] == 'n' && IsStopOrSibilant(nextCh) &&
+                                          nextCh != 'h' && nextCh != 'y' && nextCh != 'n' && nextCh != 'm';
+                    var useAnusvaraForM = word[i] == 'm' && (nextCh == 'b' || nextCh == 'p') && i >= 2;
+                    if (useAnusvaraForN || useAnusvaraForM)
                     {
                         sb.Append('ं');
                         i++;
@@ -502,7 +641,17 @@ public static class EnglishPhoneticProfile
                 }
             }
 
-            // Word-final "ey" -> 'े' (e.g. "pandey" -> "पांडे")
+            // Word-final "-ai" after a consonant in multi-syllable words ("desai", "sagai") -> ाई (except short monosyllables like "hai", "mai")
+            if (i == word.Length - 2 && prevWasConsonant && word.Length >= 4 &&
+                string.Compare(word, i, "ai", 0, 2, StringComparison.OrdinalIgnoreCase) == 0)
+            {
+                sb.Append("ाई");
+                i += 2;
+                prevWasConsonant = false;
+                continue;
+            }
+
+            // Word-final "ey" -> 'े' (e.g. "pandey" -> "पांडे", "dubey" -> "दुबे")
             if (i == word.Length - 2 && prevWasConsonant &&
                 string.Compare(word, i, "ey", 0, 2, StringComparison.OrdinalIgnoreCase) == 0)
             {
@@ -512,10 +661,44 @@ public static class EnglishPhoneticProfile
                 continue;
             }
 
-            // Word-final 'y' after consonant without trailing vowel -> 'ी' (e.g. "mistry", "chaudhary")
+            // Word-final 'y' after consonant -> 'ी' (e.g. "chaudhary", "mistry")
             if (i == word.Length - 1 && prevWasConsonant && char.ToLowerInvariant(word[i]) == 'y')
             {
                 sb.Append('ी');
+                i++;
+                prevWasConsonant = false;
+                continue;
+            }
+
+            // Word-final single 'a' in multi-syllable feminine/DTP words ("kavita", "mamta", "sunita", "durga", "mehta") -> ा when preferLongFinalA
+            if (preferLongFinalA && i == word.Length - 1 && prevWasConsonant && word[i] == 'a' && word.Length >= 4)
+            {
+                var prevC = i >= 1 ? char.ToLowerInvariant(word[i - 1]) : '\0';
+                // Words ending in "-ya", "-va", "-wa", "-ndra" frequently represent conjunct implicit -a ("divya", "devendra")
+                var likelyImplicit = (i >= 2 && prevC == 'y' && !IsVowelChar(word[i - 2])) ||
+                                     (i >= 3 && word.EndsWith("ndra", StringComparison.OrdinalIgnoreCase));
+                if (!likelyImplicit)
+                {
+                    sb.Append('ा');
+                    i++;
+                    prevWasConsonant = false;
+                    continue;
+                }
+            }
+
+            // Word-final single 'i' -> 'ी' vs 'ि' in multi-syllable words ("devi", "modi", "joshi")
+            if (preferLongFinalI && i == word.Length - 1 && prevWasConsonant && word[i] == 'i' && word.Length >= 4)
+            {
+                sb.Append('ी');
+                i++;
+                prevWasConsonant = false;
+                continue;
+            }
+
+            // Word-final single 'u' -> 'ू' vs 'ु' in multi-syllable words ("raju", "bablu", "sahu", "nehru")
+            if (preferLongFinalU && i == word.Length - 1 && prevWasConsonant && word[i] == 'u' && word.Length >= 4)
+            {
+                sb.Append('ू');
                 i++;
                 prevWasConsonant = false;
                 continue;
@@ -533,7 +716,6 @@ public static class EnglishPhoneticProfile
             var cMatch = MatchToken(word, i, ConsonantTokens);
             if (cMatch != null)
             {
-                // Pre-base 'c' before 'e'/'i' in English words sounds like 'स' (when not "ch")
                 var dev = cMatch.Devanagari;
                 if (cMatch.Latin == "c" && i + 1 < word.Length &&
                     (char.ToLowerInvariant(word[i + 1]) == 'e' || char.ToLowerInvariant(word[i + 1]) == 'i'))
@@ -566,7 +748,6 @@ public static class EnglishPhoneticProfile
 
     private static string TransliterateDevanagariWordToRoman(string word)
     {
-        // Step 1: Parse Devanagari word into consonant/vowel clusters to apply Hindi schwa-deletion accurately
         var units = new List<(string BaseRoman, bool IsConsonant, bool HasHalant, bool PrecededByHalant, string MatraRoman, string AfterSigns)>();
         var idx = 0;
         var prevHadHalant = false;
@@ -575,7 +756,6 @@ public static class EnglishPhoneticProfile
         {
             var ch = word[idx];
 
-            // Check special conjuncts first (क्ष, त्र, ज्ञ, श्र)
             if (idx + 2 < word.Length && word[idx + 1] == '्')
             {
                 string? special = null;
@@ -592,7 +772,7 @@ public static class EnglishPhoneticProfile
                     var matra = string.Empty;
                     if (idx < word.Length && word[idx] == '्') { hasHalant = true; idx++; }
                     else if (idx < word.Length && MatraToRoman.TryGetValue(word[idx], out var m)) { matra = m; idx++; }
-                    var signs = ConsumeNasalSigns(word, ref idx, special);
+                    var signs = ConsumeNasalSigns(word, ref idx);
                     units.Add((special, true, hasHalant, prevHadHalant, matra, signs));
                     prevHadHalant = hasHalant;
                     continue;
@@ -602,27 +782,19 @@ public static class EnglishPhoneticProfile
             if (IndependentVowelToRoman.TryGetValue(ch, out var indV))
             {
                 idx++;
-                var signs = ConsumeNasalSigns(word, ref idx, string.Empty);
+                var signs = ConsumeNasalSigns(word, ref idx);
                 units.Add((indV, false, false, false, string.Empty, signs));
                 prevHadHalant = false;
                 continue;
             }
 
-            // Consonant + optional Nukta '़'
             string? consRoman = null;
             if (idx + 1 < word.Length && word[idx + 1] == '़')
             {
-                var composite = word.Substring(idx, 2);
                 consRoman = ch switch
                 {
-                    'क' => "q",
-                    'ख' => "kh",
-                    'ग' => "gh",
-                    'ज' => "z",
-                    'ड' => "d",
-                    'ढ' => "dh",
-                    'फ' => "f",
-                    'य' => "y",
+                    'क' => "q", 'ख' => "kh", 'ग' => "gh", 'ज' => "z",
+                    'ड' => "d", 'ढ' => "dh", 'फ' => "f", 'य' => "y",
                     _ => null
                 };
                 if (consRoman != null) idx += 2;
@@ -649,26 +821,18 @@ public static class EnglishPhoneticProfile
                     idx++;
                 }
 
-                var signs = ConsumeNasalSigns(word, ref idx, consRoman);
+                var signs = ConsumeNasalSigns(word, ref idx);
                 units.Add((consRoman, true, hasHalant, prevHadHalant, matra, signs));
                 prevHadHalant = hasHalant;
                 continue;
             }
 
-            // Standalone modifier or unknown sign
-            if (ch == 'ं' || ch == 'ँ')
-            {
-                units.Add(("n", false, false, false, string.Empty, string.Empty));
-            }
-            else if (ch == 'ः')
-            {
-                units.Add(("h", false, false, false, string.Empty, string.Empty));
-            }
+            if (ch == 'ं' || ch == 'ँ') units.Add(("n", false, false, false, string.Empty, string.Empty));
+            else if (ch == 'ः') units.Add(("h", false, false, false, string.Empty, string.Empty));
             idx++;
             prevHadHalant = false;
         }
 
-        // Step 2: Emit Romanized word with Hindi Schwa Deletion
         var sb = new StringBuilder(units.Count * 3);
         for (var u = 0; u < units.Count; u++)
         {
@@ -688,7 +852,6 @@ public static class EnglishPhoneticProfile
 
             if (!string.IsNullOrEmpty(unit.MatraRoman))
             {
-                // Natural Hinglish: word-final long 'ी' is usually written 'i' (kumari, didi, shrimati) unless monosyllable (ji -> ji, sri -> sri)
                 var m = unit.MatraRoman;
                 if (u == units.Count - 1 && m == "ee" && string.IsNullOrEmpty(unit.AfterSigns))
                 {
@@ -698,19 +861,15 @@ public static class EnglishPhoneticProfile
                 continue;
             }
 
-            // Bare consonant with inherent schwa 'a': apply Hindi schwa-deletion rule
             var isLast = u == units.Count - 1;
             var keepSchwa = true;
 
             if (isLast)
             {
-                // Drop word-final schwa unless following a halant conjunct (satya, priya, prakash? no, prakash ends in single consonant -> drops)
                 keepSchwa = unit.PrecededByHalant && units.Count > 1;
             }
             else if (u > 0 && !unit.PrecededByHalant && string.IsNullOrEmpty(unit.AfterSigns))
             {
-                // Word-medial open bare syllable drops schwa ONLY if preceding unit had a vowel
-                // and next unit has an explicit long matra or consonant (e.g., sarkar, kamla, pariksha, dhadkan)
                 var prevHadVowel = !units[u - 1].IsConsonant || !units[u - 1].HasHalant;
                 var next = units[u + 1];
                 var nextHasExplicitVowelOrStops = !next.IsConsonant || !string.IsNullOrEmpty(next.MatraRoman) || u + 1 < units.Count - 1;
@@ -720,17 +879,14 @@ public static class EnglishPhoneticProfile
                 }
             }
 
-            if (keepSchwa)
-            {
-                sb.Append('a');
-            }
+            if (keepSchwa) sb.Append('a');
             sb.Append(unit.AfterSigns);
         }
 
         return sb.ToString();
     }
 
-    private static string ConsumeNasalSigns(string word, ref int idx, string consHint)
+    private static string ConsumeNasalSigns(string word, ref int idx)
     {
         var sb = new StringBuilder();
         while (idx < word.Length)
@@ -738,7 +894,6 @@ public static class EnglishPhoneticProfile
             var c = word[idx];
             if (c == 'ं' || c == 'ँ')
             {
-                // Use 'm' before labial stop/nasal or word-end anusvara when appropriate; default 'n'
                 var nextChar = idx + 1 < word.Length ? word[idx + 1] : '\0';
                 var isLabialNext = nextChar == 'प' || nextChar == 'फ' || nextChar == 'ब' || nextChar == 'भ' || nextChar == 'म';
                 sb.Append(isLabialNext ? 'm' : 'n');
@@ -796,6 +951,9 @@ public static class EnglishPhoneticProfile
 
     private static bool IsDevanagariLetterOrSign(char ch)
         => (ch >= '\u0900' && ch <= '\u094F') || (ch >= '\u0958' && ch <= '\u0963') || (ch >= '\u0970' && ch <= '\u097F');
+
+    private static bool IsConsonantChar(char ch)
+        => ch >= 'क' && ch <= 'ह';
 
     private static bool IsAsciiLetter(char ch)
         => (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');

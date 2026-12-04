@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing.Text;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using CorelMate.HindiConverter.Core;
 using CorelMate.HindiConverter.Profiles;
@@ -27,9 +29,17 @@ public partial class HindiDockerPanel : UserControl
 {
     private readonly ConversionEngine _fontMapEngine = new(EncodingRegistry.CreateDefault());
     private readonly ConversionEngine _bilingualEngine = new(EncodingRegistry.CreateWithEnglishPhonetic());
+    private readonly Dictionary<string, string> _wordOverrides = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _installedFonts;
     private string? _loadedFontHint;
     private bool _suppressEvents;
+
+    // Active word state for Google Input Tools–style word correction strip
+    private string _activeSourceWord = string.Empty;
+    private bool _activeSuggestionIsOutputEdit;
+    private int _activeOutputWordStart;
+    private int _activeOutputWordLength;
+    private List<string> _currentCandidates = new();
 
     public string Title => "Hindi";
     public string Caption => "Hindi";
@@ -37,6 +47,7 @@ public partial class HindiDockerPanel : UserControl
     public HindiDockerPanel()
     {
         _installedFonts = LoadInstalledFonts();
+        LoadWordOverrides();
         InitializeComponent();
         InitializeDropdowns(preserveSelection: false);
         Loaded += (_, _) => TryLoadCorelSelection(silentIfEmpty: true);
@@ -45,6 +56,51 @@ public partial class HindiDockerPanel : UserControl
     private bool IsEnglishHindiMode => EnglishHindiModeCheckBox?.IsChecked == true;
 
     private ConversionEngine ActiveEngine => IsEnglishHindiMode ? _bilingualEngine : _fontMapEngine;
+
+    private static string OverridesFilePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "CorelMate",
+        "hindi_word_overrides.txt");
+
+    private void LoadWordOverrides()
+    {
+        try
+        {
+            var path = OverridesFilePath;
+            if (!File.Exists(path)) return;
+            foreach (var rawLine in File.ReadAllLines(path, Encoding.UTF8))
+            {
+                var line = rawLine.Trim();
+                if (string.IsNullOrEmpty(line) || line.StartsWith("#", StringComparison.Ordinal)) continue;
+                var eq = line.IndexOf('=');
+                if (eq <= 0 || eq >= line.Length - 1) continue;
+                var key = line.Substring(0, eq).Trim();
+                var val = line.Substring(eq + 1).Trim();
+                if (!string.IsNullOrEmpty(key) && !string.IsNullOrEmpty(val))
+                {
+                    _wordOverrides[key] = val;
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private void SaveWordOverrides()
+    {
+        try
+        {
+            var path = OverridesFilePath;
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            var lines = _wordOverrides.Select(kvp => $"{kvp.Key}={kvp.Value}");
+            File.WriteAllLines(path, lines, new UTF8Encoding(false));
+        }
+        catch
+        {
+        }
+    }
 
     private static HashSet<string> LoadInstalledFonts()
     {
@@ -338,8 +394,11 @@ public partial class HindiDockerPanel : UserControl
 
         if (string.IsNullOrWhiteSpace(input))
         {
+            _suppressEvents = true;
             OutputTextBox.Text = string.Empty;
+            _suppressEvents = false;
             UpdateCounts();
+            HideWordSuggestions();
             SetStatus("normal", IsEnglishHindiMode
                 ? "English ↔ Hindi mode — type English/Hinglish → Unicode/Font, or Hindi → English."
                 : "Font Map mode — supports Unicode, Kruti Dev 010, DevLys 010, Shree Dev 0714, Shree Lipi.");
@@ -356,7 +415,8 @@ public partial class HindiDockerPanel : UserControl
             SourceProfileId = srcId,
             DestinationProfileId = dstId,
             SourceFontNameHint = _loadedFontHint,
-            AllowUncertainAutoDetect = allowUncertainAutoDetect
+            AllowUncertainAutoDetect = allowUncertainAutoDetect,
+            WordOverrides = _wordOverrides
         });
 
         if (!res.Success && res.Report.Issues.Any(i => i.Code == "AUTO_DETECT_AMBIGUOUS"))
@@ -367,7 +427,8 @@ public partial class HindiDockerPanel : UserControl
                 SourceProfileId = srcId,
                 DestinationProfileId = dstId,
                 SourceFontNameHint = _loadedFontHint,
-                AllowUncertainAutoDetect = true
+                AllowUncertainAutoDetect = true,
+                WordOverrides = _wordOverrides
             });
 
             if (interactivePrompt)
@@ -388,27 +449,34 @@ public partial class HindiDockerPanel : UserControl
 
             if (previewRes.Success)
             {
+                _suppressEvents = true;
                 OutputTextBox.Text = previewRes.OutputText;
+                _suppressEvents = false;
                 UpdateCounts();
                 UpdateOutputFontPreview();
 
                 var topName = engine.Registry.GetById(previewRes.ResolvedSourceProfileId)?.DisplayName ?? previewRes.ResolvedSourceProfileId;
                 var targetName = engine.Registry.GetById(previewRes.ResolvedDestinationProfileId)?.DisplayName ?? previewRes.ResolvedDestinationProfileId;
                 SetStatus("warning", $"Preview ({topName} → {targetName}) — pick exact 'From' before applying.");
+                UpdateWordSuggestionsFromInput();
                 return;
             }
 
             SetStatus("warning", "Select exact 'From' encoding.");
+            HideWordSuggestions();
             return;
         }
 
+        _suppressEvents = true;
         OutputTextBox.Text = res.OutputText;
+        _suppressEvents = false;
         UpdateCounts();
         UpdateOutputFontPreview();
 
         if (!res.Success)
         {
             SetStatus("error", string.Join(" ", res.Report.Issues.Select(i => i.Message)));
+            HideWordSuggestions();
             return;
         }
 
@@ -428,7 +496,208 @@ public partial class HindiDockerPanel : UserControl
         {
             SetStatus("success", $"{srcName} → {dstName} ({res.Report.MappedTokenCount} mapped)");
         }
+
+        UpdateWordSuggestionsFromInput();
     }
+
+    private void UpdateWordSuggestionsFromInput()
+    {
+        if (WordSuggestionsBorder == null || SuggestionsWrapPanel == null) return;
+
+        var srcId = SourceFormatCombo.SelectedValue as string ?? "auto";
+        if (!IsEnglishHindiMode || srcId != EnglishPhoneticProfile.ProfileId)
+        {
+            HideWordSuggestions();
+            return;
+        }
+
+        var text = InputTextBox.Text ?? string.Empty;
+        var caret = Math.Max(0, Math.Min(InputTextBox.CaretIndex, text.Length));
+        var word = ExtractAsciiWordAroundCaret(text, caret);
+        if (string.IsNullOrEmpty(word))
+        {
+            HideWordSuggestions();
+            return;
+        }
+
+        var candidates = EnglishPhoneticProfile.GetCandidatesForWord(word, _wordOverrides, maxResults: 6);
+        if (candidates.Count == 0)
+        {
+            HideWordSuggestions();
+            return;
+        }
+
+        _activeSourceWord = word;
+        _activeSuggestionIsOutputEdit = false;
+        RenderSuggestionChips($"Word: \"{word}\"", candidates, candidates[0]);
+    }
+
+    private void UpdateWordSuggestionsFromOutput()
+    {
+        if (WordSuggestionsBorder == null || SuggestionsWrapPanel == null) return;
+
+        var dstId = DestinationFormatCombo.SelectedValue as string ?? UnicodeDevanagariProfile.ProfileId;
+        if (dstId != UnicodeDevanagariProfile.ProfileId)
+        {
+            return;
+        }
+
+        var text = OutputTextBox.Text ?? string.Empty;
+        var caret = Math.Max(0, Math.Min(OutputTextBox.CaretIndex, text.Length));
+        if (!TryExtractDevanagariWordAroundCaret(text, caret, out var word, out var start, out var length))
+        {
+            return;
+        }
+
+        var candidates = EnglishPhoneticProfile.GetUnicodeWordVariants(word, maxResults: 6);
+        if (candidates.Count <= 1)
+        {
+            return;
+        }
+
+        _activeSourceWord = word;
+        _activeSuggestionIsOutputEdit = true;
+        _activeOutputWordStart = start;
+        _activeOutputWordLength = length;
+        RenderSuggestionChips($"Fix word: \"{word}\"", candidates, word);
+    }
+
+    private void RenderSuggestionChips(string headerLabel, IReadOnlyList<string> candidates, string currentActive)
+    {
+        _currentCandidates = new List<string>(candidates);
+        ActiveWordLabel.Text = headerLabel;
+        SuggestionsWrapPanel.Children.Clear();
+
+        var hoverBg = (Brush)FindResource("CorelDockerSelectedBg");
+        var focusBorder = (Brush)FindResource("CorelDockerFocusBorder");
+        var normalStyle = (Style)FindResource("DockerSecondaryButtonStyle");
+
+        for (var idx = 0; idx < candidates.Count; idx++)
+        {
+            var candidate = candidates[idx];
+            var btn = new Button
+            {
+                Content = $"{idx + 1}. {candidate}",
+                Tag = candidate,
+                Height = 22,
+                Padding = new Thickness(7, 0, 7, 0),
+                Margin = new Thickness(0, 2, 4, 2),
+                Style = normalStyle,
+                ToolTip = $"Click or press Alt+{idx + 1} to use '{candidate}'"
+            };
+
+            if (string.Equals(candidate, currentActive, StringComparison.Ordinal))
+            {
+                btn.Background = hoverBg;
+                btn.BorderBrush = focusBorder;
+            }
+
+            btn.Click += SuggestionChip_Click;
+            SuggestionsWrapPanel.Children.Add(btn);
+        }
+
+        WordSuggestionsBorder.Visibility = Visibility.Visible;
+    }
+
+    private void HideWordSuggestions()
+    {
+        if (WordSuggestionsBorder == null) return;
+        WordSuggestionsBorder.Visibility = Visibility.Collapsed;
+        SuggestionsWrapPanel.Children.Clear();
+        _currentCandidates.Clear();
+        _activeSourceWord = string.Empty;
+    }
+
+    private void ApplyCandidateChoice(string chosenCandidate)
+    {
+        if (string.IsNullOrWhiteSpace(chosenCandidate)) return;
+
+        if (_activeSuggestionIsOutputEdit)
+        {
+            var text = OutputTextBox.Text ?? string.Empty;
+            if (_activeOutputWordStart >= 0 && _activeOutputWordStart + _activeOutputWordLength <= text.Length)
+            {
+                _suppressEvents = true;
+                OutputTextBox.Text = text.Substring(0, _activeOutputWordStart) +
+                                     chosenCandidate +
+                                     text.Substring(_activeOutputWordStart + _activeOutputWordLength);
+                _suppressEvents = false;
+                UpdateCounts();
+                SetStatus("success", $"Updated '{_activeSourceWord}' → '{chosenCandidate}'.");
+            }
+            UpdateWordSuggestionsFromOutput();
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(_activeSourceWord))
+        {
+            _wordOverrides[_activeSourceWord] = chosenCandidate;
+            SaveWordOverrides();
+            RunConversion(allowUncertainAutoDetect: false, interactivePrompt: false);
+            SetStatus("success", $"'{_activeSourceWord}' → '{chosenCandidate}' saved.");
+        }
+    }
+
+    private void SuggestionChip_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button btn && btn.Tag is string chosen)
+        {
+            ApplyCandidateChoice(chosen);
+        }
+    }
+
+    private static string ExtractAsciiWordAroundCaret(string text, int caret)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+
+        var probe = caret;
+        if (probe >= text.Length) probe = text.Length - 1;
+        // If caret sits right after a completed word before whitespace, step back onto that word
+        while (probe > 0 && !IsAsciiLetter(text[probe]))
+        {
+            probe--;
+        }
+
+        if (probe < 0 || !IsAsciiLetter(text[probe])) return string.Empty;
+
+        var start = probe;
+        while (start > 0 && IsAsciiLetter(text[start - 1])) start--;
+        var end = probe;
+        while (end + 1 < text.Length && IsAsciiLetter(text[end + 1])) end++;
+
+        return text.Substring(start, end - start + 1);
+    }
+
+    private static bool TryExtractDevanagariWordAroundCaret(string text, int caret, out string word, out int start, out int length)
+    {
+        word = string.Empty;
+        start = 0;
+        length = 0;
+        if (string.IsNullOrEmpty(text)) return false;
+
+        var probe = caret >= text.Length ? text.Length - 1 : caret;
+        if (probe < 0) return false;
+        if (!IsDevanagariChar(text[probe]) && probe > 0 && IsDevanagariChar(text[probe - 1]))
+        {
+            probe--;
+        }
+        if (!IsDevanagariChar(text[probe])) return false;
+
+        start = probe;
+        while (start > 0 && IsDevanagariChar(text[start - 1])) start--;
+        var end = probe;
+        while (end + 1 < text.Length && IsDevanagariChar(text[end + 1])) end++;
+
+        length = end - start + 1;
+        word = text.Substring(start, length);
+        return true;
+    }
+
+    private static bool IsAsciiLetter(char ch)
+        => (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z');
+
+    private static bool IsDevanagariChar(char ch)
+        => (ch >= '\u0900' && ch <= '\u097F');
 
     private void SetStatus(string level, string text, string? tooltip = null)
     {
@@ -507,6 +776,7 @@ public partial class HindiDockerPanel : UserControl
         OutputTextBox.Text = string.Empty;
         _loadedFontHint = null;
         _suppressEvents = false;
+        HideWordSuggestions();
         UpdateCounts();
         SetStatus("normal", "Cleared.");
     }
@@ -546,13 +816,13 @@ public partial class HindiDockerPanel : UserControl
         var allowUncertainApply = false;
 
         var previewItems = CorelDrawDockerBridge.BuildConversionPreview(
-            engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: false);
+            engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: false, _wordOverrides);
         var readyCount = previewItems.Count(p => p.CanApply);
 
         if (readyCount == 0 && string.Equals(srcId, "auto", StringComparison.OrdinalIgnoreCase))
         {
             var uncertainItems = CorelDrawDockerBridge.BuildConversionPreview(
-                engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: true);
+                engine, snapshot.TextObjects, srcId, dstId, allowUncertainAutoDetect: true, _wordOverrides);
             if (uncertainItems.Any(p => p.CanApply))
             {
                 var topId = uncertainItems.First(p => p.CanApply).ResolvedSourceProfileId;
@@ -586,7 +856,7 @@ public partial class HindiDockerPanel : UserControl
             : null;
 
         var result = CorelDrawDockerBridge.ApplyConvertedTextToSelection(
-            engine, srcId, dstId, dstFont, singleOverride, allowUncertainApply);
+            engine, srcId, dstId, dstFont, singleOverride, allowUncertainApply, _wordOverrides);
 
         if (result.Success)
         {
@@ -617,6 +887,37 @@ public partial class HindiDockerPanel : UserControl
     {
         if (_suppressEvents) return;
         RunConversion(allowUncertainAutoDetect: false, interactivePrompt: false);
+    }
+
+    private void InputTextBox_SelectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressEvents) return;
+        UpdateWordSuggestionsFromInput();
+    }
+
+    private void OutputTextBox_SelectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressEvents) return;
+        UpdateWordSuggestionsFromOutput();
+    }
+
+    private void InputTextBox_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (Keyboard.Modifiers == ModifierKeys.Alt && _currentCandidates.Count > 0)
+        {
+            var key = e.SystemKey != Key.None ? e.SystemKey : e.Key;
+            var index = key switch
+            {
+                Key.D1 => 0, Key.D2 => 1, Key.D3 => 2, Key.D4 => 3, Key.D5 => 4, Key.D6 => 5,
+                Key.NumPad1 => 0, Key.NumPad2 => 1, Key.NumPad3 => 2, Key.NumPad4 => 3, Key.NumPad5 => 4, Key.NumPad6 => 5,
+                _ => -1
+            };
+            if (index >= 0 && index < _currentCandidates.Count)
+            {
+                ApplyCandidateChoice(_currentCandidates[index]);
+                e.Handled = true;
+            }
+        }
     }
 
     private void FormatCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)

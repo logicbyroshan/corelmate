@@ -16,6 +16,14 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 15) - Google Input Tools-Style Word Suggestions & Hinglish Phonetic Fixes
+
+- **Google Input Tools–Style Suggestion Picker (`HindiDockerPanel`, `EnglishPhoneticProfile`)**:
+  - Added a compact live **Suggestions** strip between `Input` and `Output` tracking the word under the cursor (`Click` or `Alt+1..6` shortcuts) so designers can switch between alternative Hindi transliterations (`डामोर` / `दमोर` / `दामोर`, `हिंदी` / `हिन्दी`, `पाटीदार` / `पातिदार`, etc.) or adjust Unicode words directly.
+  - Clicking a suggestion records and persists user word preferences locally in `%LOCALAPPDATA%\CorelMate\hindi_word_overrides.txt` (`ConversionRequest.WordOverrides`) and immediately re-runs conversion into Unicode and target fonts (`DevLys 010`, `Kruti Dev 010`, `Shree Dev 0714`, `Shree Lipi`).
+- **Hinglish Rule Fixes (`EnglishPhoneticProfile`)**:
+  - Fixed vocalic `ri` (`harish` → `हरीश`, `sarita` → `सरिता`), restricted `m` anusvara (`mamta` → `ममता`, `ganpati` → `गणपति`), added natural multi-syllable `-a`/`-i`/`-u`/`-ai` suffix lengthening (`kavita` → `कविता`, `desai` → `देसाई`, `raju` → `राजू`, `devi` → `देवी`, `rashmika` → `रश्मिका`), and expanded the DTP proper-name lexicon.
+
 ## CorelMate 1.18.1 (Update 14) - Dual-Mode Hindi Docker Checkboxes & Bidirectional Sanscript/Hinglish Engine
 
 - **2 Mode Checkboxes (`HindiDockerPanel`)**:

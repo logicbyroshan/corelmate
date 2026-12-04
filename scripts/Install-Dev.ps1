@@ -165,7 +165,9 @@ foreach ($dRoot in $userAddonRoots) {
             }
         }
         Write-Host "  [OK] CorelMate Addon, Dockers & modal host deployed to User AppData: $uAddon" -ForegroundColor Green
-    } catch {}
+    } catch {
+        Write-Warning "Failed to update '$uAddon': $($_.Exception.Message). Close CorelDRAW completely and re-run Install-Dev.ps1."
+    }
 }
 
 # Fallback assembly location in LocalAppData

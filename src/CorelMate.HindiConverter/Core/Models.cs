@@ -156,6 +156,7 @@ public sealed class ConversionRequest
     public string DestinationProfileId { get; set; } = "unicode_devanagari";
     public string? SourceFontNameHint { get; set; }
     public bool AllowUncertainAutoDetect { get; set; }
+    public IDictionary<string, string>? WordOverrides { get; set; }
 }
 
 public sealed class ConversionResult

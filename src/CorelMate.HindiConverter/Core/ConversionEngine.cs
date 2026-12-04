@@ -133,7 +133,7 @@ public sealed class ConversionEngine
         string canonical;
         if (string.Equals(sourceProfile.Id, Profiles.EnglishPhoneticProfile.ProfileId, StringComparison.OrdinalIgnoreCase))
         {
-            canonical = Profiles.EnglishPhoneticProfile.TransliterateToUnicode(input, out var phonTokens);
+            canonical = Profiles.EnglishPhoneticProfile.TransliterateToUnicode(input, out var phonTokens, request.WordOverrides);
             report.MappedTokenCount += phonTokens;
         }
         else if (sourceProfile.IsUnicode)
