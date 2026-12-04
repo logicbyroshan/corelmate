@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-04: Fix CorelDRAW Unit Conversion (`FromUnits`) & Grouped Photo / Banner Guards
+
+Task: Diagnose and fix screenshot bug where `IDCard` Docker displayed `0.1 x 0.1 mm`, failed to detect the photo slot, and mispaired `STAFF` with `<<Name>>`.
+
+Files/areas affected: `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Inspected `IVGDocument.ToUnits(Value, FromUnit)` vs `IVGDocument.FromUnits(Value, ToUnit)` in `Corel.Interop.VGCore.dll`: `ToUnits` converts millimeters->inches (`2.126 / 25.4 = 0.0837`), causing `0.1 x 0.1 mm` coordinates. Updated `CorelDrawDockerBridge.ToMillimeters` to call `doc.FromUnits(valueInDocUnits, CdrMillimeter)`.
+2. Added `ParentGroupStaticId` tracking so ancestor groups containing `bestFrame` are excluded from `SampleContentShapeIds`.
+3. Added `StaticBannerIndicators` (`STAFF`, `ID CARD`, etc.) guard and prioritized `<<Name>>` below photo slot before stacked-above search.
+
 ## 2026-12-04: IDCard Pre-Export Dynamic/Static Confirmation & PrintFlow API Sender
 
 Task: Ensure IDCard analysis works automatically on the active current page, shows the user a clear Dynamic vs Static confirmation dialog before generating PDF/JSON files, and provides an API endpoint integration to automatically send the PDF + JSON metadata to PrintFlow and start printing on click.

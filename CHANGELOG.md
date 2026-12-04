@@ -16,6 +16,14 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 20) - Fix CorelDRAW Document Unit Conversion & Grouped Photo Detection
+
+- **Fixed CorelDRAW Unit Conversion (`CorelDrawDockerBridge.ToMillimeters`)**:
+  - Replaced inverted `doc.ToUnits(..., cdrMillimeter)` calls (which read millimeter-scaled inches divided by `25.4`, producing `0.1 x 0.1 mm` pages and breaking photo/label geometry) with `doc.FromUnits(valueInDocUnits, cdrMillimeter)` (`Document.Unit -> Millimeters`).
+- **Grouped Photo Slot & Banner Keyword Guards (`IdCardTemplateAnalyzer`, `CorelDrawDockerBridge`)**:
+  - Added parent-group tracking (`ParentGroupStaticId`) so outer groups containing the photo frame are never marked as sample portrait shapes for deletion.
+  - Guarded banner labels (`STAFF`, `ID CARD`, etc.) and prioritized unkeyed Name below the photo slot cleanly.
+
 ## CorelMate 1.18.1 (Update 19) - Pre-Export Confirmation & PrintFlow API Upload Endpoint
 
 - **Mandatory Pre-Export Confirmation (`IdCardConfirmWindow`, `IdCardDockerPanel`)**:

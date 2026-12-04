@@ -42,6 +42,7 @@ public sealed class IdCardGraphicShapeInput
 {
     public int PageIndex { get; set; } = 1;
     public int StaticId { get; set; }
+    public int ParentGroupStaticId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string ShapeType { get; set; } = "rectangle"; // rectangle, roundedRectangle, ellipse, polygon, curve, bitmap, group
     public bool HasPowerClip { get; set; }
@@ -209,6 +210,11 @@ public static class IdCardTemplateAnalyzer
     private static readonly HashSet<string> StaticFooterIndicators = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "AUTHORIZED SIGNATORY", "AUTHORISED SIGNATORY", "PRINCIPAL", "DIRECTOR", "REGISTRAR", "ISSUING AUTHORITY"
+    };
+
+    private static readonly HashSet<string> StaticBannerIndicators = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "STAFF", "ID CARD", "IDENTITY CARD", "STAFF ID CARD", "STUDENT ID CARD", "EMPLOYEE", "STUDENT", "VISITOR", "IDENTITY"
     };
 
     public static IdCardTemplatePlan AnalyzePage(IdCardPageAnalysisInput input)
@@ -633,6 +639,15 @@ public static class IdCardTemplateAnalyzer
         var cardW = Math.Max(1.0, input.PageWidthMm);
         var cardH = Math.Max(1.0, input.PageHeightMm);
 
+        var parentById = new Dictionary<int, int>();
+        foreach (var g in input.GraphicShapes)
+        {
+            if (g.StaticId != 0 && g.ParentGroupStaticId != 0)
+            {
+                parentById[g.StaticId] = g.ParentGroupStaticId;
+            }
+        }
+
         IdCardGraphicShapeInput? bestFrame = null;
         var bestScore = int.MinValue;
 
@@ -660,9 +675,10 @@ public static class IdCardTemplateAnalyzer
 
             var hasInnerContent = input.GraphicShapes.Any(other =>
                 other.StaticId != gs.StaticId &&
+                !IsAncestorOf(other.StaticId, gs.StaticId, parentById) &&
                 other.WidthMm <= gs.WidthMm * 1.12 &&
                 other.HeightMm <= gs.HeightMm * 1.12 &&
-                other.AreaMm2 >= gs.AreaMm2 * 0.15 &&
+                other.AreaMm2 >= gs.AreaMm2 * 0.12 &&
                 IsCenterInside(other, gs));
             if (hasInnerContent) score += 35;
 
@@ -715,18 +731,48 @@ public static class IdCardTemplateAnalyzer
             result.SampleContentShapeIds.Add(bestFrame.StaticId);
         }
 
+        var selectedSampleIds = new HashSet<int>(result.SampleContentShapeIds);
         foreach (var gs in input.GraphicShapes)
         {
             if (gs.StaticId == bestFrame.StaticId) continue;
+            if (IsAncestorOf(gs.StaticId, bestFrame.StaticId, parentById)) continue;
+            if (HasAnySelectedAncestor(gs.StaticId, parentById, selectedSampleIds)) continue;
+
             if (gs.WidthMm <= bestFrame.WidthMm * 1.15 &&
                 gs.HeightMm <= bestFrame.HeightMm * 1.15 &&
+                gs.AreaMm2 >= bestFrame.AreaMm2 * 0.04 &&
                 IsCenterInside(gs, bestFrame))
             {
                 result.SampleContentShapeIds.Add(gs.StaticId);
+                selectedSampleIds.Add(gs.StaticId);
             }
         }
 
         return result;
+    }
+
+    private static bool IsAncestorOf(int potentialAncestorId, int shapeId, Dictionary<int, int> parentById)
+    {
+        var cur = shapeId;
+        var steps = 0;
+        while (parentById.TryGetValue(cur, out var parentId) && parentId != 0 && steps++ < 32)
+        {
+            if (parentId == potentialAncestorId) return true;
+            cur = parentId;
+        }
+        return false;
+    }
+
+    private static bool HasAnySelectedAncestor(int shapeId, Dictionary<int, int> parentById, HashSet<int> selectedIds)
+    {
+        var cur = shapeId;
+        var steps = 0;
+        while (parentById.TryGetValue(cur, out var parentId) && parentId != 0 && steps++ < 32)
+        {
+            if (selectedIds.Contains(parentId)) return true;
+            cur = parentId;
+        }
+        return false;
     }
 
     private static bool TryAnalyzeCompositeInlineLines(
@@ -897,6 +943,8 @@ public static class IdCardTemplateAnalyzer
             var horizontalMatch = candidateLabels
                 .Where(lbl => !consumedLabelIds.Contains(lbl.StaticId))
                 .Where(lbl => !IsPurePunctuation(lbl.Text))
+                .Where(lbl => !StaticBannerIndicators.Contains(CleanLabelText(lbl.Text)))
+                .Where(lbl => !StaticFooterIndicators.Contains(CleanLabelText(lbl.Text)))
                 .Where(lbl => lbl.YMm >= (photoSlot.Found ? photoSlot.YMm - 5.0 : input.PageHeightMm * 0.16))
                 .Where(lbl => lbl.YMm < input.PageHeightMm * 0.88)
                 .Where(lbl => lbl.CenterXMm < dyn.XMm && lbl.RightMm <= dyn.XMm + 8.0)
@@ -918,11 +966,29 @@ public static class IdCardTemplateAnalyzer
                 continue;
             }
 
-            // 2. Look directly ABOVE (Stacked Key-over-Value, Image 2 style)
+            // 2. Unkeyed Name priority directly below Photo Frame before stacked label search
+            var isBelowPhoto = photoSlot.Found &&
+                               dyn.YMm >= photoSlot.BottomMm - 2.0 &&
+                               dyn.YMm <= photoSlot.BottomMm + 16.0 &&
+                               !dynamicCandidates.Any(d => d.Key == "name") &&
+                               !IsDateOrPhoneMask(dyn.SampleValue);
+
+            if (isBelowPhoto)
+            {
+                dyn.Key = "name";
+                dyn.Placeholder = "<<Name>>";
+                dyn.Label = "Name";
+                dyn.ValueType = "text";
+                dyn.PairingMode = "inferred_below_photo";
+                continue;
+            }
+
+            // 3. Look directly ABOVE (Stacked Key-over-Value, Image 2 style)
             var stackedMatch = candidateLabels
                 .Where(lbl => !consumedLabelIds.Contains(lbl.StaticId))
                 .Where(lbl => !IsPurePunctuation(lbl.Text))
                 .Where(lbl => !StaticFooterIndicators.Contains(CleanLabelText(lbl.Text)))
+                .Where(lbl => !StaticBannerIndicators.Contains(CleanLabelText(lbl.Text)))
                 .Where(lbl => lbl.Text.Trim().Length <= 32)
                 .Where(lbl => dyn.YMm - lbl.BottomMm >= -1.8 && dyn.YMm - lbl.BottomMm <= 6.5)
                 .Select(lbl => new
@@ -950,21 +1016,8 @@ public static class IdCardTemplateAnalyzer
                 continue;
             }
 
-            // 3. Unkeyed inference (prominent Name below Photo Frame, date pattern, or phone mask)
-            var isBelowPhoto = photoSlot.Found &&
-                               dyn.YMm >= photoSlot.BottomMm - 2.0 &&
-                               dyn.YMm <= photoSlot.BottomMm + 16.0 &&
-                               !dynamicCandidates.Any(d => d.Key == "name");
-
-            if (isBelowPhoto)
-            {
-                dyn.Key = "name";
-                dyn.Placeholder = "<<Name>>";
-                dyn.Label = "Name";
-                dyn.ValueType = "text";
-                dyn.PairingMode = "inferred_below_photo";
-            }
-            else if (Regex.IsMatch(dyn.SampleValue, "^(?:[Xx]{2}[-/][Xx]{2}[-/][Xx]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4})$"))
+            // 4. Unkeyed inference (date pattern, phone mask, or custom field)
+            if (IsDateMask(dyn.SampleValue))
             {
                 dyn.Key = "date";
                 dyn.Placeholder = "<<Date>>";
@@ -972,7 +1025,7 @@ public static class IdCardTemplateAnalyzer
                 dyn.ValueType = "date";
                 dyn.PairingMode = "inferred_date_mask";
             }
-            else if (Regex.IsMatch(dyn.SampleValue, "^(?:\\+?91[\\s-]?)?[Xx09]{10,}$"))
+            else if (IsPhoneMask(dyn.SampleValue))
             {
                 dyn.Key = "mobile";
                 dyn.Placeholder = "<<Mobile>>";
@@ -1075,6 +1128,17 @@ public static class IdCardTemplateAnalyzer
         // Ensure top header keywords ("STAFF") aren't hijacked unless listed in StandaloneDynamicKeywords
         return ts.YMm >= pageHeightMm * 0.25 && ts.YMm <= pageHeightMm * 0.85;
     }
+
+    private static bool IsDateMask(string? value)
+        => !string.IsNullOrWhiteSpace(value) &&
+           Regex.IsMatch(value!.Trim(), "^(?:[Xx]{2}[-/][Xx]{2}[-/][Xx]{2,4}|[Dd]{2}[-/][Mm]{2}[-/][Yy]{2,4})$");
+
+    private static bool IsPhoneMask(string? value)
+        => !string.IsNullOrWhiteSpace(value) &&
+           Regex.IsMatch(value!.Trim(), "^(?:\\+?91[\\s-]?[Xx09]{5,}|[09]{10,}|[Xx]{3,}-[Xx]{3,}-[Xx]{4})$");
+
+    private static bool IsDateOrPhoneMask(string? value)
+        => IsDateMask(value) || IsPhoneMask(value);
 
     private static bool IsCenterInside(IdCardGraphicShapeInput inner, IdCardGraphicShapeInput outer)
         => inner.CenterXMm >= outer.XMm &&
