@@ -16,6 +16,16 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 22) - Clean IDCard UI, Add Selected/Update, Always-Latest Scan & Key/Value Strict Guards
+
+- **Real-Sample Field Promotion + Strict Key & Uniqueness Guards (`IdCardTemplateAnalyzer`)**:
+  - Promotes concrete sample values paired with known card field keys (`DATE OF BIRTH` -> `15-08-1998`, `BLOOD GR.` -> `O+`, `MOBILE NO` -> `9876543210`, `DESIGNATION` -> `Senior Teacher`) so real-text cards are no longer missed.
+  - Enforces strict **one-shape-once & one-canonical-key-once** deduplication and locks key captions (`KnownKeyLabels` & trailing-colon labels like `NAME :`) so keys are never mistakenly selected as dynamic values.
+- **`+ Add Sel`, `Update`, Checkbox-Gated Actions & Clean Minimal UI (`IdCardDockerPanel`, `CorelDrawDockerBridge`)**:
+  - Added **`+ Add Sel`** (`ReadSelectedShapesForIdCard`) to add any missed CorelDRAW text or photo shape from active selection and **`Update`** to adjust its Role or `<<Tag>>`.
+  - Automatically resets stale overrides and previous export paths whenever switching document/page or clicking Refresh (`↻`) so every scan/export operates strictly on the latest live page.
+  - Replaced PDF mode combo with explicit checkboxes (`Clear dynamic fields & sample photo in PDF`, `Write <<Tag>> placeholders in PDF`, `Export PrintFlow JSON`, `Confirm Dynamic/Static items before export`) and moved **PrintFlow API** + **Decision AI (`/v1/systemone`)** into a collapsed **`Advanced (PrintFlow / Decision AI)`** section to keep the main Docker clean.
+
 ## CorelMate 1.18.1 (Update 21) - `/v1/systemone` Decision AI Refiner (Kev / H2O-Lightning / Jev)
 
 - **`/v1/systemone` Decision Model Support (`SystemOneSchema`, `IDecisionModelProvider`, `SystemOneHttpClient`, `docs/SYSTEMONE_AI.md`)**:

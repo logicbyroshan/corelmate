@@ -592,6 +592,38 @@ try
 	{
 		throw new InvalidOperationException("SystemOne decision application failed to promote real sample text fields.");
 	}
+
+	// 17. Paired Real-Sample Values + Strict Key-Never-Value & One-Field-Once Rules
+	var sampleCardInput = new IdCardPageAnalysisInput
+	{
+		DocumentName = "RealSampleValuesCard",
+		PageIndex = 1,
+		PageWidthMm = 54.0,
+		PageHeightMm = 86.0
+	};
+	sampleCardInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 401, ShapeType = "rectangle", XMm = 17, YMm = 21, WidthMm = 20, HeightMm = 24, HasOutline = true });
+	sampleCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 410, Text = "NAME :", XMm = 5, YMm = 48, WidthMm = 14, HeightMm = 3.0 }); // trailing colon key with empty beside it -> NEVER becomes dynamic!
+	sampleCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 411, Text = "Rohan Verma", XMm = 21, YMm = 48, WidthMm = 28, HeightMm = 3.2 });
+	sampleCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 412, Text = "DESIGNATION", XMm = 5, YMm = 53, WidthMm = 20, HeightMm = 3.0 });
+	sampleCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 413, Text = "Senior Teacher", XMm = 5, YMm = 56.5, WidthMm = 25, HeightMm = 3.0 });
+	sampleCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 414, Text = "DATE OF BIRTH", XMm = 5, YMm = 61, WidthMm = 18, HeightMm = 3.0 });
+	sampleCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 415, Text = "15-08-1998", XMm = 25, YMm = 61, WidthMm = 20, HeightMm = 3.0 });
+	sampleCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 416, Text = "BLOOD GR.", XMm = 5, YMm = 65, WidthMm = 16, HeightMm = 3.0 });
+	sampleCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 417, Text = "O+", XMm = 25, YMm = 65, WidthMm = 10, HeightMm = 3.0 });
+	sampleCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 418, Text = "MOBILE NO", XMm = 5, YMm = 69, WidthMm = 16, HeightMm = 3.0 });
+	sampleCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 419, Text = "9876543210", XMm = 25, YMm = 69, WidthMm = 20, HeightMm = 3.0 });
+
+	var samplePlan = IdCardTemplateAnalyzer.AnalyzePage(sampleCardInput);
+	if (samplePlan.DynamicFields.Count != 5 ||
+		samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 410 || f.ShapeStaticId == 412 || f.ShapeStaticId == 414 || f.ShapeStaticId == 416 || f.ShapeStaticId == 418) ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 411 && f.Placeholder == "<<Name>>") ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 413 && f.Placeholder == "<<Designation>>") ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 415 && f.Placeholder == "<<DOB>>") ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 417 && f.Placeholder == "<<BloodGroup>>") ||
+		!samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 419 && f.Placeholder == "<<Mobile>>"))
+	{
+		throw new InvalidOperationException("Real-sample field promotion or Key-never-Value protection failed.");
+	}
 }
 finally
 {

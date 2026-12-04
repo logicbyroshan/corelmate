@@ -217,6 +217,23 @@ public static class IdCardTemplateAnalyzer
         "STAFF", "ID CARD", "IDENTITY CARD", "STAFF ID CARD", "STUDENT ID CARD", "EMPLOYEE", "STUDENT", "VISITOR", "IDENTITY"
     };
 
+    private static readonly HashSet<string> KnownKeyLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "DATE OF BIRTH", "DATE OF BITH", "D.O.B", "D O B", "DOB", "BIRTH DATE",
+        "DATE OF JOINING", "D.O.J", "D O J", "DOJ", "JOINING DATE",
+        "FATHER/HUS.", "FATHER HUS", "FATHER/HUS", "FATHER HUSB NAME", "FATHER NAME", "FATHER'S NAME", "S/O", "D/O", "W/O", "GUARDIAN",
+        "MOTHER NAME", "MOTHER'S NAME",
+        "BLOOD GR.", "BLOOD GR", "BLOOD GROUP", "B.G.", "B G", "BG",
+        "MOBILE NO", "MOBILE NO.", "MOB NO", "MOB.", "PHONE", "PHONE NO", "CONTACT NO", "EMERGENCY NO", "EMERG. NO", "TELEPHONE", "TEL",
+        "ADDRESS", "RES. ADDRESS", "PERMANENT ADDRESS", "ADD.",
+        "NAME", "FULL NAME", "STUDENT NAME", "EMPLOYEE NAME", "STAFF NAME",
+        "DESIGNATION", "POST", "ROLE", "JOB TITLE",
+        "DEPARTMENT", "DEPT.", "DEPT", "BRANCH", "STREAM",
+        "CLASS", "STD", "GRADE", "SECTION",
+        "ROLL NO", "ROLL NO.", "ADMISSION NO", "EMP ID", "EMP CODE", "STAFF ID", "ID NO", "ID NO.", "CARD NO", "REG NO",
+        "VALID UPTO", "VALIDITY", "EXPIRY", "EMAIL", "E-MAIL"
+    };
+
     public static IdCardTemplatePlan AnalyzePage(IdCardPageAnalysisInput input)
     {
         if (input == null) throw new ArgumentNullException(nameof(input));
@@ -246,6 +263,7 @@ public static class IdCardTemplateAnalyzer
         var dynamicCandidates = new List<IdCardFieldPlanItem>();
         var candidateLabelShapes = new List<IdCardTextShapeInput>();
         var consumedLabelIds = new HashSet<int>();
+        var consumedValueIds = new HashSet<int>();
         var rawStaticTexts = new List<IdCardTextShapeInput>();
 
         foreach (var ts in input.TextShapes)
@@ -256,6 +274,7 @@ public static class IdCardTemplateAnalyzer
             if (TryAnalyzeCompositeInlineLines(ts, input.PageHeightMm, out var inlineFields, out var staticLabelSummary))
             {
                 dynamicCandidates.AddRange(inlineFields);
+                consumedValueIds.Add(ts.StaticId);
                 if (!string.IsNullOrWhiteSpace(staticLabelSummary))
                 {
                     consumedLabelIds.Add(ts.StaticId);
@@ -280,8 +299,14 @@ public static class IdCardTemplateAnalyzer
                 continue;
             }
 
-            if (IsPlaceholderValueText(rawText) || IsStandaloneDynamicRoleKeyword(ts, input.PageHeightMm))
+            if (IsDefinitelyKeyLabel(ts, input.TextShapes, input.PageHeightMm))
             {
+                candidateLabelShapes.Add(ts);
+                rawStaticTexts.Add(ts);
+            }
+            else if (IsPlaceholderValueText(rawText) || IsStandaloneDynamicRoleKeyword(ts, input.TextShapes, input.PageHeightMm))
+            {
+                consumedValueIds.Add(ts.StaticId);
                 dynamicCandidates.Add(CreateDynamicItemFromWholeShape(ts, rawText));
             }
             else
@@ -294,7 +319,11 @@ public static class IdCardTemplateAnalyzer
         // 3. Pair dynamic value objects with left-aligned (Image 1) or stacked-above (Image 2) labels
         PairDynamicFieldsWithLabels(dynamicCandidates, candidateLabelShapes, plan.PhotoSlot, input, consumedLabelIds);
 
-        // 4. Assign clean deduplicated mapping keys (<<Name>>, <<DOB>>, etc.)
+        // 3b. Promote unpaired real sample values sitting right next to / below a known Field Key (e.g. "DOB : 15-08-1998", "Blood Grp : B+")
+        PromotePairedRealValuesForUnpairedKeys(dynamicCandidates, candidateLabelShapes, rawStaticTexts, plan.PhotoSlot, input, consumedLabelIds, consumedValueIds);
+
+        // 4. Enforce strict 1-to-1 uniqueness (one shape once, never keep key label as dynamic value, no duplicate canonical fields)
+        EnforceStrictFieldUniqueness(dynamicCandidates, consumedLabelIds);
         AssignUniquePlaceholders(dynamicCandidates);
 
         // 5. Sort dynamic fields top-to-bottom, left-to-right
@@ -380,18 +409,38 @@ public static class IdCardTemplateAnalyzer
         plan.DynamicFields.Clear();
         plan.StaticElements.Clear();
 
+        var seenItemKeys = new HashSet<string>(StringComparer.Ordinal);
+        var deduped = new List<IdCardFieldPlanItem>(plan.AllItems.Count);
+        var hasPhoto = false;
+
         foreach (var item in plan.AllItems)
         {
+            var uniqueKey = $"{item.ShapeStaticId}:{item.InlineLineStart}";
+            if (item.ShapeStaticId > 0 && !seenItemKeys.Add(uniqueKey))
+            {
+                continue;
+            }
+
             if (item.Role == IdCardItemRole.PhotoFrame)
             {
-                plan.PhotoSlot.Found = true;
-                plan.PhotoSlot.ShapeStaticId = item.ShapeStaticId;
-                plan.PhotoSlot.XMm = item.XMm;
-                plan.PhotoSlot.YMm = item.YMm;
-                plan.PhotoSlot.WidthMm = item.WidthMm;
-                plan.PhotoSlot.HeightMm = item.HeightMm;
+                if (hasPhoto)
+                {
+                    item.Role = IdCardItemRole.StaticKept;
+                }
+                else
+                {
+                    hasPhoto = true;
+                    plan.PhotoSlot.Found = true;
+                    plan.PhotoSlot.ShapeStaticId = item.ShapeStaticId;
+                    plan.PhotoSlot.XMm = item.XMm;
+                    plan.PhotoSlot.YMm = item.YMm;
+                    plan.PhotoSlot.WidthMm = item.WidthMm;
+                    plan.PhotoSlot.HeightMm = item.HeightMm;
+                }
             }
-            else if (item.Role == IdCardItemRole.DynamicValue)
+
+            deduped.Add(item);
+            if (item.Role == IdCardItemRole.DynamicValue)
             {
                 plan.DynamicFields.Add(item);
             }
@@ -400,6 +449,15 @@ public static class IdCardTemplateAnalyzer
                 plan.StaticElements.Add(item);
             }
         }
+
+        if (!hasPhoto)
+        {
+            plan.PhotoSlot.Found = false;
+            plan.PhotoSlot.ShapeStaticId = 0;
+        }
+
+        plan.AllItems.Clear();
+        plan.AllItems.AddRange(deduped);
 
         for (var i = 0; i < plan.DynamicFields.Count; i++)
         {
@@ -1044,6 +1102,122 @@ public static class IdCardTemplateAnalyzer
         }
     }
 
+    private static void PromotePairedRealValuesForUnpairedKeys(
+        List<IdCardFieldPlanItem> dynamicCandidates,
+        List<IdCardTextShapeInput> candidateLabels,
+        List<IdCardTextShapeInput> rawStaticTexts,
+        IdCardPhotoSlotPlan photoSlot,
+        IdCardPageAnalysisInput input,
+        HashSet<int> consumedLabelIds,
+        HashSet<int> consumedValueIds)
+    {
+        var minY = photoSlot.Found ? photoSlot.YMm - 5.0 : input.PageHeightMm * 0.22;
+        var maxY = input.PageHeightMm * 0.86;
+
+        foreach (var lbl in candidateLabels)
+        {
+            if (consumedLabelIds.Contains(lbl.StaticId) || consumedValueIds.Contains(lbl.StaticId)) continue;
+            if (lbl.YMm < minY || lbl.YMm > maxY) continue;
+            if (!IsKnownFieldKey(lbl.Text)) continue;
+
+            var cleanKey = CleanLabelText(lbl.Text);
+            if (StaticBannerIndicators.Contains(cleanKey) || StaticFooterIndicators.Contains(cleanKey)) continue;
+
+            // Look for an adjacent short static text shape that holds sample person data (right or stacked below)
+            var pairedValue = rawStaticTexts
+                .Where(val => val.StaticId != lbl.StaticId &&
+                              !consumedValueIds.Contains(val.StaticId) &&
+                              !consumedLabelIds.Contains(val.StaticId) &&
+                              !IsPurePunctuation(val.Text) &&
+                              !IsKnownFieldKey(val.Text) &&
+                              !StaticBannerIndicators.Contains(CleanLabelText(val.Text)) &&
+                              !StaticFooterIndicators.Contains(CleanLabelText(val.Text)) &&
+                              val.YMm >= minY && val.YMm <= maxY &&
+                              val.Text.Trim().Length <= 90)
+                .Where(val =>
+                    (val.XMm >= lbl.RightMm - 2.0 && val.XMm - lbl.RightMm <= 24.0 &&
+                     (Math.Abs(val.CenterYMm - lbl.CenterYMm) <= Math.Max(lbl.HeightMm, 4.0) * 0.85 || Math.Abs(val.YMm - lbl.YMm) <= 3.5)) ||
+                    (val.YMm - lbl.BottomMm >= -1.8 && val.YMm - lbl.BottomMm <= 6.5 &&
+                     (HorizontalOverlapMm(lbl.XMm, lbl.RightMm, val.XMm, val.RightMm) > 0.5 || Math.Abs(lbl.XMm - val.XMm) <= 6.0)))
+                .OrderBy(val => Math.Abs(val.YMm - lbl.YMm))
+                .ThenBy(val => val.XMm)
+                .FirstOrDefault();
+
+            if (pairedValue == null) continue;
+
+            var placeholder = NormalizePlaceholderFromLabel(cleanKey, out var key, out var valType);
+            if (dynamicCandidates.Any(d => string.Equals(d.Key, key, StringComparison.OrdinalIgnoreCase))) continue;
+
+            var lineCount = pairedValue.Text.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n')
+                .Count(l => !string.IsNullOrWhiteSpace(l));
+
+            dynamicCandidates.Add(new IdCardFieldPlanItem
+            {
+                PageIndex = pairedValue.PageIndex,
+                ShapeStaticId = pairedValue.StaticId,
+                ShapeName = pairedValue.Name,
+                Role = IdCardItemRole.DynamicValue,
+                Key = key,
+                Placeholder = placeholder,
+                Label = cleanKey,
+                ValueType = valType,
+                PairingMode = "paired_real_sample",
+                OriginalText = pairedValue.Text,
+                SampleValue = pairedValue.Text.Trim(),
+                MultiLine = lineCount > 1,
+                XMm = pairedValue.XMm,
+                YMm = pairedValue.YMm,
+                WidthMm = pairedValue.WidthMm,
+                HeightMm = pairedValue.HeightMm,
+                Alignment = pairedValue.Alignment,
+                Font = pairedValue.Font,
+                SizePt = pairedValue.SizePt,
+                Bold = pairedValue.Bold,
+                Italic = pairedValue.Italic,
+                ColorHex = pairedValue.ColorHex
+            });
+
+            consumedLabelIds.Add(lbl.StaticId);
+            consumedValueIds.Add(pairedValue.StaticId);
+        }
+
+        rawStaticTexts.RemoveAll(s => consumedValueIds.Contains(s.StaticId) && !consumedLabelIds.Contains(s.StaticId));
+    }
+
+    private static void EnforceStrictFieldUniqueness(List<IdCardFieldPlanItem> dynamicFields, HashSet<int> consumedLabelIds)
+    {
+        var seenShapeIds = new HashSet<int>();
+        var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        for (var i = dynamicFields.Count - 1; i >= 0; i--)
+        {
+            var f = dynamicFields[i];
+            if (!f.IsInlineKeyValuePart && consumedLabelIds.Contains(f.ShapeStaticId))
+            {
+                dynamicFields.RemoveAt(i);
+                continue;
+            }
+
+            if (!f.IsInlineKeyValuePart && !seenShapeIds.Add(f.ShapeStaticId))
+            {
+                dynamicFields.RemoveAt(i);
+                continue;
+            }
+        }
+
+        // Guarantee one canonical key only (never emit duplicate <<Name>> or <<DOB>> unless custom override)
+        var kept = new List<IdCardFieldPlanItem>(dynamicFields.Count);
+        foreach (var f in dynamicFields)
+        {
+            if (string.IsNullOrWhiteSpace(f.Key) || f.Key == "custom_field" || seenKeys.Add(f.Key))
+            {
+                kept.Add(f);
+            }
+        }
+        dynamicFields.Clear();
+        dynamicFields.AddRange(kept);
+    }
+
     private static void AssignUniquePlaceholders(List<IdCardFieldPlanItem> dynamicFields)
     {
         var usedKeys = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -1120,10 +1294,84 @@ public static class IdCardTemplateAnalyzer
         return lines.All(l => FillerMaskRegex.IsMatch(l));
     }
 
-    private static bool IsStandaloneDynamicRoleKeyword(IdCardTextShapeInput ts, double pageHeightMm)
+    private static bool IsDefinitelyKeyLabel(IdCardTextShapeInput ts, List<IdCardTextShapeInput> allTexts, double pageHeightMm)
+    {
+        var raw = (ts.Text ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(raw)) return false;
+
+        // Pure trailing-colon label like "NAME :", "DOB :", "ADDRESS :" is always a key, never a value
+        if (raw.EndsWith(":", StringComparison.Ordinal) && raw.IndexOf(':') == raw.Length - 1)
+        {
+            return true;
+        }
+
+        var clean = CleanLabelText(raw);
+        if (StaticBannerIndicators.Contains(clean) || StaticFooterIndicators.Contains(clean))
+        {
+            return true;
+        }
+
+        if (!KnownKeyLabels.Contains(clean))
+        {
+            return false;
+        }
+
+        // If standalone role keyword ("DESIGNATION", "POST", "ROLE"), only lock it as a key if an unpaired non-key shape sits to its right or directly below with no closer key label
+        if (StandaloneDynamicKeywords.Contains(clean) &&
+            ts.YMm >= pageHeightMm * 0.25 && ts.YMm <= pageHeightMm * 0.85)
+        {
+            var hasAdjacentValue = allTexts.Any(other =>
+                other.StaticId != ts.StaticId &&
+                !IsKnownFieldKey(other.Text) &&
+                !IsPurePunctuation(other.Text) &&
+                !StaticFooterIndicators.Contains(CleanLabelText(other.Text)) &&
+                !StaticBannerIndicators.Contains(CleanLabelText(other.Text)) &&
+                ((other.XMm >= ts.RightMm - 2.0 && other.XMm - ts.RightMm <= 24.0 &&
+                  (Math.Abs(other.CenterYMm - ts.CenterYMm) <= Math.Max(ts.HeightMm, 4.0) * 0.85 || Math.Abs(other.YMm - ts.YMm) <= 3.5)) ||
+                 (other.YMm - ts.BottomMm >= -1.8 && other.YMm - ts.BottomMm <= 6.5 &&
+                  (HorizontalOverlapMm(ts.XMm, ts.RightMm, other.XMm, other.RightMm) > 0.5 || Math.Abs(ts.XMm - other.XMm) <= 6.0) &&
+                  !HasHorizontalLeftKeyLabel(other, allTexts) &&
+                  !HasCloserVerticalKeyLabel(ts, other, allTexts))));
+            return hasAdjacentValue;
+        }
+
+        return true;
+    }
+
+    private static bool HasHorizontalLeftKeyLabel(IdCardTextShapeInput val, List<IdCardTextShapeInput> allTexts)
+        => allTexts.Any(lbl =>
+            lbl.StaticId != val.StaticId &&
+            !IsPurePunctuation(lbl.Text) &&
+            lbl.CenterXMm < val.XMm &&
+            lbl.RightMm <= val.XMm + 8.0 &&
+            (Math.Abs(lbl.CenterYMm - val.CenterYMm) <= Math.Max(lbl.HeightMm, 4.0) * 0.85 || Math.Abs(lbl.YMm - val.YMm) <= 3.5));
+
+    private static bool HasCloserVerticalKeyLabel(IdCardTextShapeInput currentKey, IdCardTextShapeInput val, List<IdCardTextShapeInput> allTexts)
+    {
+        var currentGap = Math.Abs(val.YMm - currentKey.BottomMm);
+        return allTexts.Any(otherLbl =>
+            otherLbl.StaticId != currentKey.StaticId &&
+            otherLbl.StaticId != val.StaticId &&
+            IsKnownFieldKey(otherLbl.Text) &&
+            val.YMm - otherLbl.BottomMm >= -1.8 &&
+            Math.Abs(val.YMm - otherLbl.BottomMm) < currentGap &&
+            (HorizontalOverlapMm(otherLbl.XMm, otherLbl.RightMm, val.XMm, val.RightMm) > 0.5 || Math.Abs(otherLbl.XMm - val.XMm) <= 6.0));
+    }
+
+    private static bool IsKnownFieldKey(string? text)
+    {
+        var raw = (text ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(raw)) return false;
+        if (raw.EndsWith(":", StringComparison.Ordinal) && raw.IndexOf(':') == raw.Length - 1) return true;
+        var clean = CleanLabelText(raw);
+        return KnownKeyLabels.Contains(clean);
+    }
+
+    private static bool IsStandaloneDynamicRoleKeyword(IdCardTextShapeInput ts, List<IdCardTextShapeInput> allTexts, double pageHeightMm)
     {
         var clean = CleanLabelText(ts.Text);
         if (!StandaloneDynamicKeywords.Contains(clean)) return false;
+        if (IsDefinitelyKeyLabel(ts, allTexts, pageHeightMm)) return false;
 
         // Ensure top header keywords ("STAFF") aren't hijacked unless listed in StandaloneDynamicKeywords
         return ts.YMm >= pageHeightMm * 0.25 && ts.YMm <= pageHeightMm * 0.85;
