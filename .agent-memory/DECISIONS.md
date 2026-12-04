@@ -108,3 +108,16 @@ Decision:
 3. Keep all 7 existing direct VBA workflow procedures intact and preserve automatic fallback to native `MsgBox` if `CorelMate.Dialogs.exe` is unavailable.
 
 Consequences: Zero COM registration or admin rights required, zero DLL locking inside CorelDRAW, works across 32-bit and 64-bit CorelDRAW 2017–2026, adapts automatically to Light/Dark theme, and preserves all working CorelDRAW automation logic untouched.
+
+## ADR-014: Universal Hindi Converter Canonical Unicode Architecture & Empirical Font Verification
+
+Status: Accepted.
+
+Context: Users need accurate offline conversion across Hindi legacy font systems (Kruti Dev 010, DevLys 010, Shree Dev 0714, Shree Lipi, Chanakya, Abbasi) and Unicode Devanagari inside CorelDRAW without silently corrupting text or assuming identical mappings across font variants.
+
+Decision:
+1. Build `CorelMate.HindiConverter` as an independent `netstandard2.0` pure library routing every conversion through a canonical Unicode Devanagari intermediate representation with single-pass longest-match mapping (`CharacterMapper`), visual↔logical `MatraReordering` (`ि` and Reph `र्`), and loss-aware `ValidationEngine`.
+2. Verify legacy font tables empirically against installed TTF glyph tables (`Kruti Dev 010.ttf`, `DevLys 010.ttf`, `Abbasi Chanakya New Normal.TTF`, `Abbasi Akshar Bold.TTF`, `ABBASI72/96.TTF`) and authoritative open-source references (`Shree Dev 0714`, `Shree Lipi Classic`, `Chanakya`). Explicitly separate conflicting variants (Shree Dev 0714 vs Shree Lipi Classic; Abbasi Standard vs Abbasi Akshar vs Symbol-PUA Abbasi) and mark unverified Symbol-PUA (`0xF020–0xF0FF`) variants as `UnverifiedUnsupported` rather than fabricating mappings.
+3. Host the interactive `HindiConverterWindow` inside `CorelMate.Dialogs` (launched modelessly via `CorelMate -> Hindi Text Converter...`) with a version-independent late-bound COM bridge (`CorelDrawTextBridge`) plus strongly-typed `CorelHindiConverterService` in `CorelMate.Host`.
+
+Consequences: Preserves full offline operation, zero external dependencies, atomic Undo safety for CorelDRAW text objects, honest loss/ambiguity reporting, and extensibility for future verified font profiles.

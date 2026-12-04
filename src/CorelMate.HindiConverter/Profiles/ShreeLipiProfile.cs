@@ -1,0 +1,326 @@
+using CorelMate.HindiConverter.Core;
+
+namespace CorelMate.HindiConverter.Profiles;
+
+/// <summary>
+/// Verified Shree Lipi Classic (V4/V6/V7 Devanagari) encoding profile.
+/// Explicitly separated from Shree Dev 0714 because key slots differ fundamentally:
+///   '[' = प, ']' = ब, 'n'/'p' = pre-base short-i, '{' = े matra, '·' = क्, 'c' = ल.
+/// Cross-verified against canonical ShreeLipi.js reference mappings.
+/// </summary>
+public static class ShreeLipiProfile
+{
+    public const string ProfileId = "shreelipi_classic";
+
+    public static EncodingProfile Create()
+    {
+        var profile = new EncodingProfile
+        {
+            Id = ProfileId,
+            DisplayName = "Shree Lipi (Classic V4/V6)",
+            Family = "Shree Lipi",
+            Version = "Classic V4/V6 Devanagari",
+            IsUnicode = false,
+            SupportsDecode = true,
+            SupportsEncode = true,
+            VerificationStatus = VerificationStatus.VerifiedComplete,
+            MappingSource = "Verified against canonical ShreeLipi Devanagari reference mapping (distinct from Shree Dev 0714)",
+            VerificationNotes = "Independent Shree Lipi encoding ('['=प, ']'=ब, 'n'=ि, '{'=े, '·'=क्); never conflated with Shree Dev 0714.",
+            DefaultFontName = "Shree-Lipi-Dev",
+            Reordering = new ReorderingConfig
+            {
+                UsesPreBaseShortI = true,
+                ShortITokens = new[] { "n", "p" },
+                ShortIWithAnusvaraTokens = new[] { "q" },
+                EncodedShortIToken = "n",
+                UsesPostClusterReph = true,
+                RephTokens = new[] { "©" },
+                EncodedRephToken = "©"
+            }
+        };
+
+        profile.FontPresets.AddRange(new[] { "Shree-Lipi-Dev", "SHREE-DEV-0710", "Shree-Lipi 6" });
+        profile.FontNameHints.AddRange(new[] { "Shree-Lipi", "ShreeLipi", "Shree Lipi" });
+
+        profile.Reordering.PreReorderingExpansions.AddRange(new[]
+        {
+            new MappingRule("u", "r©", "ee_reph"),
+            new MappingRule("ª", "§©", "anusvara_reph"),
+            new MappingRule("}", "{©", "e_reph")
+        });
+
+        var d = profile.DecodeRules;
+        var iMarker = MatraReordering.InternalShortIMarker;
+        var iaMarker = MatraReordering.InternalShortIAnusvaraMarker;
+        var rMarker = MatraReordering.InternalRephMarker;
+
+        // Visual reordering markers (distinct from Shree Dev 0714!)
+        d.Add(new MappingRule("n", iMarker, "matra_prebase"));
+        d.Add(new MappingRule("p", iMarker, "matra_prebase"));
+        d.Add(new MappingRule("q", iaMarker, "matra_prebase_anusvara"));
+        d.Add(new MappingRule("©", rMarker, "reph"));
+
+        d.Add(new MappingRule("$", "", "joiner"));
+        d.Add(new MappingRule(">", "", "joiner"));
+
+        // Independent vowels
+        d.Add(new MappingRule("Am¡", "औ", "vowel"));
+        d.Add(new MappingRule("Am{", "ओ", "vowel"));
+        d.Add(new MappingRule("Am|", "ओं", "vowel"));
+        d.Add(new MappingRule("Am°", "ऑ", "vowel"));
+        d.Add(new MappingRule("Am", "आ", "vowel"));
+        d.Add(new MappingRule("A", "अ", "vowel"));
+        d.Add(new MappingRule("B©", "ई", "vowel"));
+        d.Add(new MappingRule("B", "इ", "vowel"));
+        d.Add(new MappingRule("C", "उ", "vowel"));
+        d.Add(new MappingRule("D", "ऊ", "vowel"));
+        d.Add(new MappingRule("F", "ऋ", "vowel"));
+        d.Add(new MappingRule("E{", "ऐ", "vowel"));
+        d.Add(new MappingRule("E", "ए", "vowel"));
+
+        // Nukta consonants
+        d.Add(new MappingRule("µO", "ज़", "nukta"));
+        d.Add(new MappingRule("µÁ", "ज़्", "nukta"));
+        d.Add(new MappingRule("¶S", "ड़", "nukta"));
+        d.Add(new MappingRule("¶T", "ढ़", "nukta"));
+        d.Add(new MappingRule("µH", "क़", "nukta"));
+        d.Add(new MappingRule("µ\\", "फ़", "nukta"));
+
+        // Conjuncts & ligatures
+        d.Add(new MappingRule("ú", "क्ष्", "conjunct"));
+        d.Add(new MappingRule("j", "क्ष", "conjunct"));
+        d.Add(new MappingRule("k", "ज्ञ", "conjunct"));
+        d.Add(new MappingRule("l", "श्र", "conjunct"));
+        d.Add(new MappingRule("Ì", "त्र", "conjunct"));
+        d.Add(new MappingRule("Îm", "त्त", "conjunct"));
+        d.Add(new MappingRule("º$", "क्त", "conjunct"));
+        d.Add(new MappingRule("º", "क्त", "conjunct"));
+        d.Add(new MappingRule("¸", "क्क", "conjunct"));
+        d.Add(new MappingRule("à", "प्र", "conjunct"));
+        d.Add(new MappingRule("Ð", "द्र", "conjunct"));
+        d.Add(new MappingRule("Ñ", "दृ", "conjunct"));
+        d.Add(new MappingRule("Ô", "द्द", "conjunct"));
+        d.Add(new MappingRule("Õ", "द्ध", "conjunct"));
+        d.Add(new MappingRule("Ú", "द्य", "conjunct"));
+        d.Add(new MappingRule("Û", "द्व", "conjunct"));
+        d.Add(new MappingRule("Þ", "न्न", "conjunct"));
+        d.Add(new MappingRule("Q­", "ट्र", "rakar"));
+        d.Add(new MappingRule("„", "ल्ल", "conjunct"));
+        d.Add(new MappingRule("ˆ", "ह्व", "conjunct"));
+        d.Add(new MappingRule("œ", "श्व", "conjunct"));
+        d.Add(new MappingRule("Å", "ट्ट", "conjunct"));
+        d.Add(new MappingRule("é", "रु", "conjunct"));
+        d.Add(new MappingRule("ê", "रू", "conjunct"));
+        d.Add(new MappingRule("«", "्र", "rakar"));
+
+        // Consonants & half-consonants (Shree Lipi Classic specific slots!)
+        d.Add(new MappingRule("·", "क्", "half"));
+        d.Add(new MappingRule("H", "क", "consonant"));
+        d.Add(new MappingRule("»", "ख्", "half"));
+        d.Add(new MappingRule("I", "ख", "consonant"));
+        d.Add(new MappingRule("½", "ग्", "half"));
+        d.Add(new MappingRule("J", "ग", "consonant"));
+        d.Add(new MappingRule("K", "घ", "consonant"));
+        d.Add(new MappingRule("À", "च्", "half"));
+        d.Add(new MappingRule("M", "च", "consonant"));
+        d.Add(new MappingRule("N", "छ", "consonant"));
+        d.Add(new MappingRule("Á", "ज्", "half"));
+        d.Add(new MappingRule("O", "ज", "consonant"));
+        d.Add(new MappingRule("P", "झ", "consonant"));
+        d.Add(new MappingRule("Q", "ट", "consonant"));
+        d.Add(new MappingRule("R", "ठ", "consonant"));
+        d.Add(new MappingRule("S", "ड", "consonant"));
+        d.Add(new MappingRule("T", "ढ", "consonant"));
+        d.Add(new MappingRule("Ê", "ण्", "half"));
+        d.Add(new MappingRule("U", "ण", "consonant"));
+        d.Add(new MappingRule("Ë", "त्", "half"));
+        d.Add(new MappingRule("V", "त", "consonant"));
+        d.Add(new MappingRule("Ï", "थ्", "half"));
+        d.Add(new MappingRule("W", "थ", "consonant"));
+        d.Add(new MappingRule("X", "द", "consonant"));
+        d.Add(new MappingRule("Ü", "ध्", "half"));
+        d.Add(new MappingRule("Y", "ध", "consonant"));
+        d.Add(new MappingRule("Ý", "न्", "half"));
+        d.Add(new MappingRule("Z", "न", "consonant"));
+        d.Add(new MappingRule("ß", "प्", "half"));
+        d.Add(new MappingRule("[", "प", "consonant"));
+        d.Add(new MappingRule("â", "फ्", "half"));
+        d.Add(new MappingRule("\\", "फ", "consonant"));
+        d.Add(new MappingRule("ã", "ब्", "half"));
+        d.Add(new MappingRule("]", "ब", "consonant"));
+        d.Add(new MappingRule("ä", "भ्", "half"));
+        d.Add(new MappingRule("^", "भ", "consonant"));
+        d.Add(new MappingRule("å", "म्", "half"));
+        d.Add(new MappingRule("_", "म", "consonant"));
+        d.Add(new MappingRule("`", "य", "consonant"));
+        d.Add(new MappingRule("a", "र", "consonant"));
+        d.Add(new MappingRule("ë", "ल्", "half"));
+        d.Add(new MappingRule("c", "ल", "consonant"));
+        d.Add(new MappingRule("ì", "व्", "half"));
+        d.Add(new MappingRule("d", "व", "consonant"));
+        d.Add(new MappingRule("û", "श्", "half"));
+        d.Add(new MappingRule("í", "श्", "half"));
+        d.Add(new MappingRule("e", "श", "consonant"));
+        d.Add(new MappingRule("î", "ष्", "half"));
+        d.Add(new MappingRule("f", "ष", "consonant"));
+        d.Add(new MappingRule("ñ", "स्", "half"));
+        d.Add(new MappingRule("g", "स", "consonant"));
+        d.Add(new MappingRule("h", "ह", "consonant"));
+
+        // Matras & signs
+        d.Add(new MappingRule("m°", "ॉ", "matra"));
+        d.Add(new MappingRule("m{", "ो", "matra"));
+        d.Add(new MappingRule("m|", "ों", "matra"));
+        d.Add(new MappingRule("m¡", "ौ", "matra"));
+        d.Add(new MappingRule("m¢", "ौं", "matra"));
+        d.Add(new MappingRule("{", "े", "matra"));
+        d.Add(new MappingRule("|", "ें", "matra"));
+        d.Add(new MappingRule("¡", "ै", "matra"));
+        d.Add(new MappingRule("¢", "ैं", "matra"));
+        d.Add(new MappingRule("m", "ा", "matra"));
+        d.Add(new MappingRule("r", "ी", "matra"));
+        d.Add(new MappingRule("s", "ी", "matra"));
+        d.Add(new MappingRule("t", "ीं", "matra"));
+        d.Add(new MappingRule("w", "ु", "matra"));
+        d.Add(new MappingRule("þ", "ु", "matra"));
+        d.Add(new MappingRule("y", "ू", "matra"));
+        d.Add(new MappingRule("§", "ं", "sign"));
+        d.Add(new MappingRule("±", "ँ", "sign"));
+        d.Add(new MappingRule("•", "ः", "sign"));
+        d.Add(new MappingRule("¥", "ृ", "matra"));
+        d.Add(new MappingRule("²", "्", "halant"));
+        d.Add(new MappingRule("µ", "़", "nukta"));
+        d.Add(new MappingRule("&", "।", "punctuation"));
+
+        // Encode rules (Canonical Unicode -> Shree Lipi Classic)
+        var e = profile.EncodeRules;
+        e.Add(new MappingRule(iMarker, "n", "matra_prebase"));
+        e.Add(new MappingRule(iaMarker, "q", "matra_prebase_anusvara"));
+        e.Add(new MappingRule(rMarker, "©", "reph"));
+
+        e.Add(new MappingRule("ज़्", "µÁ", "nukta"));
+        e.Add(new MappingRule("ज़", "µO", "nukta"));
+        e.Add(new MappingRule("ड़", "¶S", "nukta"));
+        e.Add(new MappingRule("ढ़", "¶T", "nukta"));
+        e.Add(new MappingRule("क़", "µH", "nukta"));
+        e.Add(new MappingRule("फ़", "µ\\", "nukta"));
+
+        e.Add(new MappingRule("क्ष्", "ú", "conjunct"));
+        e.Add(new MappingRule("क्ष", "j", "conjunct"));
+        e.Add(new MappingRule("ज्ञ", "k", "conjunct"));
+        e.Add(new MappingRule("श्र", "l", "conjunct"));
+        e.Add(new MappingRule("त्र", "Ì", "conjunct"));
+        e.Add(new MappingRule("त्त", "Îm", "conjunct"));
+        e.Add(new MappingRule("क्त", "º", "conjunct"));
+        e.Add(new MappingRule("क्क", "¸", "conjunct"));
+        e.Add(new MappingRule("प्र", "à", "conjunct"));
+        e.Add(new MappingRule("द्र", "Ð", "conjunct"));
+        e.Add(new MappingRule("दृ", "Ñ", "conjunct"));
+        e.Add(new MappingRule("द्द", "Ô", "conjunct"));
+        e.Add(new MappingRule("द्ध", "Õ", "conjunct"));
+        e.Add(new MappingRule("द्य", "Ú", "conjunct"));
+        e.Add(new MappingRule("द्व", "Û", "conjunct"));
+        e.Add(new MappingRule("न्न", "Þ", "conjunct"));
+        e.Add(new MappingRule("ट्र", "Q­", "rakar"));
+        e.Add(new MappingRule("ल्ल", "„", "conjunct"));
+        e.Add(new MappingRule("ह्व", "ˆ", "conjunct"));
+        e.Add(new MappingRule("श्व", "œ", "conjunct"));
+        e.Add(new MappingRule("ट्ट", "Å", "conjunct"));
+        e.Add(new MappingRule("रु", "é", "conjunct"));
+        e.Add(new MappingRule("रू", "ê", "conjunct"));
+        e.Add(new MappingRule("्र", "«", "rakar"));
+
+        e.Add(new MappingRule("औ", "Am¡", "vowel"));
+        e.Add(new MappingRule("ओ", "Am{", "vowel"));
+        e.Add(new MappingRule("ऑ", "Am°", "vowel"));
+        e.Add(new MappingRule("आ", "Am", "vowel"));
+        e.Add(new MappingRule("अ", "A", "vowel"));
+        e.Add(new MappingRule("ई", "B©", "vowel"));
+        e.Add(new MappingRule("इ", "B", "vowel"));
+        e.Add(new MappingRule("उ", "C", "vowel"));
+        e.Add(new MappingRule("ऊ", "D", "vowel"));
+        e.Add(new MappingRule("ऋ", "F", "vowel"));
+        e.Add(new MappingRule("ऐ", "E{", "vowel"));
+        e.Add(new MappingRule("ए", "E", "vowel"));
+
+        e.Add(new MappingRule("क्", "·", "half"));
+        e.Add(new MappingRule("क", "H", "consonant"));
+        e.Add(new MappingRule("ख्", "»", "half"));
+        e.Add(new MappingRule("ख", "I", "consonant"));
+        e.Add(new MappingRule("ग्", "½", "half"));
+        e.Add(new MappingRule("ग", "J", "consonant"));
+        e.Add(new MappingRule("घ", "K", "consonant"));
+        e.Add(new MappingRule("च्", "À", "half"));
+        e.Add(new MappingRule("च", "M", "consonant"));
+        e.Add(new MappingRule("छ", "N", "consonant"));
+        e.Add(new MappingRule("ज्", "Á", "half"));
+        e.Add(new MappingRule("ज", "O", "consonant"));
+        e.Add(new MappingRule("झ", "P", "consonant"));
+        e.Add(new MappingRule("ट", "Q", "consonant"));
+        e.Add(new MappingRule("ठ", "R", "consonant"));
+        e.Add(new MappingRule("ड", "S", "consonant"));
+        e.Add(new MappingRule("ढ", "T", "consonant"));
+        e.Add(new MappingRule("ण्", "Ê", "half"));
+        e.Add(new MappingRule("ण", "U", "consonant"));
+        e.Add(new MappingRule("त्", "Ë", "half"));
+        e.Add(new MappingRule("त", "V", "consonant"));
+        e.Add(new MappingRule("थ्", "Ï", "half"));
+        e.Add(new MappingRule("थ", "W", "consonant"));
+        e.Add(new MappingRule("द", "X", "consonant"));
+        e.Add(new MappingRule("ध्", "Ü", "half"));
+        e.Add(new MappingRule("ध", "Y", "consonant"));
+        e.Add(new MappingRule("न्", "Ý", "half"));
+        e.Add(new MappingRule("न", "Z", "consonant"));
+        e.Add(new MappingRule("प्", "ß", "half"));
+        e.Add(new MappingRule("प", "[", "consonant"));
+        e.Add(new MappingRule("फ्", "â", "half"));
+        e.Add(new MappingRule("फ", "\\", "consonant"));
+        e.Add(new MappingRule("ब्", "ã", "half"));
+        e.Add(new MappingRule("ब", "]", "consonant"));
+        e.Add(new MappingRule("भ्", "ä", "half"));
+        e.Add(new MappingRule("भ", "^", "consonant"));
+        e.Add(new MappingRule("म्", "å", "half"));
+        e.Add(new MappingRule("म", "_", "consonant"));
+        e.Add(new MappingRule("य", "`", "consonant"));
+        e.Add(new MappingRule("र", "a", "consonant"));
+        e.Add(new MappingRule("ल्", "ë", "half"));
+        e.Add(new MappingRule("ल", "c", "consonant"));
+        e.Add(new MappingRule("व्", "ì", "half"));
+        e.Add(new MappingRule("व", "d", "consonant"));
+        e.Add(new MappingRule("श्", "í", "half"));
+        e.Add(new MappingRule("श", "e", "consonant"));
+        e.Add(new MappingRule("ष्", "î", "half"));
+        e.Add(new MappingRule("ष", "f", "consonant"));
+        e.Add(new MappingRule("स्", "ñ", "half"));
+        e.Add(new MappingRule("स", "g", "consonant"));
+        e.Add(new MappingRule("ह", "h", "consonant"));
+
+        e.Add(new MappingRule("ो", "m{", "matra"));
+        e.Add(new MappingRule("ौ", "m¡", "matra"));
+        e.Add(new MappingRule("ॉ", "m°", "matra"));
+        e.Add(new MappingRule("ा", "m", "matra"));
+        e.Add(new MappingRule("ी", "r", "matra"));
+        e.Add(new MappingRule("ु", "w", "matra"));
+        e.Add(new MappingRule("ू", "y", "matra"));
+        e.Add(new MappingRule("ृ", "¥", "matra"));
+        e.Add(new MappingRule("े", "{", "matra"));
+        e.Add(new MappingRule("ै", "¡", "matra"));
+        e.Add(new MappingRule("ं", "§", "sign"));
+        e.Add(new MappingRule("ँ", "±", "sign"));
+        e.Add(new MappingRule("ः", "•", "sign"));
+        e.Add(new MappingRule("़", "µ", "nukta"));
+        e.Add(new MappingRule("्", "²", "halant"));
+        e.Add(new MappingRule("।", "&", "punctuation"));
+        e.Add(new MappingRule("॥", "&&", "punctuation"));
+
+        profile.SignatureTokens.AddRange(new[] { "Am{", "E{", "Am", "B©", "·", "©", "§" });
+        foreach (var r in d)
+        {
+            foreach (var ch in r.Source) profile.KnownEncodedCharacters.Add(ch);
+        }
+        foreach (var ch in "0123456789 \t\r\n") profile.KnownEncodedCharacters.Add(ch);
+
+        return profile;
+    }
+}
+

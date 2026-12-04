@@ -313,3 +313,21 @@ What changed:
 Testing performed: Release solution build (0 warnings, 0 errors); `CorelMate.Tests` passed; native CorelDRAW GMS compilation verified 10 indexed macros; `Install-Dev.ps1` deployed cleanly to CorelDRAW 2026 workspace and Addons/GMS directories.
 
 Follow-up: Merge via mandatory GitHub PR workflow to `main`.
+
+## 2026-12-04: Universal Hindi Font & Encoding Converter
+
+Task: Implement the Universal Hindi Converter (`Hindi Text Converter`) feature inside CorelMate with modular offline conversion engine, verified legacy & Unicode profiles, CorelDRAW text object integration (single/multi-object, formatting preservation, preview, atomic Undo), automated test suite, and Conversion Compatibility Matrix.
+
+Reason: Enable CorelDRAW users to accurately convert Hindi text across Kruti Dev 010, DevLys 010, Shree Dev 0714, Shree Lipi Classic, Chanakya, Abbasi (Standard & Akshar), and Unicode Devanagari without manual retyping or risking document damage.
+
+Files/areas affected: `src/CorelMate.HindiConverter/*`, `src/CorelMate.Host/CorelHindiConverterService.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.Dialogs/HindiConverterWindow.*`, `src/CorelMate.Dialogs/CorelDrawTextBridge.cs`, `src/CorelMate.Dialogs/App.xaml.cs`, `assets/vba/CorelMate.bas`, `assets/gms/CorelMate.gms`, `scripts/Install-Dev.ps1`, `scripts/Build-Release.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/HindiConverterTests.cs`, `tests/CorelMate.Tests/Program.cs`, `docs/HINDI_CONVERTER.md`, `.agent-memory/`, `CHANGELOG.md`.
+
+What changed:
+- Built offline `CorelMate.HindiConverter` (`netstandard2.0`) routing every conversion through canonical Unicode Devanagari (`ConversionEngine`, `EncodingRegistry`, `CharacterMapper`, `UnicodeNormalizer`, `MatraReordering`, `ConjunctHandler`, `ValidationEngine`, `AutoDetector`).
+- Empirically verified `Kruti Dev 010.ttf`, `DevLys 010.ttf` (190/190 match), `Abbasi Chanakya New Normal.TTF`, `Abbasi Akshar Bold.TTF`, and Symbol PUA `ABBASI72/96.TTF` (safely blocked as unsupported). Verified `Shree Dev 0714`, `Shree Lipi (Classic V4/V6)`, and `Chanakya` (including CP1252 C1 half-consonant slots 0x81/0x8D/0x8F/0x90).
+- Integrated `Hindi Text Converter...` as a clean text-only item in the `CorelMate` navbar menu (`OpenHindiConverterModal`) launching modeless `HindiConverterWindow` with live CorelDRAW selection read, preview, formatting-preserving atomic CommandGroup apply, and Undo.
+- Added automated test suite (`HindiConverterTests`) and `docs/HINDI_CONVERTER.md` with full Conversion Compatibility Matrix.
+
+Testing performed: Release solution build (0 warnings, 0 errors); full `CorelMate.Tests` + `HindiConverterTests` passed; native CorelDRAW GMS compilation (11 macros indexed); STA WPF smoke test of `HindiConverterWindow`; live deployment via `Install-Dev.ps1` and workspace XML verification.
+
+Follow-up: Merge via mandatory GitHub PR workflow to `main`.

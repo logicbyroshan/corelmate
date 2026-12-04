@@ -16,10 +16,11 @@ public static class CorelMenuIntegration
     public const string CorelMateMenuFlyoutGuid = CorelWorkspacePatcher.CorelMateMenuFlyoutGuid;
     public const string CorelMateCommandBarGuid = CorelWorkspacePatcher.CorelMateCommandBarGuid;
 
-    // Direct Modal Tool Commands (3 clean text-only items under CorelMate)
-    public const string CmdCurvesModalGuid      = CorelWorkspacePatcher.CmdCurvesModalGuid;
-    public const string CmdExportModalGuid      = CorelWorkspacePatcher.CmdExportModalGuid;
-    public const string CmdColorModalGuid       = CorelWorkspacePatcher.CmdColorModalGuid;
+    // Direct Modal Tool Commands (4 clean text-only items under CorelMate)
+    public const string CmdCurvesModalGuid          = CorelWorkspacePatcher.CmdCurvesModalGuid;
+    public const string CmdExportModalGuid          = CorelWorkspacePatcher.CmdExportModalGuid;
+    public const string CmdColorModalGuid           = CorelWorkspacePatcher.CmdColorModalGuid;
+    public const string CmdHindiConverterModalGuid  = CorelWorkspacePatcher.CmdHindiConverterModalGuid;
 
     // Legacy Feature 1: Curves
     public const string FlyoutCurvesGuid        = CorelWorkspacePatcher.FlyoutCurvesGuid;
@@ -100,10 +101,13 @@ public static class CorelMenuIntegration
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mcolr-3a15c783d5e3'])"">
         <itemData guid=""a63f9c4c-cmd-mcolr-3a15c783d5e3"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenColorModal"" noBmpOnMenu=""true"" userCaption=""Color..."" userToolTip=""Convert vector colors and bitmaps to CMYK or RGB""/>
       </xsl:if>
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
+        <itemData guid=""a63f9c4c-cmd-mhind-3a15c783d5e4"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenHindiConverterModal"" noBmpOnMenu=""true"" userCaption=""Hindi Text Converter..."" userToolTip=""Convert Hindi text between Kruti Dev, DevLys, Shree Dev, Shree Lipi, Chanakya, Abbasi, and Unicode""/>
+      </xsl:if>
     </xsl:copy>
   </xsl:template>
 
-  <!-- Append CommandBar for CorelMate with 3 direct modal items -->
+  <!-- Append CommandBar for CorelMate with 4 direct modal items -->
   <xsl:template match=""uiConfig/commandBars"">
     <xsl:copy>
       <xsl:apply-templates select=""node()|@*""/>
@@ -114,6 +118,7 @@ public static class CorelMenuIntegration
             <item guidRef=""a63f9c4c-cmd-mcurv-3a15c783d5e1""/>
             <item guidRef=""a63f9c4c-cmd-mexpo-3a15c783d5e2""/>
             <item guidRef=""a63f9c4c-cmd-mcolr-3a15c783d5e3""/>
+            <item guidRef=""a63f9c4c-cmd-mhind-3a15c783d5e4""/>
           </menu>
         </commandBarData>
       </xsl:if>
