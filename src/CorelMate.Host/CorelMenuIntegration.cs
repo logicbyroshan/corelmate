@@ -20,6 +20,10 @@ public static class CorelMenuIntegration
     public const string IdCardDockerClassName = CorelWorkspacePatcher.IdCardDockerClassName;
     public const string IdCardDockerHostedItemGuid = CorelWorkspacePatcher.IdCardDockerHostedItemGuid;
 
+    public const string FontsDockerGuid = CorelWorkspacePatcher.FontsDockerGuid;
+    public const string FontsDockerClassName = CorelWorkspacePatcher.FontsDockerClassName;
+    public const string FontsDockerHostedItemGuid = CorelWorkspacePatcher.FontsDockerHostedItemGuid;
+
     public const string MenuBarGuid = CorelWorkspacePatcher.MenuBarGuid;
     public const string CorelMateMenuFlyoutGuid = CorelWorkspacePatcher.CorelMateMenuFlyoutGuid;
     public const string CorelMateCommandBarGuid = CorelWorkspacePatcher.CorelMateCommandBarGuid;
@@ -30,6 +34,7 @@ public static class CorelMenuIntegration
     public const string CmdColorModalGuid           = CorelWorkspacePatcher.CmdColorModalGuid;
     public const string CmdHindiConverterModalGuid  = CorelWorkspacePatcher.CmdHindiConverterModalGuid;
     public const string CmdIdCardDockerGuid         = CorelWorkspacePatcher.CmdIdCardDockerGuid;
+    public const string CmdFontsDockerGuid          = CorelWorkspacePatcher.CmdFontsDockerGuid;
 
     // Legacy Feature 1: Curves
     public const string FlyoutCurvesGuid        = CorelWorkspacePatcher.FlyoutCurvesGuid;
@@ -116,10 +121,13 @@ public static class CorelMenuIntegration
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
         <itemData guid=""a63f9c4c-cmd-mhind-3a15c783d5e4"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleHindiDocker"" noBmpOnMenu=""true"" userCaption=""Hindi"" userToolTip=""Toggle Hindi Text Converter Docker""/>
       </xsl:if>
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mfont-3a15c783d5e6'])"">
+        <itemData guid=""a63f9c4c-cmd-mfont-3a15c783d5e6"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleFontsDocker"" noBmpOnMenu=""true"" userCaption=""Fonts"" userToolTip=""Toggle Missing Google Fonts Installer &amp; Pre-Open Curve Docker""/>
+      </xsl:if>
     </xsl:copy>
   </xsl:template>
 
-  <!-- Append CommandBar for CorelMate with 5 single-word items -->
+  <!-- Append CommandBar for CorelMate with 6 single-word items -->
   <xsl:template match=""uiConfig/commandBars"">
     <xsl:copy>
       <xsl:apply-templates select=""node()|@*""/>
@@ -132,6 +140,7 @@ public static class CorelMenuIntegration
             <item guidRef=""a63f9c4c-cmd-mcolr-3a15c783d5e3""/>
             <item guidRef=""a63f9c4c-cmd-midcd-3a15c783d5e5""/>
             <item guidRef=""a63f9c4c-cmd-mhind-3a15c783d5e4""/>
+            <item guidRef=""a63f9c4c-cmd-mfont-3a15c783d5e6""/>
           </menu>
         </commandBarData>
       </xsl:if>
@@ -146,7 +155,7 @@ public static class CorelMenuIntegration
     <xsl:copy-of select="".""/>
   </xsl:template>
 
-  <!-- Append separator + IDCard + Hindi to the bottom of the right-tray '+' Dockers list (3eaa9bbe-28fd-4672-9128-02974ee96332) -->
+  <!-- Append separator + IDCard + Hindi + Fonts to the bottom of the right-tray '+' Dockers list (3eaa9bbe-28fd-4672-9128-02974ee96332) -->
   <xsl:template match=""//commandBarData[@guid='3eaa9bbe-28fd-4672-9128-02974ee96332']/menu"">
     <xsl:copy>
       <xsl:apply-templates select=""node()|@*""/>
@@ -156,6 +165,9 @@ public static class CorelMenuIntegration
       </xsl:if>
       <xsl:if test=""not(./item[@guidRef='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
         <item guidRef=""a63f9c4c-cmd-mhind-3a15c783d5e4""/>
+      </xsl:if>
+      <xsl:if test=""not(./item[@guidRef='a63f9c4c-cmd-mfont-3a15c783d5e6'])"">
+        <item guidRef=""a63f9c4c-cmd-mfont-3a15c783d5e6""/>
       </xsl:if>
     </xsl:copy>
   </xsl:template>

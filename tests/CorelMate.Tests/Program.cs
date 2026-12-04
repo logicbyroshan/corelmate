@@ -200,29 +200,39 @@ try
 		throw new InvalidOperationException("IDCard Docker registration failed or caption is not 'IDCard'.");
 	}
 
+	var fontsDockerNode = wsXmlDoc.SelectSingleNode($"//dockers/dockerData[@guid='{CorelWorkspacePatcher.FontsDockerGuid}']") as System.Xml.XmlElement;
+	if (fontsDockerNode == null || fontsDockerNode.GetAttribute("userCaption") != "Fonts" || fontsDockerNode.GetAttribute("caption") != "Fonts")
+	{
+		throw new InvalidOperationException("Fonts Docker registration failed or caption is not 'Fonts'.");
+	}
+
 	var hindiHostItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.HindiDockerHostedItemGuid}']") as System.Xml.XmlElement;
 	var idCardHostItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.IdCardDockerHostedItemGuid}']") as System.Xml.XmlElement;
+	var fontsHostItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.FontsDockerHostedItemGuid}']") as System.Xml.XmlElement;
 	if (hindiHostItem == null || hindiHostItem.GetAttribute("type") != "wpfhost" || hindiHostItem.GetAttribute("hostedType") != @"C:\CorelMate\CorelMate.UI.dll,CorelMate.UI.HindiDockerPanel" ||
-		idCardHostItem == null || idCardHostItem.GetAttribute("type") != "wpfhost" || idCardHostItem.GetAttribute("hostedType") != @"C:\CorelMate\CorelMate.UI.dll,CorelMate.UI.IdCardDockerPanel")
+		idCardHostItem == null || idCardHostItem.GetAttribute("type") != "wpfhost" || idCardHostItem.GetAttribute("hostedType") != @"C:\CorelMate\CorelMate.UI.dll,CorelMate.UI.IdCardDockerPanel" ||
+		fontsHostItem == null || fontsHostItem.GetAttribute("type") != "wpfhost" || fontsHostItem.GetAttribute("hostedType") != @"C:\CorelMate\CorelMate.UI.dll,CorelMate.UI.FontsDockerPanel")
 	{
 		throw new InvalidOperationException("WPF Docker hosted items were not configured properly.");
 	}
 
 	var trayHindiRef = wsXmlDoc.SelectSingleNode($"//viewHost[@guid='{CorelWorkspacePatcher.RightDockTrayGuid}']/dockerData[@guidRef='{CorelWorkspacePatcher.HindiDockerGuid}']");
 	var trayIdCardRef = wsXmlDoc.SelectSingleNode($"//viewHost[@guid='{CorelWorkspacePatcher.RightDockTrayGuid}']/dockerData[@guidRef='{CorelWorkspacePatcher.IdCardDockerGuid}']");
-	if (trayHindiRef == null || trayIdCardRef == null)
+	var trayFontsRef = wsXmlDoc.SelectSingleNode($"//viewHost[@guid='{CorelWorkspacePatcher.RightDockTrayGuid}']/dockerData[@guidRef='{CorelWorkspacePatcher.FontsDockerGuid}']");
+	if (trayHindiRef == null || trayIdCardRef == null || trayFontsRef == null)
 	{
-		throw new InvalidOperationException("Hindi and IDCard Dockers must be pinned in RightDockTrayGuid.");
+		throw new InvalidOperationException("IDCard, Hindi, and Fonts Dockers must be pinned in RightDockTrayGuid.");
 	}
 
-	// Verify separator + IDCard + Hindi were appended cleanly at the bottom of the right-tray '+' Dockers list (3eaa9bbe...)
+	// Verify separator + IDCard + Hindi + Fonts were appended cleanly at the bottom of the right-tray '+' Dockers list (3eaa9bbe...)
 	var dockersListMenu = wsXmlDoc.SelectSingleNode($"//commandBars/commandBarData[@guid='{CorelWorkspacePatcher.DockersListCommandBarGuid}']/menu");
-	if (dockersListMenu == null || dockersListMenu.ChildNodes.Count != 4 ||
+	if (dockersListMenu == null || dockersListMenu.ChildNodes.Count != 5 ||
 		(dockersListMenu.ChildNodes[1] as System.Xml.XmlElement)?.GetAttribute("guidRef") != CorelWorkspacePatcher.SeparatorItemGuid ||
 		(dockersListMenu.ChildNodes[2] as System.Xml.XmlElement)?.GetAttribute("guidRef") != CorelWorkspacePatcher.CmdIdCardDockerGuid ||
-		(dockersListMenu.ChildNodes[3] as System.Xml.XmlElement)?.GetAttribute("guidRef") != CorelWorkspacePatcher.CmdHindiConverterModalGuid)
+		(dockersListMenu.ChildNodes[3] as System.Xml.XmlElement)?.GetAttribute("guidRef") != CorelWorkspacePatcher.CmdHindiConverterModalGuid ||
+		(dockersListMenu.ChildNodes[4] as System.Xml.XmlElement)?.GetAttribute("guidRef") != CorelWorkspacePatcher.CmdFontsDockerGuid)
 	{
-		throw new InvalidOperationException("Right-tray '+' Dockers list must end with Separator + IDCard + Hindi.");
+		throw new InvalidOperationException("Right-tray '+' Dockers list must end with Separator + IDCard + Hindi + Fonts.");
 	}
 
 	var menubarMaster = wsXmlDoc.SelectSingleNode($"//commandBarData[@guid='{CorelWorkspacePatcher.MenuBarGuid}']/menubar/modeData[@guid='{CorelWorkspacePatcher.ModeDocOpenGuid}']/item[@guidRef='{CorelWorkspacePatcher.CorelMateMenuFlyoutGuid}']") as System.Xml.XmlElement;
@@ -235,11 +245,11 @@ try
 		throw new InvalidOperationException("CorelMate master menu item must be placed immediately before Help.");
 	}
 
-	// Verify master command bar contains the 5 single-word items (Curves, Export, Color, IDCard, Hindi)
+	// Verify master command bar contains the 6 single-word items (Curves, Export, Color, IDCard, Hindi, Fonts)
 	var masterCb = wsXmlDoc.SelectSingleNode($"//commandBars/commandBarData[@guid='{CorelWorkspacePatcher.CorelMateCommandBarGuid}']/menu");
-	if (masterCb == null || masterCb.ChildNodes.Count != 5)
+	if (masterCb == null || masterCb.ChildNodes.Count != 6)
 	{
-		throw new InvalidOperationException("Master CorelMate command bar must contain the 5 single-word items (Curves, Export, Color, IDCard, Hindi).");
+		throw new InvalidOperationException("Master CorelMate command bar must contain the 6 single-word items (Curves, Export, Color, IDCard, Hindi, Fonts).");
 	}
 
 	var firstChildRef = (masterCb.ChildNodes[0] as System.Xml.XmlElement)?.GetAttribute("guidRef");
@@ -247,13 +257,15 @@ try
 	var thirdChildRef = (masterCb.ChildNodes[2] as System.Xml.XmlElement)?.GetAttribute("guidRef");
 	var fourthChildRef = (masterCb.ChildNodes[3] as System.Xml.XmlElement)?.GetAttribute("guidRef");
 	var fifthChildRef = (masterCb.ChildNodes[4] as System.Xml.XmlElement)?.GetAttribute("guidRef");
+	var sixthChildRef = (masterCb.ChildNodes[5] as System.Xml.XmlElement)?.GetAttribute("guidRef");
 	if (firstChildRef != CorelWorkspacePatcher.CmdCurvesModalGuid ||
 		secondChildRef != CorelWorkspacePatcher.CmdExportModalGuid ||
 		thirdChildRef != CorelWorkspacePatcher.CmdColorModalGuid ||
 		fourthChildRef != CorelWorkspacePatcher.CmdIdCardDockerGuid ||
-		fifthChildRef != CorelWorkspacePatcher.CmdHindiConverterModalGuid)
+		fifthChildRef != CorelWorkspacePatcher.CmdHindiConverterModalGuid ||
+		sixthChildRef != CorelWorkspacePatcher.CmdFontsDockerGuid)
 	{
-		throw new InvalidOperationException("Master CorelMate menu items do not match the 5 single-word commands/dockers.");
+		throw new InvalidOperationException("Master CorelMate menu items do not match the 6 single-word commands/dockers.");
 	}
 
 	var hindiItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CmdHindiConverterModalGuid}']") as System.Xml.XmlElement;
@@ -266,6 +278,12 @@ try
 	if (idCardItem == null || idCardItem.GetAttribute("type") != "checkButton" || idCardItem.GetAttribute("check") != $"*Docker('{CorelWorkspacePatcher.IdCardDockerGuid}')" || idCardItem.GetAttribute("userCaption") != "IDCard" || idCardItem.GetAttribute("noBmpOnMenu") != "true" || idCardItem.SelectSingleNode("userSmallBitmap") != null)
 	{
 		throw new InvalidOperationException("IDCard menu item must be single-word text-only checkButton bound to IDCard Docker.");
+	}
+
+	var fontsItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CmdFontsDockerGuid}']") as System.Xml.XmlElement;
+	if (fontsItem == null || fontsItem.GetAttribute("type") != "checkButton" || fontsItem.GetAttribute("check") != $"*Docker('{CorelWorkspacePatcher.FontsDockerGuid}')" || fontsItem.GetAttribute("userCaption") != "Fonts" || fontsItem.GetAttribute("noBmpOnMenu") != "true" || fontsItem.SelectSingleNode("userSmallBitmap") != null)
+	{
+		throw new InvalidOperationException("Fonts menu item must be single-word text-only checkButton bound to Fonts Docker.");
 	}
 
 	// Verify legacy nested flyouts and sub-command bars were removed
@@ -347,6 +365,55 @@ try
 		{
 			throw new InvalidOperationException("Patched archive content verification failed.");
 		}
+	}
+
+	// 12. CdrFontInspector & GoogleFontsCatalogParser Tests
+	var syntheticCdr = Path.Combine(tempRoot, "sample_design.cdr");
+	using (var arch = ZipFile.Open(syntheticCdr, ZipArchiveMode.Create))
+	{
+		AddEntry(arch, "META-INF/metadata.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\"?><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" xmlns:cdrinfo=\"http://www.corel.com/cdrinfo/\"><rdf:Description><cdrinfo:FontsUsed><rdf:Bag><rdf:li>Poppins SemiBold</rdf:li><rdf:li>Roboto</rdf:li></rdf:Bag></cdrinfo:FontsUsed></rdf:Description></rdf:RDF>");
+		AddEntry(arch, "styles/document.cdss", "{\"styles\":[{\"font\":\"Poppins SemiBold\"},{\"font\":\"Noto Sans Devanagari\"}]}");
+	}
+	var cdrInspect = CdrFontInspector.InspectCdrFile(syntheticCdr);
+	if (!cdrInspect.FileExists || !cdrInspect.IsZipContainer || cdrInspect.FontsUsed.Count != 3 ||
+		cdrInspect.FontsUsed[0] != "Poppins SemiBold" || cdrInspect.FontsUsed[1] != "Roboto" || cdrInspect.FontsUsed[2] != "Noto Sans Devanagari")
+	{
+		throw new InvalidOperationException("CdrFontInspector failed to extract distinct fonts from .cdr archive.");
+	}
+
+	var binaryCdr = Path.Combine(tempRoot, "legacy_binary.cdr");
+	File.WriteAllBytes(binaryCdr, Encoding.ASCII.GetBytes("RIFF0000CDRCvrsn"));
+	var binaryInspect = CdrFontInspector.InspectCdrFile(binaryCdr);
+	if (binaryInspect.IsZipContainer || binaryInspect.FontsUsed.Count != 0)
+	{
+		throw new InvalidOperationException("Legacy non-ZIP .cdr should fail gracefully with IsZipContainer = false.");
+	}
+
+	var candidates = CdrFontInspector.BuildGoogleFontQueryCandidates("Poppins-SemiBoldItalic");
+	if (!candidates.Contains("Poppins"))
+	{
+		throw new InvalidOperationException("Google font candidate normalization failed to extract base family 'Poppins'.");
+	}
+
+	var rawDownloadList = ")]}'\n{\"manifest\":{\"fileRefs\":[{\"filename\":\"Poppins-Regular.ttf\",\"url\":\"https://fonts.gstatic.com/s/poppins/v24/pxiEyp8kv8JHgFVrFJA.ttf\",\"date\":{\"seconds\":1758066371,\"nanos\":998000000}},{\"filename\":\"OFL.txt\",\"url\":\"https://fonts.gstatic.com/s/poppins/OFL.txt\"}]}}";
+	var parsedRefs = GoogleFontsCatalogParser.ParseDownloadListJson(rawDownloadList);
+	if (parsedRefs.Count != 1 || parsedRefs[0].FileName != "Poppins-Regular.ttf")
+	{
+		throw new InvalidOperationException("GoogleFontsCatalogParser download/list parsing failed.");
+	}
+
+	var css2Sample = "@font-face { font-family: 'Roboto'; src: url(https://fonts.gstatic.com/s/roboto/v32/KFOmCnqEu92Fr1Me5Q.ttf) format('truetype'); }";
+	var cssRefs = GoogleFontsCatalogParser.ParseCss2FontFaceUrls(css2Sample, "Roboto");
+	if (cssRefs.Count != 1 || !cssRefs[0].Url.Contains("KFOmCnqEu92Fr1Me5Q.ttf"))
+	{
+		throw new InvalidOperationException("GoogleFontsCatalogParser CSS2 fallback parsing failed.");
+	}
+
+	var metaSample = ")]}'\n{\"familyMetadataList\":[{\"family\":\"Poppins\"},{\"family\":\"Noto Sans Devanagari\"}]}";
+	var metaFamilies = GoogleFontsCatalogParser.ParseMetadataCatalogFamilies(metaSample);
+	if (!metaFamilies.Contains("Poppins") || !metaFamilies.Contains("Noto Sans Devanagari"))
+	{
+		throw new InvalidOperationException("GoogleFontsCatalogParser metadata family extraction failed.");
 	}
 }
 finally

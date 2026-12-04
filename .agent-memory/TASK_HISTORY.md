@@ -1,5 +1,17 @@
 # Task History
 
+## 2026-12-04: Dedicated `Fonts` Right-Side Docker with Google Fonts Auto-Install & Pre-Open Curve Option
+
+Task: Implement Google Fonts auto-download/install for missing fonts in CorelDRAW documents plus a pre-open `.cdr` workflow with an option to curve text on open, exposed through a matching right-side single-word `Fonts` Docker.
+
+Files/areas affected: `src/CorelMate.Core/CdrFontInspector.cs`, `src/CorelMate.Core/GoogleFontsCatalogParser.cs`, `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.UI/GoogleFontsInstaller.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/FontsDockerPanel.xaml`, `src/CorelMate.UI/FontsDockerPanel.xaml.cs`, `src/CorelMate.UI/CorelMate.UI.csproj`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `assets/vba/CorelMate.bas`, `scripts/Install-Dev.ps1`, `scripts/Uninstall-Dev.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Added `CdrFontInspector` in `CorelMate.Core` to read font lists directly from closed `.cdr` ZIP containers (`META-INF/metadata.xml` and `styles/document.cdss`) and normalize CorelDRAW font names into Google Font family candidates, plus `GoogleFontsCatalogParser` for keyless Google Fonts `metadata/fonts`, `download/list`, and CSS2 `.ttf` responses.
+2. Added `GoogleFontsInstaller` in `CorelMate.UI` (`net48`) supporting per-user installation (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts`, `AddFontResourceW`, `WM_FONTCHANGE`) from Google Fonts or an optional local font backup folder (`Vault Dir`).
+3. Extended `CorelDrawDockerBridge` with active document font inventory (`doc.FontList` + recursive page/group/PowerClip text shapes), `ForceUpdateFontTable()`, `OpenCdrDocument` with optional post-open curving (`Missing / unresolved fonts only` or `All text shapes`), active-doc `Curve Missing`, and safe clean `Reload`.
+4. Added `FontsDockerPanel` (`Title="Fonts"`, `Caption="Fonts"`) styled with `CorelDockerTheme.xaml` and wired it into `CorelWorkspacePatcher`, `UserDraw.xslt`, `CorelMate.bas`, installers, and uninstaller.
+
 ## 2026-12-04: Focused 5-System Hindi Converter & Deep Glyph Table Verification
 
 Task: Limit Hindi Text Converter to the 5 requested systems (Unicode, DevLys 010, Shree Dev 0714, Shree Lipi, Kruti Dev 010), remove English/Chanakya/Abbasi from active flow, deep-audit real TTF/spec mappings, fix `jks`->`रो` live preview & CorelDRAW selection handling, and deploy locally.

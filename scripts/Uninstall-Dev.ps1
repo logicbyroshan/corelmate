@@ -1,7 +1,12 @@
-﻿param()
+param()
 
 $ErrorActionPreference = 'SilentlyContinue'
-$dockerGuid = '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}'
+$dockerGuids = @(
+    '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}',
+    '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E4}',
+    '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E5}',
+    '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}'
+)
 
 Write-Host "Uninstalling CorelMate..." -ForegroundColor Cyan
 
@@ -9,11 +14,13 @@ Write-Host "Uninstalling CorelMate..." -ForegroundColor Cyan
 try {
     $app = [System.Runtime.InteropServices.Marshal]::GetActiveObject('CorelDRAW.Application')
     if ($app) {
-        if ($app.FrameWork.IsDockerVisible($dockerGuid)) {
-            $app.FrameWork.HideDocker($dockerGuid)
+        foreach ($dg in $dockerGuids) {
+            if ($app.FrameWork.IsDockerVisible($dg)) {
+                $app.FrameWork.HideDocker($dg)
+            }
+            $app.FrameWork.RemoveDocker($dg)
         }
-        $app.FrameWork.RemoveDocker($dockerGuid)
-        Write-Host "Docker removed from running CorelDRAW instance." -ForegroundColor Green
+        Write-Host "Dockers removed from running CorelDRAW instance." -ForegroundColor Green
     }
 }
 catch {
