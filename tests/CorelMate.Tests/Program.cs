@@ -625,6 +625,19 @@ try
 	{
 		throw new InvalidOperationException("Real-sample field promotion or Key-never-Value protection failed.");
 	}
+
+	// Verify low-confidence AI predictions do not overturn high-confidence deterministic rule matches
+	var lowConfidenceNoise = @"{
+		""answers"": {
+			""is_id_card"": { ""type"": ""noul"", ""noul"": 0.30 },
+			""role_415"": { ""type"": ""choice"", ""choice"": ""static_label"", ""probabilities"": { ""static_label"": 0.63 } }
+		}
+	}";
+	SystemOneSchema.ApplyDecisionsToPlan(sampleCardInput, samplePlan, SystemOneSchema.ParseResponseDecisions(lowConfidenceNoise));
+	if (!samplePlan.IsIdCardDetected || !samplePlan.DynamicFields.Exists(f => f.ShapeStaticId == 415 && f.Placeholder == "<<DOB>>"))
+	{
+		throw new InvalidOperationException("Low-confidence AI response should not overturn deterministic ID card or DOB match.");
+	}
 }
 finally
 {

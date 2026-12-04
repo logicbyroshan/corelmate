@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-04: Verified Live `kev-0.8b` Local Server & Hardened Hybrid Rule Protection
+
+Task: Start and verify `jaredpalmer/kev-0.8b` live on `http://127.0.0.1:8000/v1/systemone`, inspect its real predictions, protect high-confidence deterministic rules against false low-confidence AI demotions, and prepare for user's full key/value combinations list.
+
+Files/areas affected: `src/CorelMate.Core/SystemOneSchema.cs`, `scripts/Start-DecisionAI.ps1`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+1. Verified `jaredpalmer/kev-0.8b` + `Qwen/Qwen3.5-0.8B-Base` running live on CPU (`127.0.0.1:8000`, `16.3s` per pass) and tested real ID Card `/v1/systemone` inference end-to-end.
+2. Protected deterministic matches (`horizontal_key_value`, `stacked_key_above_value`, `paired_real_sample`, `field_label`) and `IsIdCardDetected` from being overturned by low-confidence AI predictions (`< 0.88` / `< 0.90`).
+3. Fixed `Start-DecisionAI.ps1 -Background` to launch `.venv\Scripts\python.exe -u -m kev.serve` directly with log redirection.
+
 ## 2026-12-04: Align `/v1/systemone` Schema with `jaredpalmer/kev` & Add `Start-DecisionAI.ps1`
 
 Task: Set up local Decision AI (`jaredpalmer/kev-0.8b`) on this PC and align `SystemOneSchema` wire format with `kev/api.py` and `kev/serve.py`.

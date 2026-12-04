@@ -16,6 +16,13 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 24) - Protect High-Confidence Deterministic Matches from Low-Confidence AI Overrides
+
+- **Hybrid Decision AI Safety Guard (`SystemOneSchema.ApplyDecisionsToPlan`)**:
+  - Live `kev-0.8b` testing showed zero-shot predictions on domain layouts can misclassify formatted sample dates (`15-08-1998` as `static_label` at 62.9%) or set `is_id_card` false (`0.30`). Protected deterministic paired rules (`horizontal_key_value`, `stacked_key_above_value`, `paired_real_sample`, `field_label`) and `isIdCardDetected` from low-confidence (`< 0.88` / `< 0.90`) overrides so AI refines ambiguous/missed items without erasing verified rule matches.
+- **Direct Python Venv Launch (`scripts/Start-DecisionAI.ps1`)**:
+  - Updated `-Background` startup to invoke `.venv\Scripts\python.exe -u -m kev.serve` directly with captured logs (`%LOCALAPPDATA%\CorelMate\kev-stdout.log` / `kev-stderr.log`).
+
 ## CorelMate 1.18.1 (Update 23) - Kev `/v1/systemone` Wire Alignment & Local `Start-DecisionAI.ps1` Script
 
 - **Exact `jaredpalmer/kev` `/v1/systemone` Request & Response Alignment (`SystemOneSchema`)**:

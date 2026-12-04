@@ -333,7 +333,8 @@ public static class SystemOneSchema
                 plan.DetectionConfidence = Math.Max(plan.DetectionConfidence, (int)Math.Round(cardDecision.Probability * 100));
                 plan.DetectionReasons.Add($"System One AI confirmed ID card ({cardDecision.Probability:P0})");
             }
-            else if (string.Equals(cardDecision.SelectedOption, "false", StringComparison.OrdinalIgnoreCase))
+            else if (string.Equals(cardDecision.SelectedOption, "false", StringComparison.OrdinalIgnoreCase) &&
+                     (!plan.IsIdCardDetected || cardDecision.Probability >= 0.90))
             {
                 plan.IsIdCardDetected = false;
                 plan.DetectionConfidence = (int)Math.Round((1.0 - cardDecision.Probability) * 100);
@@ -386,11 +387,18 @@ public static class SystemOneSchema
             if (decisions.TryGetValue($"role_{item.ShapeStaticId}", out var roleDecision) &&
                 roleDecision.Probability >= minConfidenceThreshold)
             {
+                var isHighConfidenceRule =
+                    item.PairingMode == "horizontal_key_value" ||
+                    item.PairingMode == "stacked_key_above_value" ||
+                    item.PairingMode == "paired_real_sample" ||
+                    item.PairingMode == "explicit_tag" ||
+                    item.PairingMode == "field_label";
+
                 var newRole = string.Equals(roleDecision.SelectedOption, "dynamic_value", StringComparison.OrdinalIgnoreCase)
                     ? IdCardItemRole.DynamicValue
                     : IdCardItemRole.StaticKept;
 
-                if (item.Role != newRole)
+                if (item.Role != newRole && (!isHighConfidenceRule || roleDecision.Probability >= 0.88))
                 {
                     item.Role = newRole;
                     updatedCount++;
