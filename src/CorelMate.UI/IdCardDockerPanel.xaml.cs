@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -22,6 +24,10 @@ internal sealed class IdCardMappingRowViewModel
 public partial class IdCardDockerPanel : UserControl
 {
     private IdCardDocumentSnapshot? _currentSnapshot;
+    private IdCardExportResult? _lastExportResult;
+    private readonly Dictionary<string, (IdCardItemRole Role, string Placeholder, string Key, string Label)> _userOverrides =
+        new(StringComparer.Ordinal);
+    private bool _isSendingApi;
 
     public string Title => "IDCard";
     public string Caption => "IDCard";
@@ -30,11 +36,17 @@ public partial class IdCardDockerPanel : UserControl
     {
         InitializeComponent();
         OutputFolderTextBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        Loaded += (_, _) => RefreshDocumentState(preserveCustomFolder: false);
+        LoadPrintFlowEndpointSetting();
+        Loaded += (_, _) => RefreshDocumentState(preserveCustomFolder: false, clearOverrides: false);
     }
 
-    private void RefreshDocumentState(bool preserveCustomFolder)
+    private void RefreshDocumentState(bool preserveCustomFolder, bool clearOverrides)
     {
+        if (clearOverrides)
+        {
+            _userOverrides.Clear();
+        }
+
         var snapshot = CorelDrawDockerBridge.InspectActiveDocumentForIdCard();
         _currentSnapshot = snapshot;
 
@@ -43,6 +55,8 @@ public partial class IdCardDockerPanel : UserControl
 
         if (snapshot.HasActiveDocument)
         {
+            ApplySavedOverridesToPlan(snapshot.Plan);
+
             if (!preserveCustomFolder || string.IsNullOrWhiteSpace(OutputFolderTextBox.Text))
             {
                 OutputFolderTextBox.Text = snapshot.DefaultOutputDir;
@@ -57,7 +71,7 @@ public partial class IdCardDockerPanel : UserControl
             var dynCount = snapshot.Plan.DynamicFields.Count;
             if (snapshot.Plan.IsIdCardDetected)
             {
-                SetStatus("success", $"ID Card detected: {dynCount} dynamic field(s)" +
+                SetStatus("success", $"Current page: {dynCount} dynamic field(s)" +
                                      (snapshot.Plan.PhotoSlot.Found ? " + Photo slot ready." : "."));
             }
             else
@@ -78,6 +92,30 @@ public partial class IdCardDockerPanel : UserControl
         }
     }
 
+    private void ApplySavedOverridesToPlan(IdCardTemplatePlan plan)
+    {
+        if (_userOverrides.Count == 0) return;
+
+        var changed = false;
+        foreach (var item in plan.AllItems)
+        {
+            var overrideKey = $"{plan.PageIndex}:{item.ShapeStaticId}:{item.InlineLineStart}";
+            if (_userOverrides.TryGetValue(overrideKey, out var ov))
+            {
+                item.Role = ov.Role;
+                item.Placeholder = ov.Placeholder;
+                item.Key = ov.Key;
+                item.Label = ov.Label;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            IdCardTemplateAnalyzer.RebalanceAfterOverrides(plan);
+        }
+    }
+
     private void UpdateDetectionSummary(IdCardTemplatePlan plan)
     {
         var successBrush = (Brush)FindResource("CorelDockerSuccessFg");
@@ -85,12 +123,12 @@ public partial class IdCardDockerPanel : UserControl
 
         if (plan.IsIdCardDetected)
         {
-            DetectionBannerText.Text = $"✓ ID Card ({plan.PageWidthMm:0.#} × {plan.PageHeightMm:0.#} mm • {plan.Orientation})";
+            DetectionBannerText.Text = $"✓ ID Card Page #{plan.PageIndex} ({plan.PageWidthMm:0.#} × {plan.PageHeightMm:0.#} mm • {plan.Orientation})";
             DetectionBannerText.Foreground = successBrush;
         }
         else
         {
-            DetectionBannerText.Text = $"⚠ Low ID Card confidence ({plan.DetectionConfidence}%)";
+            DetectionBannerText.Text = $"⚠ Page #{plan.PageIndex}: Low ID Card match ({plan.DetectionConfidence}%)";
             DetectionBannerText.Foreground = warningBrush;
         }
 
@@ -165,7 +203,7 @@ public partial class IdCardDockerPanel : UserControl
     }
 
     private void RefreshButton_Click(object sender, RoutedEventArgs e)
-        => RefreshDocumentState(preserveCustomFolder: true);
+        => RefreshDocumentState(preserveCustomFolder: true, clearOverrides: true);
 
     private void ShowStaticCheckBox_Changed(object sender, RoutedEventArgs e)
     {
@@ -227,6 +265,9 @@ public partial class IdCardDockerPanel : UserControl
             if (string.IsNullOrWhiteSpace(item.Label)) item.Label = stripped;
         }
 
+        var overrideKey = $"{_currentSnapshot.Plan.PageIndex}:{item.ShapeStaticId}:{item.InlineLineStart}";
+        _userOverrides[overrideKey] = (item.Role, item.Placeholder, item.Key, item.Label);
+
         IdCardTemplateAnalyzer.RebalanceAfterOverrides(_currentSnapshot.Plan);
         UpdateDetectionSummary(_currentSnapshot.Plan);
         BindMappingRows();
@@ -255,35 +296,187 @@ public partial class IdCardDockerPanel : UserControl
     }
 
     private void ExportButton_Click(object sender, RoutedEventArgs e)
+        => TryRunConfirmedTemplateGeneration(out _);
+
+    private bool TryRunConfirmedTemplateGeneration(out IdCardExportResult? exportResult)
     {
+        exportResult = null;
+
+        // Always re-scan active current page while preserving user overrides
+        RefreshDocumentState(preserveCustomFolder: true, clearOverrides: false);
         if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
         {
-            RefreshDocumentState(preserveCustomFolder: true);
+            SetStatus("warning", "Open an ID Card document on the active page before generating.");
+            return false;
         }
 
-        if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
+        var exportPdf = ExportPdfCheckBox.IsChecked == true;
+        var exportJson = ExportJsonCheckBox.IsChecked == true;
+        if (!exportPdf && !exportJson)
         {
-            SetStatus("warning", "Open an ID Card document in CorelDRAW before generating.");
-            return;
+            SetStatus("warning", "Select at least one output (PDF or JSON).");
+            return false;
         }
 
         var useMappingTags = (PdfModeComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "tags";
+
+        var confirmDialog = new IdCardConfirmWindow(
+            _currentSnapshot.Plan,
+            exportPdf,
+            exportJson,
+            useMappingTags);
+
+        var owner = Window.GetWindow(this);
+        if (owner != null)
+        {
+            confirmDialog.Owner = owner;
+        }
+        else
+        {
+            confirmDialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        if (confirmDialog.ShowDialog() != true)
+        {
+            SetStatus("normal", "Template generation cancelled.");
+            return false;
+        }
+
         var result = CorelDrawDockerBridge.GenerateIdCardTemplate(
             _currentSnapshot,
             OutputFolderTextBox.Text ?? string.Empty,
-            ExportPdfCheckBox.IsChecked == true,
-            ExportJsonCheckBox.IsChecked == true,
+            exportPdf,
+            exportJson,
             useMappingTags);
 
         if (result.Success)
         {
+            _lastExportResult = result;
+            exportResult = result;
             var detail = $"PDF: {result.PdfPath}\nJSON: {result.JsonPath}";
             SetStatus("success", result.Message, detail);
+            return true;
         }
-        else
+
+        SetStatus("error", result.Message);
+        return false;
+    }
+
+    private async void SendPrintFlowButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isSendingApi) return;
+
+        var endpointUrl = (PrintFlowEndpointTextBox.Text ?? string.Empty).Trim();
+        SavePrintFlowEndpointSetting(endpointUrl);
+
+        if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(endpointUrl, out _, out var urlError))
         {
-            SetStatus("error", result.Message);
+            SetStatus("warning", urlError);
+            return;
         }
+
+        // If user has not generated the current page's template files yet, ask for confirmation & generate first.
+        if (_currentSnapshot == null ||
+            _lastExportResult == null ||
+            !_lastExportResult.Success ||
+            string.IsNullOrWhiteSpace(_lastExportResult.PdfPath) ||
+            !File.Exists(_lastExportResult.PdfPath))
+        {
+            if (!TryRunConfirmedTemplateGeneration(out var freshExport) || freshExport == null)
+            {
+                return;
+            }
+            _lastExportResult = freshExport;
+        }
+
+        if (_currentSnapshot == null || _lastExportResult == null)
+        {
+            return;
+        }
+
+        var jsonContent = !string.IsNullOrWhiteSpace(_lastExportResult.JsonPath) && File.Exists(_lastExportResult.JsonPath)
+            ? File.ReadAllText(_lastExportResult.JsonPath, Encoding.UTF8)
+            : IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(_currentSnapshot.Plan);
+
+        var req = new PrintFlowUploadRequest
+        {
+            EndpointUrl = endpointUrl,
+            DocumentName = _currentSnapshot.BaseName,
+            TemplatePdfPath = _lastExportResult.PdfPath,
+            FieldsJsonPath = _lastExportResult.JsonPath,
+            TemplateJsonContent = jsonContent,
+            AutoStartPrint = AutoStartPrintCheckBox.IsChecked == true
+        };
+
+        _isSendingApi = true;
+        SendPrintFlowButton.IsEnabled = false;
+        ExportButton.IsEnabled = false;
+        SetStatus("normal", $"Sending template to PrintFlow ({endpointUrl})...");
+
+        try
+        {
+            var apiResult = await PrintFlowApiClient.SendTemplateAsync(
+                req,
+                _currentSnapshot.Plan,
+                CancellationToken.None);
+
+            SetStatus(apiResult.Success ? "success" : "warning", apiResult.Message, apiResult.ResponseBody);
+        }
+        catch (Exception ex)
+        {
+            SetStatus("error", $"PrintFlow send error: {ex.Message}");
+        }
+        finally
+        {
+            _isSendingApi = false;
+            SendPrintFlowButton.IsEnabled = true;
+            ExportButton.IsEnabled = true;
+        }
+    }
+
+    private void PrintFlowEndpointTextBox_LostFocus(object sender, RoutedEventArgs e)
+        => SavePrintFlowEndpointSetting(PrintFlowEndpointTextBox.Text ?? string.Empty);
+
+    private void LoadPrintFlowEndpointSetting()
+    {
+        try
+        {
+            var path = GetEndpointSettingPath();
+            if (File.Exists(path))
+            {
+                var saved = File.ReadAllText(path, Encoding.UTF8).Trim();
+                if (!string.IsNullOrEmpty(saved))
+                {
+                    PrintFlowEndpointTextBox.Text = saved;
+                    return;
+                }
+            }
+        }
+        catch
+        {
+        }
+
+        PrintFlowEndpointTextBox.Text = PrintFlowUploadRequest.DefaultEndpointUrl;
+    }
+
+    private static void SavePrintFlowEndpointSetting(string url)
+    {
+        try
+        {
+            var path = GetEndpointSettingPath();
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir!);
+            File.WriteAllText(path, (url ?? string.Empty).Trim(), new UTF8Encoding(false));
+        }
+        catch
+        {
+        }
+    }
+
+    private static string GetEndpointSettingPath()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(localAppData, "CorelMate", "printflow_endpoint.txt");
     }
 
     private void OpenFolderButton_Click(object sender, RoutedEventArgs e)

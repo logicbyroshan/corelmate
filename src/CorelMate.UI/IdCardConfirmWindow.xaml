@@ -1,0 +1,163 @@
+<Window x:Class="CorelMate.UI.IdCardConfirmWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CorelMate — Confirm ID Card Template"
+        Width="560"
+        Height="470"
+        MinWidth="460"
+        MinHeight="380"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize"
+        ShowInTaskbar="False"
+        Background="#F3F3F3"
+        Foreground="#1F1F1F"
+        FontFamily="Segoe UI"
+        FontSize="11.5"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True">
+  <Window.Resources>
+    <ResourceDictionary Source="/CorelMate.UI;component/Themes/CorelDockerTheme.xaml" />
+  </Window.Resources>
+
+  <Grid Margin="14">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <!-- Header -->
+    <StackPanel Grid.Row="0" Margin="0,0,0,8">
+      <TextBlock x:Name="TitleText"
+                 Text="Confirm Dynamic &amp; Static Template Elements"
+                 FontSize="14"
+                 FontWeight="SemiBold"
+                 Foreground="{StaticResource CorelDockerTextPrimary}" />
+      <TextBlock x:Name="SubtitleText"
+                 Text="Page 1 • Clean Empty PDF + PrintFlow JSON"
+                 FontSize="11"
+                 Foreground="{StaticResource CorelDockerTextSecondary}"
+                 Margin="0,2,0,0" />
+    </StackPanel>
+
+    <!-- Photo Slot Strip -->
+    <Border Grid.Row="1"
+            Background="{StaticResource CorelDockerSurface}"
+            BorderBrush="{StaticResource CorelDockerBorder}"
+            BorderThickness="1"
+            CornerRadius="2"
+            Padding="8,6"
+            Margin="0,0,0,8">
+      <TextBlock x:Name="PhotoSummaryText"
+                 Text="Photo Slot: Rectangle (20 × 24 mm)"
+                 FontSize="11"
+                 FontWeight="SemiBold"
+                 Foreground="{StaticResource CorelDockerTextPrimary}"
+                 TextTrimming="CharacterEllipsis" />
+    </Border>
+
+    <!-- Side-by-side Dynamic vs Static Lists -->
+    <Grid Grid.Row="2">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="10" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Dynamic Column -->
+      <Grid Grid.Column="0">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="4" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="DynamicHeaderText"
+                   Grid.Row="0"
+                   Text="Dynamic — Stripped / Mapped (0)"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource CorelDockerAccentBg}" />
+        <ListBox x:Name="DynamicListBox"
+                 Grid.Row="2"
+                 Style="{StaticResource DockerListBoxStyle}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="2,3">
+                <TextBlock Text="{Binding Title}"
+                           FontWeight="SemiBold"
+                           FontSize="11"
+                           Foreground="{StaticResource CorelDockerTextPrimary}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Detail}"
+                           FontSize="10"
+                           Foreground="{StaticResource CorelDockerTextSecondary}"
+                           TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+
+      <!-- Static Column -->
+      <Grid Grid.Column="2">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="4" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="StaticHeaderText"
+                   Grid.Row="0"
+                   Text="Static — Kept in Background PDF (0)"
+                   FontWeight="SemiBold"
+                   Foreground="{StaticResource CorelDockerSuccessFg}" />
+        <ListBox x:Name="StaticListBox"
+                 Grid.Row="2"
+                 Style="{StaticResource DockerListBoxStyle}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="2,3">
+                <TextBlock Text="{Binding Title}"
+                           FontWeight="SemiBold"
+                           FontSize="11"
+                           Foreground="{StaticResource CorelDockerTextPrimary}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Detail}"
+                           FontSize="10"
+                           Foreground="{StaticResource CorelDockerTextSecondary}"
+                           TextTrimming="CharacterEllipsis" />
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Grid>
+
+    <!-- Non-destructive Notice -->
+    <TextBlock Grid.Row="3"
+               Text="Note: Dynamic values and sample photo artwork will be omitted from the exported Template PDF; your active CorelDRAW page stays unchanged."
+               FontSize="10.5"
+               Foreground="{StaticResource CorelDockerTextMuted}"
+               TextWrapping="Wrap"
+               Margin="0,8,0,10" />
+
+    <!-- Buttons -->
+    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:Name="CancelButton"
+              Content="Cancel"
+              Width="84"
+              Height="26"
+              Margin="0,0,8,0"
+              IsCancel="True"
+              Click="CancelButton_Click"
+              Style="{StaticResource DockerSecondaryButtonStyle}" />
+      <Button x:Name="ConfirmButton"
+              Content="Confirm &amp; Generate"
+              Width="148"
+              Height="26"
+              IsDefault="True"
+              Click="ConfirmButton_Click"
+              Style="{StaticResource DockerPrimaryButtonStyle}" />
+    </StackPanel>
+  </Grid>
+</Window>
