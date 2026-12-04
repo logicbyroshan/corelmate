@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-04: Smart ID Card Template Analyzer & Non-Destructive PrintFlow PDF/JSON Generator
+
+Task: Upgrade `IDCard` Docker so it checks if the active page has an ID Card design, identifies the photo frame (box/rounded/oval/curve + inner/PowerClip sample image) and fonts, differentiates static elements from dynamic placeholders across inline, horizontal, stacked key-over-value, and unkeyed layouts, maps `<<Name>>`/`<<DOB>>`/etc. into PrintFlow v2.0 JSON, and exports either Clean Empty PDF or Mapping Tags PDF via `Generate Template` without mutating the designer's working `.cdr`. (Per user answer, row/column gap adjustment was skipped for now.)
+
+Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Added pure `IdCardTemplateAnalyzer` in `CorelMate.Core` covering ID Card dimension/signal scoring, photo frame scoring (Rectangle/RoundedRectangle/Ellipse/Polygon/Curve + PowerClip/overlapping sample portrait extraction), inline/horizontal/stacked/below-photo dynamic-vs-static classification, label typo normalization (`DATE OF BITH`, `FATHER/HUS.`, `BLOOD GR.`), and PrintFlow v2.0 JSON generation with top-left mm coordinates.
+2. Updated `CorelDrawDockerBridge` to inspect text & graphic shape bounds/radii/alignment/colors and implement non-destructive `GenerateIdCardTemplate` (`BeginCommandGroup` -> strip/tag -> `PublishToPDF` -> immediate `doc.Undo()`).
+3. Updated `IdCardDockerPanel` UI with detection & photo banner, `Dynamic`/`Photo`/`Static` filterable list, interactive Role & `<<Tag>>` editor, Clean Empty vs Mapping Tags PDF mode selector, and `Generate Template` primary action.
+
 ## 2026-12-04: Dedicated `Fonts` Right-Side Docker with Google Fonts Auto-Install & Pre-Open Curve Option
 
 Task: Implement Google Fonts auto-download/install for missing fonts in CorelDRAW documents plus a pre-open `.cdr` workflow with an option to curve text on open, exposed through a matching right-side single-word `Fonts` Docker.

@@ -1,11 +1,23 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using CorelMate.Core;
 
 namespace CorelMate.UI;
+
+internal sealed class IdCardMappingRowViewModel
+{
+    public IdCardFieldPlanItem Item { get; set; } = null!;
+    public string Title => Item.DisplayTitle;
+    public string RoleBadge => Item.RoleBadge;
+    public string SubLine => $"{Item.MetaLine} • {Item.PreviewLine}";
+    public Brush BadgeBrush { get; set; } = Brushes.Gray;
+}
 
 public partial class IdCardDockerPanel : UserControl
 {
@@ -23,19 +35,11 @@ public partial class IdCardDockerPanel : UserControl
 
     private void RefreshDocumentState(bool preserveCustomFolder)
     {
-        var allPages = AllPagesCheckBox.IsChecked == true;
-        var snapshot = CorelDrawDockerBridge.InspectActiveDocumentForIdCard(allPages);
+        var snapshot = CorelDrawDockerBridge.InspectActiveDocumentForIdCard();
         _currentSnapshot = snapshot;
 
         DocSummaryText.Text = snapshot.StatusMessage;
         DocSummaryText.ToolTip = snapshot.StatusMessage;
-
-        FieldsHeaderText.Text = $"Fields ({snapshot.Fields.Count})";
-        FieldsListBox.ItemsSource = snapshot.Fields;
-
-        FieldNameTextBox.Text = string.Empty;
-        FieldNameTextBox.IsEnabled = false;
-        RenameFieldButton.IsEnabled = false;
 
         if (snapshot.HasActiveDocument)
         {
@@ -46,15 +50,104 @@ public partial class IdCardDockerPanel : UserControl
 
             OutputFilePreviewText.Text = $"{snapshot.BaseName}_Template.pdf • {snapshot.BaseName}_Fields.json";
             OutputFilePreviewText.ToolTip = OutputFilePreviewText.Text;
-            SetStatus("normal", snapshot.Fields.Count > 0
-                ? $"Captured {snapshot.Fields.Count} text field(s). Ready to export."
-                : "No text objects found on active page.");
+
+            UpdateDetectionSummary(snapshot.Plan);
+            BindMappingRows();
+
+            var dynCount = snapshot.Plan.DynamicFields.Count;
+            if (snapshot.Plan.IsIdCardDetected)
+            {
+                SetStatus("success", $"ID Card detected: {dynCount} dynamic field(s)" +
+                                     (snapshot.Plan.PhotoSlot.Found ? " + Photo slot ready." : "."));
+            }
+            else
+            {
+                SetStatus("warning", $"Low ID Card match ({snapshot.Plan.DetectionConfidence}%). Verify items before generating.");
+            }
         }
         else
         {
+            DetectionBannerText.Text = "No active CorelDRAW document";
+            DetectionBannerText.Foreground = (Brush)FindResource("CorelDockerWarningFg");
+            PhotoSummaryText.Text = "Photo Slot: — • Fonts: 0";
+            FieldsHeaderText.Text = "Mapping (0)";
+            FieldsListBox.ItemsSource = null;
+            ClearSelectionEditor();
             OutputFilePreviewText.Text = "Untitled_IDCard_Template.pdf • Untitled_IDCard_Fields.json";
             SetStatus("warning", snapshot.StatusMessage);
         }
+    }
+
+    private void UpdateDetectionSummary(IdCardTemplatePlan plan)
+    {
+        var successBrush = (Brush)FindResource("CorelDockerSuccessFg");
+        var warningBrush = (Brush)FindResource("CorelDockerWarningFg");
+
+        if (plan.IsIdCardDetected)
+        {
+            DetectionBannerText.Text = $"✓ ID Card ({plan.PageWidthMm:0.#} × {plan.PageHeightMm:0.#} mm • {plan.Orientation})";
+            DetectionBannerText.Foreground = successBrush;
+        }
+        else
+        {
+            DetectionBannerText.Text = $"⚠ Low ID Card confidence ({plan.DetectionConfidence}%)";
+            DetectionBannerText.Foreground = warningBrush;
+        }
+
+        var photoText = plan.PhotoSlot.Found
+            ? $"Photo: {plan.PhotoSlot.ShapeType} ({plan.PhotoSlot.WidthMm:0.#}×{plan.PhotoSlot.HeightMm:0.#}mm)"
+            : "Photo: Not detected";
+        PhotoSummaryText.Text = $"{photoText} • Fonts: {plan.FontsUsed.Count}";
+        PhotoSummaryText.ToolTip = plan.DetectionReasons.Count > 0
+            ? string.Join("\n", plan.DetectionReasons)
+            : PhotoSummaryText.Text;
+    }
+
+    private void BindMappingRows()
+    {
+        if (_currentSnapshot == null)
+        {
+            FieldsListBox.ItemsSource = null;
+            return;
+        }
+
+        var showStatic = ShowStaticCheckBox.IsChecked == true;
+        var accentBrush = (Brush)FindResource("CorelDockerAccentBg");
+        var successBrush = (Brush)FindResource("CorelDockerSuccessFg");
+        var mutedBrush = (Brush)FindResource("CorelDockerTextMuted");
+
+        var rows = new List<IdCardMappingRowViewModel>();
+        foreach (var item in _currentSnapshot.Plan.AllItems)
+        {
+            if (!showStatic && item.Role == IdCardItemRole.StaticKept)
+            {
+                continue;
+            }
+
+            rows.Add(new IdCardMappingRowViewModel
+            {
+                Item = item,
+                BadgeBrush = item.Role switch
+                {
+                    IdCardItemRole.DynamicValue => accentBrush,
+                    IdCardItemRole.PhotoFrame => successBrush,
+                    _ => mutedBrush
+                }
+            });
+        }
+
+        FieldsListBox.ItemsSource = rows;
+        FieldsHeaderText.Text = $"Mapping ({_currentSnapshot.Plan.DynamicFields.Count} dynamic, {_currentSnapshot.Plan.StaticElements.Count} static)";
+        ClearSelectionEditor();
+    }
+
+    private void ClearSelectionEditor()
+    {
+        ItemRoleComboBox.SelectedIndex = -1;
+        ItemRoleComboBox.IsEnabled = false;
+        PlaceholderTagTextBox.Text = string.Empty;
+        PlaceholderTagTextBox.IsEnabled = false;
+        UpdateMappingButton.IsEnabled = false;
     }
 
     private void SetStatus(string level, string text, string? tooltip = null)
@@ -74,42 +167,70 @@ public partial class IdCardDockerPanel : UserControl
     private void RefreshButton_Click(object sender, RoutedEventArgs e)
         => RefreshDocumentState(preserveCustomFolder: true);
 
-    private void AllPagesCheckBox_Changed(object sender, RoutedEventArgs e)
+    private void ShowStaticCheckBox_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded) return;
-        RefreshDocumentState(preserveCustomFolder: true);
+        BindMappingRows();
     }
 
     private void FieldsListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (FieldsListBox.SelectedItem is IdCardFieldItem item)
+        if (FieldsListBox.SelectedItem is IdCardMappingRowViewModel vm)
         {
-            FieldNameTextBox.Text = item.Name;
-            FieldNameTextBox.IsEnabled = true;
-            RenameFieldButton.IsEnabled = true;
-            CorelDrawDockerBridge.SelectShapeOnActivePage(item.StaticId);
+            var item = vm.Item;
+            ItemRoleComboBox.IsEnabled = !item.IsInlineKeyValuePart;
+            for (var i = 0; i < ItemRoleComboBox.Items.Count; i++)
+            {
+                if (ItemRoleComboBox.Items[i] is ComboBoxItem cbi &&
+                    string.Equals(cbi.Tag?.ToString(), item.Role.ToString(), StringComparison.Ordinal))
+                {
+                    ItemRoleComboBox.SelectedIndex = i;
+                    break;
+                }
+            }
+
+            PlaceholderTagTextBox.Text = string.IsNullOrWhiteSpace(item.Placeholder)
+                ? IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel(item.OriginalText, out _, out _)
+                : item.Placeholder;
+            PlaceholderTagTextBox.IsEnabled = true;
+            UpdateMappingButton.IsEnabled = true;
+
+            CorelDrawDockerBridge.SelectShapeOnActivePage(item.ShapeStaticId);
         }
         else
         {
-            FieldNameTextBox.Text = string.Empty;
-            FieldNameTextBox.IsEnabled = false;
-            RenameFieldButton.IsEnabled = false;
+            ClearSelectionEditor();
         }
     }
 
-    private void RenameFieldButton_Click(object sender, RoutedEventArgs e)
+    private void UpdateMappingButton_Click(object sender, RoutedEventArgs e)
     {
-        if (FieldsListBox.SelectedItem is not IdCardFieldItem item) return;
+        if (_currentSnapshot == null || FieldsListBox.SelectedItem is not IdCardMappingRowViewModel vm) return;
 
-        if (CorelDrawDockerBridge.RenameShapeOnActivePage(item.StaticId, FieldNameTextBox.Text, out var msg))
+        var item = vm.Item;
+        if (ItemRoleComboBox.SelectedItem is ComboBoxItem cbi &&
+            Enum.TryParse<IdCardItemRole>(cbi.Tag?.ToString(), out var chosenRole))
         {
-            RefreshDocumentState(preserveCustomFolder: true);
-            SetStatus("success", msg);
+            item.Role = chosenRole;
         }
-        else
+
+        var rawTag = (PlaceholderTagTextBox.Text ?? string.Empty).Trim();
+        if (!string.IsNullOrEmpty(rawTag))
         {
-            SetStatus("warning", msg);
+            var cleanedTagInner = rawTag.Trim('<', '>', '{', '}', '[', ']').Trim();
+            var normalizedTag = rawTag.StartsWith("<<", StringComparison.Ordinal) && rawTag.EndsWith(">>", StringComparison.Ordinal)
+                ? rawTag
+                : $"<<{cleanedTagInner}>>";
+            item.Placeholder = normalizedTag;
+            var stripped = normalizedTag.Trim('<', '>', ' ');
+            item.Key = Regex.Replace(stripped, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(item.Label)) item.Label = stripped;
         }
+
+        IdCardTemplateAnalyzer.RebalanceAfterOverrides(_currentSnapshot.Plan);
+        UpdateDetectionSummary(_currentSnapshot.Plan);
+        BindMappingRows();
+        SetStatus("success", $"Updated '{item.Placeholder}' ({item.RoleBadge}).");
     }
 
     private void BrowseFolderButton_Click(object sender, RoutedEventArgs e)
@@ -135,18 +256,24 @@ public partial class IdCardDockerPanel : UserControl
 
     private void ExportButton_Click(object sender, RoutedEventArgs e)
     {
-        RefreshDocumentState(preserveCustomFolder: true);
         if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
         {
-            SetStatus("warning", "Open a document in CorelDRAW before exporting.");
+            RefreshDocumentState(preserveCustomFolder: true);
+        }
+
+        if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
+        {
+            SetStatus("warning", "Open an ID Card document in CorelDRAW before generating.");
             return;
         }
 
-        var result = CorelDrawDockerBridge.ExportIdCardTemplate(
+        var useMappingTags = (PdfModeComboBox.SelectedItem as ComboBoxItem)?.Tag?.ToString() == "tags";
+        var result = CorelDrawDockerBridge.GenerateIdCardTemplate(
+            _currentSnapshot,
             OutputFolderTextBox.Text ?? string.Empty,
             ExportPdfCheckBox.IsChecked == true,
             ExportJsonCheckBox.IsChecked == true,
-            AllPagesCheckBox.IsChecked == true);
+            useMappingTags);
 
         if (result.Success)
         {

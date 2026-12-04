@@ -415,6 +415,105 @@ try
 	{
 		throw new InvalidOperationException("GoogleFontsCatalogParser metadata family extraction failed.");
 	}
+
+	// 13. IdCardTemplateAnalyzer Tests (Horizontal Key-Value + Stacked Key-Over-Value + Photo Shapes + Static Protection)
+	// Case A: Jainam Play School style (horizontal KEY : VALUE + unkeyed Name below photo + DESIGNATION + static address footer)
+	var jainamInput = new IdCardPageAnalysisInput
+	{
+		DocumentName = "Jainam_Staff_Card",
+		PageIndex = 1,
+		PageWidthMm = 54.0,
+		PageHeightMm = 86.0
+	};
+	jainamInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 1, ShapeType = "rectangle", XMm = 0, YMm = 0, WidthMm = 54.0, HeightMm = 86.0, HasFill = true }); // background
+	jainamInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 2, ShapeType = "rectangle", XMm = 17.0, YMm = 23.0, WidthMm = 20.0, HeightMm = 24.0, HasOutline = true, BorderWidthMm = 0.35 }); // photo box
+	jainamInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 3, ShapeType = "group", XMm = 18.0, YMm = 24.0, WidthMm = 18.0, HeightMm = 22.0 }); // cartoon portrait inside photo box
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 10, Text = "Jainam PLAY SCHOOL", Font = "Bauhaus 93", SizePt = 16, XMm = 10, YMm = 8, WidthMm = 34, HeightMm = 12 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 11, Text = "STAFF", Font = "Arial", SizePt = 9, XMm = 5, YMm = 29, WidthMm = 10, HeightMm = 3.5 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 12, Text = "ID CARD", Font = "Arial", SizePt = 9, XMm = 39, YMm = 29, WidthMm = 11, HeightMm = 3.5 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 13, Text = "XXXXXXXXXXXXXXXXX", Font = "Arial", SizePt = 11, Bold = true, Alignment = "center", ColorHex = "#CC0000", XMm = 6, YMm = 49, WidthMm = 42, HeightMm = 4.0 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 14, Text = "DESIGNATION", Font = "Arial", SizePt = 9.5, Alignment = "center", XMm = 12, YMm = 54, WidthMm = 30, HeightMm = 3.5 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 15, Text = "DATE OF BITH", Font = "Arial", SizePt = 7.5, XMm = 5, YMm = 60, WidthMm = 16, HeightMm = 3.0 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 16, Text = "XXXXXXXXXXXXXXXXXXXXX", Font = "Arial", SizePt = 7.5, XMm = 23, YMm = 60, WidthMm = 26, HeightMm = 3.0 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 17, Text = "FATHER/HUS.", Font = "Arial", SizePt = 7.5, XMm = 5, YMm = 64, WidthMm = 16, HeightMm = 3.0 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 18, Text = "XXXXXXXXXXXXXXXXXXXXX", Font = "Arial", SizePt = 7.5, XMm = 23, YMm = 64, WidthMm = 26, HeightMm = 3.0 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 19, Text = "BLOOD GR.", Font = "Arial", SizePt = 7.5, XMm = 5, YMm = 68, WidthMm = 16, HeightMm = 3.0 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 20, Text = "XXXXXXXXXXXXXXXXXXXXX", Font = "Arial", SizePt = 7.5, XMm = 23, YMm = 68, WidthMm = 26, HeightMm = 3.0 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 21, Text = "ADDRESS", Font = "Arial", SizePt = 7.5, XMm = 5, YMm = 72, WidthMm = 16, HeightMm = 3.0 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 22, Text = "XXXXXXXXXXXXXXXXXXXXX\rXXXXXXXXXXXXXXXXXXXXX", Font = "Arial", SizePt = 7.5, XMm = 23, YMm = 72, WidthMm = 26, HeightMm = 7.5 });
+	jainamInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 23, Text = "Address : Dm-33/101 IBD Hallmark Citi, Kolar Road, Bhopal | +91 9713265491", Font = "Arial", SizePt = 6.5, XMm = 4, YMm = 80, WidthMm = 46, HeightMm = 5.0 });
+
+	var jainamPlan = IdCardTemplateAnalyzer.AnalyzePage(jainamInput);
+	if (!jainamPlan.IsIdCardDetected || !jainamPlan.PhotoSlot.Found || jainamPlan.PhotoSlot.ShapeStaticId != 2 ||
+		!jainamPlan.PhotoSlot.SampleContentShapeIds.Contains(3) ||
+		jainamPlan.DynamicFields.Count != 6 ||
+		jainamPlan.DynamicFields[0].Placeholder != "<<Name>>" ||
+		jainamPlan.DynamicFields[1].Placeholder != "<<Designation>>" ||
+		jainamPlan.DynamicFields[2].Placeholder != "<<DOB>>" ||
+		jainamPlan.DynamicFields[3].Placeholder != "<<FatherHusbandName>>" ||
+		jainamPlan.DynamicFields[4].Placeholder != "<<BloodGroup>>" ||
+		jainamPlan.DynamicFields[5].Placeholder != "<<Address>>" ||
+		!jainamPlan.DynamicFields[5].MultiLine ||
+		!jainamPlan.StaticElements.Exists(s => s.ShapeStaticId == 23))
+	{
+		throw new InvalidOperationException("IdCardTemplateAnalyzer failed on horizontal Jainam-style ID Card template.");
+	}
+
+	// Case B: Manan Child Care style (stacked Key-above-Value, 2-column DOB + DOJ, multi-line Mobile + static footer & signature)
+	var mananInput = new IdCardPageAnalysisInput
+	{
+		DocumentName = "Manan_Hospital_Card",
+		PageIndex = 1,
+		PageWidthMm = 54.0,
+		PageHeightMm = 86.0
+	};
+	mananInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 1, ShapeType = "ellipse", XMm = 4, YMm = 4, WidthMm = 12, HeightMm = 12, HasOutline = true }); // top-left circular hospital logo (must NOT win over photo frame!)
+	mananInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 2, ShapeType = "ellipse", XMm = 16.5, YMm = 21.0, WidthMm = 21.0, HeightMm = 24.0, HasOutline = true }); // oval photo frame!
+	mananInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 3, ShapeType = "bitmap", XMm = 32, YMm = 74, WidthMm = 14, HeightMm = 6 }); // signature stamp bottom-right (must NOT hijack photo!)
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 10, Text = "MANAN CHILD CARE & MULTI SPECIALITY HOSPITAL", Font = "Impact", SizePt = 11, XMm = 18, YMm = 5, WidthMm = 32, HeightMm = 10 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 11, Text = "Plot No. 2, Aditya Avenue, Bhopal - 462030", Font = "Arial", SizePt = 6.5, XMm = 5, YMm = 15, WidthMm = 44, HeightMm = 4 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 12, Text = "XXXXXXXXXXXXXXXXXX", Font = "Arial", SizePt = 10.5, Bold = true, ColorHex = "#CC0000", Alignment = "center", XMm = 6, YMm = 47, WidthMm = 42, HeightMm = 3.8 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 13, Text = "DESIGNATION", Font = "Arial", SizePt = 9, Alignment = "center", XMm = 12, YMm = 51.5, WidthMm = 30, HeightMm = 3.2 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 14, Text = "DATE OF BIRTH", Font = "Arial", SizePt = 7, XMm = 5, YMm = 56, WidthMm = 19, HeightMm = 2.5 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 15, Text = "XX-XX-XXXX", Font = "Arial", SizePt = 7.5, XMm = 5, YMm = 58.8, WidthMm = 17, HeightMm = 2.8 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 16, Text = "DATE OF JOINING", Font = "Arial", SizePt = 7, XMm = 28, YMm = 56, WidthMm = 21, HeightMm = 2.5 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 17, Text = "XX-XX-XXXX", Font = "Arial", SizePt = 7.5, XMm = 28, YMm = 58.8, WidthMm = 17, HeightMm = 2.8 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 18, Text = "FATHER HUSB NAME", Font = "Arial", SizePt = 7, XMm = 5, YMm = 63, WidthMm = 25, HeightMm = 2.5 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 19, Text = "XXXXXXXXXX XXXXXXXXXXXXX", Font = "Arial", SizePt = 7.5, XMm = 5, YMm = 65.8, WidthMm = 38, HeightMm = 2.8 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 20, Text = "MOBILE NO", Font = "Arial", SizePt = 7, XMm = 5, YMm = 74, WidthMm = 16, HeightMm = 2.5 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 21, Text = "XXXXXXXXXXXX\rXXXXXXXXXXXX", Font = "Arial", SizePt = 7.5, XMm = 5, YMm = 76.8, WidthMm = 20, HeightMm = 5.2 });
+	mananInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 22, Text = "AUTHORIZED SIGNATORY", Font = "Arial", SizePt = 6.5, XMm = 29, YMm = 80, WidthMm = 21, HeightMm = 2.5 });
+
+	var mananPlan = IdCardTemplateAnalyzer.AnalyzePage(mananInput);
+	if (!mananPlan.IsIdCardDetected || !mananPlan.PhotoSlot.Found || mananPlan.PhotoSlot.ShapeStaticId != 2 || mananPlan.PhotoSlot.ShapeType != "ellipse" ||
+		mananPlan.DynamicFields.Count != 6 ||
+		mananPlan.DynamicFields[0].Placeholder != "<<Name>>" ||
+		mananPlan.DynamicFields[1].Placeholder != "<<Designation>>" ||
+		mananPlan.DynamicFields[2].Placeholder != "<<DOB>>" ||
+		mananPlan.DynamicFields[3].Placeholder != "<<DOJ>>" ||
+		mananPlan.DynamicFields[4].Placeholder != "<<FatherHusbandName>>" ||
+		mananPlan.DynamicFields[5].Placeholder != "<<Mobile>>" ||
+		!mananPlan.DynamicFields[5].MultiLine)
+	{
+		throw new InvalidOperationException("IdCardTemplateAnalyzer failed on stacked Key-over-Value Manan-style ID Card template.");
+	}
+
+	// Case C: Single composite text shape ("DOB : XXXX\rBLOOD GR. : XXXX") + PrintFlow v2 JSON serialization
+	var compositeInput = new IdCardPageAnalysisInput { DocumentName = "InlineCompositeCard", PageIndex = 1, PageWidthMm = 86.0, PageHeightMm = 54.0 };
+	compositeInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 1, ShapeType = "roundedRectangle", CornerRadiusMm = 2.5, XMm = 6, YMm = 14, WidthMm = 20, HeightMm = 25, HasPowerClip = true, HasOutline = true });
+	compositeInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 2, Text = "DOB : XX-XX-XXXX\rBLOOD GR. : XXXXX", Font = "Calibri", SizePt = 8.5, XMm = 30, YMm = 22, WidthMm = 48, HeightMm = 12 });
+	var compPlan = IdCardTemplateAnalyzer.AnalyzePage(compositeInput);
+	if (!compPlan.IsIdCardDetected || compPlan.PhotoSlot.ShapeType != "roundedRectangle" || compPlan.PhotoSlot.CornerRadiusMm != 2.5 ||
+		compPlan.DynamicFields.Count != 2 || !compPlan.DynamicFields[0].IsInlineKeyValuePart || compPlan.DynamicFields[0].Placeholder != "<<DOB>>" || compPlan.DynamicFields[1].Placeholder != "<<BloodGroup>>")
+	{
+		throw new InvalidOperationException("IdCardTemplateAnalyzer failed on inline composite key:value lines or roundedRectangle PowerClip.");
+	}
+
+	var printFlowJson = IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(compPlan);
+	if (!printFlowJson.Contains("\"schemaVersion\": \"2.0\"") || !printFlowJson.Contains("\"shapeType\": \"roundedRectangle\"") || !printFlowJson.Contains("\"placeholder\": \"<<DOB>>\""))
+	{
+		throw new InvalidOperationException("PrintFlow v2.0 JSON output validation failed.");
+	}
 }
 finally
 {
