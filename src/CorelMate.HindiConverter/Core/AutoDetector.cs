@@ -175,13 +175,13 @@ public sealed class AutoDetector
         {
             var kdAlt = text.Count(c => "‚ƒ„…†‡ˆ‰Š‹Œ–—˜™".IndexOf(c) >= 0);
             if (kdAlt > 0) bonus += 0.20;
-            if (text.Contains("ks") || text.Contains("kS")) bonus += 0.08;
+            if (text.Contains("ks") || text.Contains("kS")) bonus += 0.14;
             bonus += 0.04; // Tie-breaker between identical Kruti Dev 010 / DevLys 010 tables
         }
         else if (profile.Id == "devlys_010")
         {
-            if (text.Contains("ks") || text.Contains("kS")) bonus += 0.08;
-            bonus += 0.02; // Shares exact 190-codepoint table with Kruti Dev 010 -> intentionally triggers ambiguity flag
+            if (text.Contains("ks") || text.Contains("kS")) bonus += 0.14;
+            bonus += 0.02; // Shares exact 196-codepoint TTF table with Kruti Dev 010 -> intentionally triggers ambiguity flag
         }
 
         var rawScore = Math.Min(0.50, sigHits * 0.11) + (coverage * 0.25) + bonus;

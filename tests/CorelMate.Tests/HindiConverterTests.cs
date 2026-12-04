@@ -235,20 +235,65 @@ public static class HindiConverterTests
             DestinationProfileId = UnicodeDevanagariProfile.ProfileId
         }).OutputText);
 
-        // Verified ShreeLipi extended joiners & rakars (ट्र ठ्र ड्र ढ्र ओं ों ें ैं ीं)
-        var slExtended = "किताब के क्षेत्रों में ट्रकों की पढ़ाई २०२६।";
+        // Verified ShreeLipi extended joiners, rakars, and chart Alt-codes (हृदय, घ्, झ्, द्न, ठ्ठ, य्, ्य, ङ, ळ, ॐ, ऽ)
+        var slExtended = "किताब के क्षेत्रों में हृदय ट्रकों की पढ़ाई विश्वास ॐ ऽ २०२६।";
         var uniToSlExt = engine.Convert(new ConversionRequest
         {
             InputText = slExtended,
             SourceProfileId = UnicodeDevanagariProfile.ProfileId,
             DestinationProfileId = ShreeLipiProfile.ProfileId
         });
-        AssertEqual("Round-trip ShreeLipi extended joiners & rakars", "किताब के क्षेत्रों में ट्रकों की पढ़ाई 2026।", engine.Convert(new ConversionRequest
+        if (!uniToSlExt.OutputText.Contains("öX"))
+            throw new InvalidOperationException($"ShreeLipi should encode 'हृद' as 'öX' per Alt0246 chart, got '{uniToSlExt.OutputText}'.");
+        AssertEqual("Round-trip ShreeLipi extended chart mappings", "किताब के क्षेत्रों में हृदय ट्रकों की पढ़ाई विश्वास ॐ ऽ 2026।", engine.Convert(new ConversionRequest
         {
             InputText = uniToSlExt.OutputText,
             SourceProfileId = ShreeLipiProfile.ProfileId,
             DestinationProfileId = UnicodeDevanagariProfile.ProfileId
         }).OutputText);
+
+        AssertEqual("ShreeLipi Alt-code decode (¿ Â Ö Ç æ ç ö › @)", "घ् झ् द्न ठ्ठ य् ्य हृ ॐ ऽ", engine.Convert(new ConversionRequest
+        {
+            InputText = "¿ Â Ö Ç æ ç ö › @",
+            SourceProfileId = ShreeLipiProfile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText);
+
+        AssertEqual("KrutiDev/DevLys Ÿ -> त्त् decode", "त्त्", engine.Convert(new ConversionRequest
+        {
+            InputText = "Ÿ",
+            SourceProfileId = DevLys010Profile.ProfileId,
+            DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+        }).OutputText);
+
+        // 50 tricky words round-trip stress test across all 4 legacy encodings
+        var trickyWords = new[]
+        {
+            "रो", "रोशन", "स्थिति", "व्यक्ति", "प्रिंट", "निश्चित", "पृथ्वी", "मूर्ति", "शक्ति", "बुद्धि",
+            "द्वितीय", "विद्यालय", "सूर्य", "कार्तिक", "धर्म", "आशीर्वाद", "पर्वत", "अर्चना", "मूर्ख", "शीर्षक",
+            "निर्माण", "क्योंकि", "श्री", "श्रीमान", "राष्ट्र", "राष्ट्रीय", "ट्रक", "क्षत्रिय", "विज्ञान", "प्रसिद्ध",
+            "क्रांति", "ज़िंदगी", "फ़ैसला", "ख़बर", "क़ानून", "पढ़ाई", "लड़का", "अँधेरा", "हँसी", "प्राप्त",
+            "भक्त", "उत्तर", "हृदय", "गृह", "स्रोत", "विश्वास", "प्रार्थना", "कोरलमेट", "अंतर्राष्ट्रीय", "महत्त्वपूर्ण"
+        };
+        foreach (var pid in new[] { KrutiDev010Profile.ProfileId, DevLys010Profile.ProfileId, ShreeDev0714Profile.ProfileId, ShreeLipiProfile.ProfileId })
+        {
+            foreach (var word in trickyWords)
+            {
+                var enc = engine.Convert(new ConversionRequest
+                {
+                    InputText = word,
+                    SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+                    DestinationProfileId = pid
+                });
+                var dec = engine.Convert(new ConversionRequest
+                {
+                    InputText = enc.OutputText,
+                    SourceProfileId = pid,
+                    DestinationProfileId = UnicodeDevanagariProfile.ProfileId
+                });
+                AssertEqual($"50-word round-trip [{pid}] {word}", word, dec.OutputText);
+            }
+        }
 
         // 6. Verify Standalone PUA Safety Guard on an Isolated Test Registry
         var puaEngine = new ConversionEngine(safetyRegistry);

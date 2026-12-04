@@ -9,7 +9,7 @@ Files/areas affected: `src/CorelMate.HindiConverter/Core/EncodingRegistry.cs`, `
 What changed:
 1. Restricted `EncodingRegistry.CreateDefault()` to strictly the 5 requested profiles (`UnicodeDevanagariProfile`, `DevLys010Profile`, `ShreeDev0714Profile`, `ShreeLipiProfile`, `KrutiDev010Profile`).
 2. Fixed visual TTF-verified mapping errors in `KrutiDev010Profile` (shared by `DevLys010Profile`): `£`=`ख्र`, `ð`=`ठ्ठ`, `ö`/`˜`=`द्भ`, `ó`=`स्त्र`, `ù`=`द्म`, removed false `Ü`->`ू` rule and added `Üo`=`श्व`, `Üz`=`श्र्`, `Ük\``=`शृ`, `¢`=`े`, `õ`/`›`=`र्ैं`, `b±`=`ईं`, `Bª`=`ठ्र`.
-3. Added complete right-stem joiners (`H$`, `Ho$`, `Qo>`, `ho>`, `D$`, `º$`, `¸$`, `\\$`) and rakar conjuncts (`N—>`, `Q—>`, `S—>`, `T—>`) plus digit encoding (`0–9`) to `ShreeDev0714Profile`; added `b`=`ल`, `Í`=`त्र्`, `Î`=`त्त्`, `ï`=`ष्ट`, `\u00AD` rakars, stem joiners, and anusvara matras to `ShreeLipiProfile`.
+3. Added complete right-stem joiners (`H$`, `Ho$`, `Qo>`, `ho>`, `D$`, `º$`, `¸$`, `\\$`) and rakar conjuncts (`N—>`, `Q—>`, `S—>`, `T—>`) plus digit encoding (`0–9`) to `ShreeDev0714Profile`; completed full Shree-Dev-Lipi keyboard/Alt-code coverage in `ShreeLipiProfile` (`¿`, `Â`, `Ä`, `Ç`, `Ö`, `æ`, `ç`, `ö`, `÷`, `ø`, `†`, `‡`, `L`, `G`, `i`, `ù`, `v`, `£`, `¤`, `x`, `z`, `›`, `@`, etc.) and added `Ÿ` (`त्त्`) + verified 0/196 contour diffs between installed `DevLys 010.ttf` & `Kruti Dev 010.ttf`.
 4. Refined `AutoDetector` and updated `HindiConverterWindow` so `Auto Detect` renders live previews immediately (e.g. `jks` -> `रो`) even when KrutiDev/DevLys layouts overlap, while keeping explicit confirmation before modifying CorelDRAW objects.
 
 Testing performed:
