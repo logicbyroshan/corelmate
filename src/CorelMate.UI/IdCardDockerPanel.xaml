@@ -1,0 +1,193 @@
+<UserControl x:Class="CorelMate.UI.IdCardDockerPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Style="{DynamicResource DockerRootStyle}"
+             MinWidth="240"
+             MinHeight="380">
+  <UserControl.Resources>
+    <ResourceDictionary Source="/CorelMate.UI;component/Themes/CorelDockerTheme.xaml" />
+  </UserControl.Resources>
+
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="10,8,10,10">
+
+      <!-- Document Summary Header -->
+      <Grid Margin="0,0,0,6">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="6" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="DocSummaryText"
+                   Grid.Column="0"
+                   Text="Open an ID Card document in CorelDRAW."
+                   FontSize="11"
+                   Foreground="{StaticResource CorelDockerTextSecondary}"
+                   TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center" />
+        <Button x:Name="RefreshButton"
+                Grid.Column="2"
+                Content="↻"
+                Width="23"
+                Padding="0"
+                Click="RefreshButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Scan active CorelDRAW document for text fields" />
+      </Grid>
+
+      <Border Style="{StaticResource DockerDividerStyle}" Margin="0,2,0,8" />
+
+      <!-- Detected Template Fields Section -->
+      <Grid Margin="0,0,0,4">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="FieldsHeaderText"
+                   Grid.Column="0"
+                   Text="Fields (0)"
+                   Style="{StaticResource DockerSectionHeaderTextStyle}" />
+        <CheckBox x:Name="AllPagesCheckBox"
+                  Grid.Column="1"
+                  Content="All pages"
+                  Checked="AllPagesCheckBox_Changed"
+                  Unchecked="AllPagesCheckBox_Changed"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
+      </Grid>
+
+      <ListBox x:Name="FieldsListBox"
+               MinHeight="110"
+               MaxHeight="195"
+               SelectionChanged="FieldsListBox_SelectionChanged"
+               Style="{StaticResource DockerListBoxStyle}">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid Margin="2,3">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Text="{Binding DisplayTitle}"
+                           FontWeight="SemiBold"
+                           FontSize="11"
+                           Foreground="{StaticResource CorelDockerTextPrimary}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding MetaLine}"
+                           FontSize="10"
+                           Foreground="{StaticResource CorelDockerTextMuted}"
+                           Margin="6,0,0,0" />
+              </Grid>
+              <TextBlock Grid.Row="1"
+                         Text="{Binding PreviewText}"
+                         FontSize="10.5"
+                         Foreground="{StaticResource CorelDockerTextSecondary}"
+                         TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <!-- Inline Field Rename -->
+      <Grid Margin="0,6,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="42" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="Field" Style="{StaticResource DockerFieldLabelStyle}" />
+        <TextBox x:Name="FieldNameTextBox"
+                 Grid.Column="1"
+                 IsEnabled="False"
+                 Style="{StaticResource DockerCompactTextBoxStyle}"
+                 ToolTip="Optional clean placeholder field name for selected shape (e.g. STUDENT_NAME)" />
+        <Button x:Name="RenameFieldButton"
+                Grid.Column="3"
+                Content="Rename"
+                IsEnabled="False"
+                Click="RenameFieldButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}" />
+      </Grid>
+
+      <Border Style="{StaticResource DockerDividerStyle}" />
+
+      <!-- Output Settings Section -->
+      <TextBlock Text="Export" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+
+      <CheckBox x:Name="ExportPdfCheckBox"
+                Content="Editable PDF (*_Template.pdf)"
+                IsChecked="True"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+      <CheckBox x:Name="ExportJsonCheckBox"
+                Content="Field Metadata (*_Fields.json)"
+                IsChecked="True"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+
+      <Grid Margin="0,6,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="42" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="26" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="Folder" Style="{StaticResource DockerFieldLabelStyle}" />
+        <TextBox x:Name="OutputFolderTextBox"
+                 Grid.Column="1"
+                 Style="{StaticResource DockerCompactTextBoxStyle}" />
+        <Button x:Name="BrowseFolderButton"
+                Grid.Column="3"
+                Content="..."
+                Padding="0"
+                Click="BrowseFolderButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Choose export folder" />
+      </Grid>
+
+      <TextBlock x:Name="OutputFilePreviewText"
+                 Text="Template.pdf • Fields.json"
+                 FontSize="10.5"
+                 Foreground="{StaticResource CorelDockerTextMuted}"
+                 TextTrimming="CharacterEllipsis"
+                 Margin="42,4,0,0" />
+
+      <Border Style="{StaticResource DockerDividerStyle}" />
+
+      <!-- Compact Status Line -->
+      <TextBlock x:Name="StatusLineText"
+                 Text="Ready to export ID Card template."
+                 FontSize="11"
+                 Foreground="{StaticResource CorelDockerTextSecondary}"
+                 TextWrapping="Wrap"
+                 Margin="0,0,0,8" />
+
+      <!-- Action Buttons -->
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="6" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Button x:Name="ExportButton"
+                Grid.Column="0"
+                Content="Export ID Card"
+                Click="ExportButton_Click"
+                Style="{StaticResource DockerPrimaryButtonStyle}" />
+        <Button x:Name="OpenFolderButton"
+                Grid.Column="2"
+                Content="Folder"
+                Height="25"
+                Click="OpenFolderButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Open output folder in Explorer" />
+      </Grid>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

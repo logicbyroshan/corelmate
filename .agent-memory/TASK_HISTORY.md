@@ -367,3 +367,21 @@ What changed:
 Testing performed: Full Release build (0 warnings, 0 errors), all `CorelMate.Tests` + `HindiConverterTests` passed, STA WPF smoke test of all 3 modal windows, and clean local install via `Install-Dev.ps1`.
 
 Follow-up: Merge via mandatory GitHub PR workflow to `main`.
+
+## 2026-12-04: Native Right-Side CorelDRAW Dockers (Hindi & IDCard) & Single-Word Menus
+
+Task: Convert Hindi Converter and ID Card Export into native right-side CorelDRAW Dockers matching CorelDRAW 2026's native Docker UI, and shorten all CorelMate menu item captions to single words.
+
+Reason: Designers need Hindi conversion and ID Card field inspection/export open side-by-side in the right dock tray (like CorelDRAW's `Text` docker) without blocking modals, and requested single-word menu item names.
+
+Files/areas affected: `src/CorelMate.UI/CorelMate.UI.csproj`, `src/CorelMate.UI/Themes/CorelDockerTheme.xaml`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/HindiDockerPanel.*`, `src/CorelMate.UI/IdCardDockerPanel.*`, `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `assets/vba/CorelMate.bas`, `scripts/Install-Dev.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+- Created `HindiDockerPanel` (`Hindi`) and `IdCardDockerPanel` (`IDCard`) public parameterless WPF `UserControl`s styled with `CorelDockerTheme.xaml` (`#F3F3F3` surface, compact `23px` controls, `2px` radius, `#0066CC` Corel accent).
+- Built `CorelDrawDockerBridge` providing late-bound COM support for Hindi selection read/apply/undo and ID Card field scanning/selection/renaming/PDF+JSON export.
+- Updated `CorelWorkspacePatcher` and `CorelMenuIntegration` with single-word menu items (`Curves`, `Export`, `Color`, `IDCard`, `Hindi`) and native `*Docker` / `wpfhost` / `RightDockTrayGuid` registrations, removing the old combined Docker.
+- Updated `Install-Dev.ps1`, `Install-CorelMate.ps1`, `CorelMate.bas`, and `CorelMate.Tests`.
+
+Testing performed: Release build passed (0 warnings, 0 errors); `CorelMate.Tests` + `HindiConverterTests` passed; STA WPF smoke test passed for `HindiDockerPanel` and `IdCardDockerPanel`; `Install-Dev.ps1` deployed runtime binaries and patched workspace XML. Live CorelDRAW visual/COM test deferred until user closes and restarts running CorelDRAW.
+
+Follow-up: Re-run `scripts\Install-Dev.ps1` with CorelDRAW closed if CorelDRAW overwrites `_default.cdws` on exit, verify visually in CorelDRAW 2026, and re-save `assets/gms/CorelMate.gms` if GMS fallback macro needs `ToggleHindiDocker`/`ToggleIdCardDocker`.

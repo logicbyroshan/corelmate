@@ -112,37 +112,31 @@ try {
     }
 } catch {}
 
-# 2. Patch active user workspaces (.cdws)
-$runningCorel = Get-Process -Name "CorelDRW" -ErrorAction SilentlyContinue
-if ($runningCorel) {
-    Write-Warning "CorelDRAW is currently running! Close CorelDRAW BEFORE running Install-CorelMate.ps1, otherwise CorelDRAW will overwrite _default.cdws when it exits."
-}
-Write-Host "Patching CorelDRAW workspaces (removing Docker, adding direct Navbar menus)..." -ForegroundColor Cyan
+# 2. Deploy UserDraw.xslt Addon, WPF Dockers, and CorelMate.Dialogs modal host
 $coreDll = Join-Path $PSScriptRoot "CorelMate.Core.dll"
 if (-not (Test-Path $coreDll)) { $coreDll = Join-Path (Split-Path -Parent $PSScriptRoot) "src\CorelMate.Core\bin\Release\netstandard2.0\CorelMate.Core.dll" }
 $hostDll = Join-Path $PSScriptRoot "CorelMate.Host.dll"
 if (-not (Test-Path $hostDll)) { $hostDll = Join-Path (Split-Path -Parent $PSScriptRoot) "src\CorelMate.Host\bin\Release\net48\CorelMate.Host.dll" }
+$uiOutputDir = Join-Path (Split-Path -Parent $PSScriptRoot) "src\CorelMate.UI\bin\Release\net48"
+if (-not (Test-Path $uiOutputDir)) { $uiOutputDir = $PSScriptRoot }
 
-if ((Test-Path $coreDll) -and (Test-Path $hostDll)) {
-    Add-Type -Path $coreDll
-    Add-Type -Path $hostDll
-    $patchMsg = ""
-    [bool]$patched = [CorelMate.Core.CorelWorkspacePatcher]::PatchAllUserWorkspaces("", [ref]$patchMsg)
-    Write-Host "  $patchMsg" -ForegroundColor $(if ($patched) { "Green" } else { "Yellow" })
-    $xsltContent = [CorelMate.Host.CorelMenuIntegration]::GenerateUserDrawXslt()
-} else {
-    Write-Warning "CorelMate assemblies not found beside installer. Manual workspace restart may be required."
-}
-
-# 3. Deploy UserDraw.xslt Addon and CorelMate.Dialogs modal host
 $dialogsExe = Join-Path $PSScriptRoot "CorelMate.Dialogs.exe"
 if (-not (Test-Path $dialogsExe)) { $dialogsExe = Join-Path (Split-Path -Parent $PSScriptRoot) "src\CorelMate.Dialogs\bin\Release\net48\CorelMate.Dialogs.exe" }
 $hindiDll = Join-Path $PSScriptRoot "CorelMate.HindiConverter.dll"
 if (-not (Test-Path $hindiDll)) { $hindiDll = Join-Path (Split-Path -Parent $PSScriptRoot) "src\CorelMate.HindiConverter\bin\Release\netstandard2.0\CorelMate.HindiConverter.dll" }
 $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
 
+if ((Test-Path $coreDll) -and (Test-Path $hostDll)) {
+    Add-Type -Path $coreDll
+    Add-Type -Path $hostDll
+    $xsltContent = [CorelMate.Host.CorelMenuIntegration]::GenerateUserDrawXslt()
+} else {
+    Write-Warning "CorelMate assemblies not found beside installer. Manual workspace restart may be required."
+}
+
+$firstDeployedUi = ""
 if ($xsltContent) {
-    Write-Host "Deploying CorelMate native UI Addon (UserDraw.xslt) and modal host..." -ForegroundColor Cyan
+    Write-Host "Deploying CorelMate native UI Addon (UserDraw.xslt), WPF Dockers, and modal host..." -ForegroundColor Cyan
     $userAddonRoots = Get-ChildItem -Path (Join-Path $appData "Corel") -Filter "Draw" -Recurse -Depth 4 -ErrorAction SilentlyContinue
     foreach ($dRoot in $userAddonRoots) {
         try {
@@ -152,6 +146,13 @@ if ($xsltContent) {
             [System.IO.File]::WriteAllText((Join-Path $uAddon "UserDraw.xslt"), $xsltContent, [System.Text.Encoding]::UTF8)
             if (Test-Path $srcCorelMateGms) {
                 Copy-Item -Path $srcCorelMateGms -Destination (Join-Path $uAddon "CorelMate.gms") -Force
+            }
+            if (Test-Path $uiOutputDir) {
+                Get-ChildItem -Path $uiOutputDir -Filter "*.dll" | Where-Object { $_.Name -notlike "Corel.Interop.*" } | ForEach-Object {
+                    Copy-Item -Path $_.FullName -Destination (Join-Path $uAddon $_.Name) -Force
+                }
+                $deployedUi = Join-Path $uAddon "CorelMate.UI.dll"
+                if (Test-Path $deployedUi) { $firstDeployedUi = $deployedUi }
             }
             if ((Test-Path $dialogsExe) -and (Test-Path $coreDll)) {
                 Copy-Item -Path $dialogsExe -Destination (Join-Path $uAddon "CorelMate.Dialogs.exe") -Force
@@ -164,19 +165,24 @@ if ($xsltContent) {
                     if (Test-Path $hindiDll) { Copy-Item -Path $hindiDll -Destination (Join-Path $gmsFolder "CorelMate.HindiConverter.dll") -Force }
                 }
             }
-            Write-Host "  [OK] CorelMate Addon & modal host deployed to User AppData: $uAddon" -ForegroundColor Green
+            Write-Host "  [OK] CorelMate Addon, Dockers & modal host deployed to User AppData: $uAddon" -ForegroundColor Green
         } catch {}
     }
 
-    if ((Test-Path $dialogsExe) -and (Test-Path $coreDll)) {
-        try {
-            $localModalDir = Join-Path $localAppData "CorelMate"
-            if (-not (Test-Path $localModalDir)) { New-Item -ItemType Directory -Path $localModalDir -Force | Out-Null }
+    try {
+        $localModalDir = Join-Path $localAppData "CorelMate"
+        if (-not (Test-Path $localModalDir)) { New-Item -ItemType Directory -Path $localModalDir -Force | Out-Null }
+        if (Test-Path $uiOutputDir) {
+            Get-ChildItem -Path $uiOutputDir -Filter "*.dll" | Where-Object { $_.Name -notlike "Corel.Interop.*" } | ForEach-Object {
+                Copy-Item -Path $_.FullName -Destination (Join-Path $localModalDir $_.Name) -Force
+            }
+        }
+        if ((Test-Path $dialogsExe) -and (Test-Path $coreDll)) {
             Copy-Item -Path $dialogsExe -Destination (Join-Path $localModalDir "CorelMate.Dialogs.exe") -Force
             Copy-Item -Path $coreDll -Destination (Join-Path $localModalDir "CorelMate.Core.dll") -Force
             if (Test-Path $hindiDll) { Copy-Item -Path $hindiDll -Destination (Join-Path $localModalDir "CorelMate.HindiConverter.dll") -Force }
-        } catch {}
-    }
+        }
+    } catch {}
 
     $addonDir = Join-Path $selected.ProgramsDir "Addons\CorelMate"
     try {
@@ -189,23 +195,46 @@ if ($xsltContent) {
     } catch {}
 }
 
-# 4. Remove Docker if CorelDRAW is running
+# 3. Patch active user workspaces (.cdws) with single-word menu items + Hindi & IDCard Dockers
+$runningCorel = Get-Process -Name "CorelDRW" -ErrorAction SilentlyContinue
+if ($runningCorel) {
+    Write-Warning "CorelDRAW is currently running! Close CorelDRAW BEFORE running Install-CorelMate.ps1, otherwise CorelDRAW will overwrite _default.cdws when it exits."
+}
+Write-Host "Patching CorelDRAW workspaces (single-word menus, Hindi & IDCard Dockers)..." -ForegroundColor Cyan
+if ((Test-Path $coreDll) -and (Test-Path $hostDll)) {
+    $patchMsg = ""
+    [bool]$patched = [CorelMate.Core.CorelWorkspacePatcher]::PatchAllUserWorkspaces("", [ref]$patchMsg)
+    Write-Host "  $patchMsg" -ForegroundColor $(if ($patched) { "Green" } else { "Yellow" })
+}
+
+# 4. Update Docker registrations if CorelDRAW is running
 try {
     $app = [System.Runtime.InteropServices.Marshal]::GetActiveObject('CorelDRAW.Application')
     if ($app) {
-        $dockerGuid = '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}'
-        if ($app.FrameWork.IsDockerVisible($dockerGuid)) {
-            $app.FrameWork.HideDocker($dockerGuid)
+        $legacyGuid = '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}'
+        try {
+            if ($app.FrameWork.IsDockerVisible($legacyGuid)) { $app.FrameWork.HideDocker($legacyGuid) }
+            $app.FrameWork.RemoveDocker($legacyGuid)
+        } catch {}
+
+        $hindiGuid = [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerGuid
+        $idCardGuid = [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerGuid
+        try { $app.FrameWork.RemoveDocker($hindiGuid) } catch {}
+        try { $app.FrameWork.RemoveDocker($idCardGuid) } catch {}
+        if ($firstDeployedUi -and (Test-Path $firstDeployedUi)) {
+            $app.FrameWork.AddDocker($idCardGuid, [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerClassName, $firstDeployedUi)
+            $app.FrameWork.AddDocker($hindiGuid, [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerClassName, $firstDeployedUi)
+            Write-Host "  [OK] Hindi and IDCard Dockers registered on active CorelDRAW instance." -ForegroundColor Green
         }
-        $app.FrameWork.RemoveDocker($dockerGuid)
-        Write-Host "  [OK] CorelMate Docker closed and removed from active CorelDRAW instance." -ForegroundColor Green
     }
 } catch {}
 
 Write-Host "`n=== Installation Complete! ===" -ForegroundColor Green
-Write-Host "CorelMate clean text-only Navbar menu installed before Help:" -ForegroundColor Cyan
+Write-Host "CorelMate single-word Navbar menu + right-side Dockers installed before Help:" -ForegroundColor Cyan
 Write-Host "  CorelMate (Navbar immediately before Help, no icons)" -ForegroundColor White
-Write-Host "    -> Curves...  (Current Page | All Pages | Selected Objects modal)" -ForegroundColor White
-Write-Host "    -> Export...  (Export As Print CMYK PDF | Export As ID Card modal)" -ForegroundColor White
-Write-Host "    -> Color...   (Convert to CMYK | Convert to RGB modal)" -ForegroundColor White
-Write-Host "  (Restart CorelDRAW to see updated menu items; modern WPF modals enabled)`n" -ForegroundColor Gray
+Write-Host "    -> Curves  (Current Page | All Pages | Selected Objects modal)" -ForegroundColor White
+Write-Host "    -> Export  (Print CMYK PDF | ID Card modal)" -ForegroundColor White
+Write-Host "    -> Color   (Convert to CMYK | Convert to RGB modal)" -ForegroundColor White
+Write-Host "    -> IDCard  (Right-side native Docker drawer)" -ForegroundColor White
+Write-Host "    -> Hindi   (Right-side native Docker drawer)" -ForegroundColor White
+Write-Host "  (Restart CorelDRAW to load updated workspace Dockers & menus)`n" -ForegroundColor Gray

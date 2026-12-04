@@ -12,15 +12,24 @@ public static class CorelMenuIntegration
     public const string DockerClassName = CorelWorkspacePatcher.DockerClassName;
     public const string DockerHostedItemGuid = CorelWorkspacePatcher.DockerHostedItemGuid;
 
+    public const string HindiDockerGuid = CorelWorkspacePatcher.HindiDockerGuid;
+    public const string HindiDockerClassName = CorelWorkspacePatcher.HindiDockerClassName;
+    public const string HindiDockerHostedItemGuid = CorelWorkspacePatcher.HindiDockerHostedItemGuid;
+
+    public const string IdCardDockerGuid = CorelWorkspacePatcher.IdCardDockerGuid;
+    public const string IdCardDockerClassName = CorelWorkspacePatcher.IdCardDockerClassName;
+    public const string IdCardDockerHostedItemGuid = CorelWorkspacePatcher.IdCardDockerHostedItemGuid;
+
     public const string MenuBarGuid = CorelWorkspacePatcher.MenuBarGuid;
     public const string CorelMateMenuFlyoutGuid = CorelWorkspacePatcher.CorelMateMenuFlyoutGuid;
     public const string CorelMateCommandBarGuid = CorelWorkspacePatcher.CorelMateCommandBarGuid;
 
-    // Direct Modal Tool Commands (4 clean text-only items under CorelMate)
+    // Direct Single-Word Menu & Native Docker Commands under CorelMate
     public const string CmdCurvesModalGuid          = CorelWorkspacePatcher.CmdCurvesModalGuid;
     public const string CmdExportModalGuid          = CorelWorkspacePatcher.CmdExportModalGuid;
     public const string CmdColorModalGuid           = CorelWorkspacePatcher.CmdColorModalGuid;
     public const string CmdHindiConverterModalGuid  = CorelWorkspacePatcher.CmdHindiConverterModalGuid;
+    public const string CmdIdCardDockerGuid         = CorelWorkspacePatcher.CmdIdCardDockerGuid;
 
     // Legacy Feature 1: Curves
     public const string FlyoutCurvesGuid        = CorelWorkspacePatcher.FlyoutCurvesGuid;
@@ -91,23 +100,26 @@ public static class CorelMenuIntegration
         <itemData guid=""a63f9c4c-4e91-menu-9ac9-3a15c783d5d7"" flyoutBarRef=""a63f9c4c-cbef-4276-b686-adb4f77c80d6"" type=""flyout"" noBmpOnMenu=""true"" userCaption=""CorelMate"" userToolTip=""CorelMate Productivity Suite"" userCreated=""true""/>
       </xsl:if>
 
-      <!-- 3 Direct Modal Tool Items (text-only) -->
+      <!-- Single-word text-only menu commands + native Docker toggles -->
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mcurv-3a15c783d5e1'])"">
-        <itemData guid=""a63f9c4c-cmd-mcurv-3a15c783d5e1"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenCurvesModal"" noBmpOnMenu=""true"" userCaption=""Curves..."" userToolTip=""Convert text to curves (Current Page, All Pages, or Selection)""/>
+        <itemData guid=""a63f9c4c-cmd-mcurv-3a15c783d5e1"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenCurvesModal"" noBmpOnMenu=""true"" userCaption=""Curves"" userToolTip=""Convert text to curves (Page, All Pages, or Selection)""/>
       </xsl:if>
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mexpo-3a15c783d5e2'])"">
-        <itemData guid=""a63f9c4c-cmd-mexpo-3a15c783d5e2"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenExportModal"" noBmpOnMenu=""true"" userCaption=""Export..."" userToolTip=""Export ID Card template (JSON + PDF) or print-ready CMYK PDF""/>
+        <itemData guid=""a63f9c4c-cmd-mexpo-3a15c783d5e2"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenExportModal"" noBmpOnMenu=""true"" userCaption=""Export"" userToolTip=""Export print-ready CMYK PDF or ID Card template""/>
       </xsl:if>
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mcolr-3a15c783d5e3'])"">
-        <itemData guid=""a63f9c4c-cmd-mcolr-3a15c783d5e3"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenColorModal"" noBmpOnMenu=""true"" userCaption=""Color..."" userToolTip=""Convert vector colors and bitmaps to CMYK or RGB""/>
+        <itemData guid=""a63f9c4c-cmd-mcolr-3a15c783d5e3"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenColorModal"" noBmpOnMenu=""true"" userCaption=""Color"" userToolTip=""Convert vector colors and bitmaps to CMYK or RGB""/>
+      </xsl:if>
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-midcd-3a15c783d5e5'])"">
+        <itemData guid=""a63f9c4c-cmd-midcd-3a15c783d5e5"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleIdCardDocker"" noBmpOnMenu=""true"" userCaption=""IDCard"" userToolTip=""Toggle ID Card Template Export Docker""/>
       </xsl:if>
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
-        <itemData guid=""a63f9c4c-cmd-mhind-3a15c783d5e4"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenHindiConverterModal"" noBmpOnMenu=""true"" userCaption=""Hindi Text Converter..."" userToolTip=""Convert Hindi text between Kruti Dev, DevLys, Shree Dev, Shree Lipi, Chanakya, Abbasi, and Unicode""/>
+        <itemData guid=""a63f9c4c-cmd-mhind-3a15c783d5e4"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleHindiDocker"" noBmpOnMenu=""true"" userCaption=""Hindi"" userToolTip=""Toggle Hindi Text Converter Docker""/>
       </xsl:if>
     </xsl:copy>
   </xsl:template>
 
-  <!-- Append CommandBar for CorelMate with 4 direct modal items -->
+  <!-- Append CommandBar for CorelMate with 5 single-word items -->
   <xsl:template match=""uiConfig/commandBars"">
     <xsl:copy>
       <xsl:apply-templates select=""node()|@*""/>
@@ -118,6 +130,7 @@ public static class CorelMenuIntegration
             <item guidRef=""a63f9c4c-cmd-mcurv-3a15c783d5e1""/>
             <item guidRef=""a63f9c4c-cmd-mexpo-3a15c783d5e2""/>
             <item guidRef=""a63f9c4c-cmd-mcolr-3a15c783d5e3""/>
+            <item guidRef=""a63f9c4c-cmd-midcd-3a15c783d5e5""/>
             <item guidRef=""a63f9c4c-cmd-mhind-3a15c783d5e4""/>
           </menu>
         </commandBarData>

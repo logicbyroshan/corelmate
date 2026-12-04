@@ -16,6 +16,17 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 13) - Native CorelDRAW Right-Side Dockers (Hindi & IDCard) & Single-Word Menus
+
+- **Native Right-Side WPF Dockers (`CorelMate.UI`)**:
+  - Added **`HindiDockerPanel`** (`CorelMate.UI.HindiDockerPanel`, caption `Hindi`, GUID `{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E4}`): Converts selected CorelDRAW text objects or typed/pasted text live across the 5 verified Hindi systems (`Unicode Hindi (Devanagari)`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) with font installation check, target-font preview toggle, formatting preservation, atomic CommandGroup Undo, and clipboard support.
+  - Added **`IdCardDockerPanel`** (`CorelMate.UI.IdCardDockerPanel`, caption `IDCard`, GUID `{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E5}`): Scans the active document/page for template text fields (click a field to select in CorelDRAW, inline field rename, All-Pages option), lets users choose the export folder, and exports `*_Template.pdf` + `*_Fields.json`.
+  - Added **`CorelDockerTheme.xaml`** matching CorelDRAW 2026's native right-side Light Docker styling (`#F3F3F3` surface, compact `23px` controls, `2px` corners, `#0066CC` accent) and **`CorelDrawDockerBridge.cs`** safe late-bound COM integration.
+- **Single-Word Navbar Menu & Right-Tray Integration (`CorelWorkspacePatcher`, `CorelMenuIntegration`, `CorelMate.bas`)**:
+  - Updated the `CorelMate` navbar menu (before `Help`) to clean single-word text-only entries: `Curves`, `Export`, `Color`, `IDCard`, and `Hindi`.
+  - Registered `Hindi` and `IDCard` in `_default.cdws` (`<dockers>`, `wpfhost`, `*Docker(...)` toggle items, `Window` menu, and `RightDockTrayGuid`) and removed the superseded combined `{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}` Docker.
+  - Updated `Install-Dev.ps1` and `Install-CorelMate.ps1` to deploy `CorelMate.UI.dll` and all runtime dependencies into `Draw\Addons\CorelMate\` and updated `CorelMate.bas` with `ToggleHindiDocker` / `ToggleIdCardDocker`.
+
 ## CorelMate 1.18.1 (Update 12) - Focused 5-System Hindi Converter & Deep Glyph Verification
 
 - **Focused 5-Format Architecture (`EncodingRegistry.CreateDefault`)**:

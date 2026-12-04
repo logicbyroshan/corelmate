@@ -8,8 +8,13 @@ Option Explicit
 ' 3. Color:  Convert to CMYK, Convert to RGB
 ' =========================================================================
 
+Private Const HINDI_DOCKER_GUID As String = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E4}"
+Private Const HINDI_DOCKER_CLASS As String = "CorelMate.UI.HindiDockerPanel"
+Private Const IDCARD_DOCKER_GUID As String = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E5}"
+Private Const IDCARD_DOCKER_CLASS As String = "CorelMate.UI.IdCardDockerPanel"
+
 ' -------------------------------------------------------------------------
-' MODERN MODAL ENTRYPOINTS (Bound to CorelMate Navbar Menu)
+' MODERN MODAL & DOCKER ENTRYPOINTS (Bound to CorelMate Navbar Menu)
 ' -------------------------------------------------------------------------
 Public Sub OpenCurvesModal()
     If ActiveDocument Is Nothing Then
@@ -86,19 +91,57 @@ Public Sub OpenColorModal()
     End Select
 End Sub
 
+Public Sub ToggleHindiDocker()
+    ToggleNativeDocker HINDI_DOCKER_GUID, HINDI_DOCKER_CLASS, "Hindi"
+End Sub
+
+Public Sub ToggleIdCardDocker()
+    ToggleNativeDocker IDCARD_DOCKER_GUID, IDCARD_DOCKER_CLASS, "IDCard"
+End Sub
+
 Public Sub OpenHindiConverterModal()
+    Dim uiPath As String
+    uiPath = FindAddonFile("CorelMate.UI.dll")
+    If Len(uiPath) > 0 Then
+        ToggleNativeDocker HINDI_DOCKER_GUID, HINDI_DOCKER_CLASS, "Hindi"
+        Exit Sub
+    End If
+
     Dim exePath As String
     exePath = FindDialogsExe()
     If Len(exePath) = 0 Then
-        MsgBox "CorelMate Hindi Text Converter UI host (CorelMate.Dialogs.exe) was not found. Please re-run the CorelMate installer.", vbExclamation, "CorelMate Hindi Text Converter"
+        MsgBox "CorelMate Hindi Text Converter Docker (CorelMate.UI.dll) was not found. Please re-run the CorelMate installer.", vbExclamation, "CorelMate Hindi"
         Exit Sub
     End If
 
     Dim shellObj As Object, cmd As String
     Set shellObj = CreateObject("WScript.Shell")
-    ' Launch modeless (WaitOnReturn = False) attached to CorelDRAW window so users can select text objects interactively
     cmd = """" & exePath & """ --mode hindi --owner " & GetOwnerHwndString()
     shellObj.Run cmd, 1, False
+End Sub
+
+Private Sub ToggleNativeDocker(dockerGuid As String, className As String, dockerTitle As String)
+    On Error GoTo Docker_Toggle_Err
+    If FrameWork.IsDockerVisible(dockerGuid) Then
+        FrameWork.HideDocker dockerGuid
+        Exit Sub
+    End If
+
+    On Error Resume Next
+    FrameWork.ShowDocker dockerGuid
+    If Err.Number <> 0 Or Not FrameWork.IsDockerVisible(dockerGuid) Then
+        Err.Clear
+        Dim uiPath As String
+        uiPath = FindAddonFile("CorelMate.UI.dll")
+        If Len(uiPath) > 0 Then
+            FrameWork.AddDocker dockerGuid, className, uiPath
+            FrameWork.ShowDocker dockerGuid
+        End If
+    End If
+    Exit Sub
+
+Docker_Toggle_Err:
+    MsgBox "Could not open CorelMate " & dockerTitle & " Docker: " & Err.Description, vbExclamation, "CorelMate"
 End Sub
 
 ' -------------------------------------------------------------------------
@@ -670,6 +713,10 @@ Private Sub ShowResultModal(status As String, title As String, subtitle As Strin
 End Sub
 
 Private Function FindDialogsExe() As String
+    FindDialogsExe = FindAddonFile("CorelMate.Dialogs.exe")
+End Function
+
+Private Function FindAddonFile(fileName As String) As String
     Dim fso As Object, candidate As String, baseDir As String
     Set fso = CreateObject("Scripting.FileSystemObject")
 
@@ -677,31 +724,31 @@ Private Function FindDialogsExe() As String
     baseDir = Application.UserDataPath
     If Len(baseDir) > 0 Then
         If Right$(baseDir, 1) <> "\" Then baseDir = baseDir & "\"
-        candidate = baseDir & "Addons\CorelMate\CorelMate.Dialogs.exe"
-        If fso.FileExists(candidate) Then FindDialogsExe = candidate: Exit Function
-        candidate = baseDir & "GMS\CorelMate.Dialogs.exe"
-        If fso.FileExists(candidate) Then FindDialogsExe = candidate: Exit Function
+        candidate = baseDir & "Addons\CorelMate\" & fileName
+        If fso.FileExists(candidate) Then FindAddonFile = candidate: Exit Function
+        candidate = baseDir & "GMS\" & fileName
+        If fso.FileExists(candidate) Then FindAddonFile = candidate: Exit Function
     End If
 
     baseDir = Application.GMSManager.UserGMSPath
     If Len(baseDir) > 0 Then
         If Right$(baseDir, 1) <> "\" Then baseDir = baseDir & "\"
-        candidate = baseDir & "CorelMate.Dialogs.exe"
-        If fso.FileExists(candidate) Then FindDialogsExe = candidate: Exit Function
+        candidate = baseDir & fileName
+        If fso.FileExists(candidate) Then FindAddonFile = candidate: Exit Function
     End If
 
     baseDir = Application.Path
     If Len(baseDir) > 0 Then
         If Right$(baseDir, 1) <> "\" Then baseDir = baseDir & "\"
-        candidate = baseDir & "Addons\CorelMate\CorelMate.Dialogs.exe"
-        If fso.FileExists(candidate) Then FindDialogsExe = candidate: Exit Function
+        candidate = baseDir & "Addons\CorelMate\" & fileName
+        If fso.FileExists(candidate) Then FindAddonFile = candidate: Exit Function
     End If
 
-    candidate = Environ$("LOCALAPPDATA") & "\CorelMate\CorelMate.Dialogs.exe"
-    If fso.FileExists(candidate) Then FindDialogsExe = candidate: Exit Function
+    candidate = Environ$("LOCALAPPDATA") & "\CorelMate\" & fileName
+    If fso.FileExists(candidate) Then FindAddonFile = candidate: Exit Function
     On Error GoTo 0
 
-    FindDialogsExe = ""
+    FindAddonFile = ""
 End Function
 
 Private Function GetOwnerHwndString() As String
