@@ -16,6 +16,13 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 21) - `/v1/systemone` Decision AI Refiner (Kev / H2O-Lightning / Jev)
+
+- **`/v1/systemone` Decision Model Support (`SystemOneSchema`, `IDecisionModelProvider`, `SystemOneHttpClient`, `docs/SYSTEMONE_AI.md`)**:
+  - Added pure System One request builder & calibrated-confidence parser (`CorelMate.Core`) and HTTP client (`CorelMate.UI` / `CorelMate.AI`) compatible with open-weights decision models (`kev-0.8b`, `h2o-lightning-4b`, `kev-4b`, `pplx-decider-v1.2`) and `jev-latest` exposing `/v1/systemone`.
+  - Added compact **`AI Decide`** button + expandable Model/URL/Key configuration in `IdCardDockerPanel`, enabling real-sample text cards (without `XXXX` placeholders) and tricky photo/header layouts to be classified cleanly on explicit click before pre-export confirmation.
+  - Updated `Install-Dev.ps1` lock warnings to display blocking `CorelDRW.exe` PIDs when assemblies in `Draw\Addons\CorelMate` are in use.
+
 ## CorelMate 1.18.1 (Update 20) - Fix CorelDRAW Document Unit Conversion & Grouped Photo Detection
 
 - **Fixed CorelDRAW Unit Conversion (`CorelDrawDockerBridge.ToMillimeters`)**:

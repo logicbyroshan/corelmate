@@ -37,6 +37,7 @@ public partial class IdCardDockerPanel : UserControl
         InitializeComponent();
         OutputFolderTextBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         LoadPrintFlowEndpointSetting();
+        LoadSystemOneConfigSetting();
         Loaded += (_, _) => RefreshDocumentState(preserveCustomFolder: false, clearOverrides: false);
     }
 
@@ -272,6 +273,126 @@ public partial class IdCardDockerPanel : UserControl
         UpdateDetectionSummary(_currentSnapshot.Plan);
         BindMappingRows();
         SetStatus("success", $"Updated '{item.Placeholder}' ({item.RoleBadge}).");
+    }
+
+    private async void AiDecideButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isSendingApi) return;
+
+        RefreshDocumentState(preserveCustomFolder: true, clearOverrides: false);
+        if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
+        {
+            SetStatus("warning", "Open a CorelDRAW page first before running AI Decide.");
+            return;
+        }
+
+        var cfg = ReadCurrentSystemOneConfig();
+        SaveSystemOneConfigSetting(cfg);
+
+        _isSendingApi = true;
+        AiDecideButton.IsEnabled = false;
+        ExportButton.IsEnabled = false;
+        SetStatus("normal", $"Asking {cfg.ModelName} (/v1/systemone) to classify page #{_currentSnapshot.Plan.PageIndex}...");
+
+        try
+        {
+            var aiResult = await SystemOneHttpClient.DecideAndApplyAsync(
+                cfg,
+                _currentSnapshot.AnalysisInput,
+                _currentSnapshot.Plan,
+                CancellationToken.None);
+
+            if (aiResult.Success)
+            {
+                // Persist refined decisions as active overrides so Confirm & Generate uses them cleanly.
+                foreach (var item in _currentSnapshot.Plan.AllItems)
+                {
+                    var key = $"{_currentSnapshot.Plan.PageIndex}:{item.ShapeStaticId}:{item.InlineLineStart}";
+                    _userOverrides[key] = (item.Role, item.Placeholder, item.Key, item.Label);
+                }
+
+                UpdateDetectionSummary(_currentSnapshot.Plan);
+                BindMappingRows();
+                SetStatus("success", aiResult.Message);
+            }
+            else
+            {
+                SetStatus("warning", aiResult.Message);
+            }
+        }
+        catch (Exception ex)
+        {
+            SetStatus("error", $"AI Decide failed: {ex.Message}");
+        }
+        finally
+        {
+            _isSendingApi = false;
+            AiDecideButton.IsEnabled = true;
+            ExportButton.IsEnabled = true;
+        }
+    }
+
+    private void SystemOneConfigChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        SaveSystemOneConfigSetting(ReadCurrentSystemOneConfig());
+    }
+
+    private SystemOneConfig ReadCurrentSystemOneConfig() => new()
+    {
+        EndpointUrl = string.IsNullOrWhiteSpace(SystemOneEndpointTextBox.Text)
+            ? SystemOneConfig.DefaultEndpointUrl
+            : SystemOneEndpointTextBox.Text.Trim(),
+        ModelName = string.IsNullOrWhiteSpace(SystemOneModelComboBox.Text)
+            ? SystemOneConfig.DefaultModel
+            : SystemOneModelComboBox.Text.Trim(),
+        ApiKey = (SystemOneApiKeyBox.Password ?? string.Empty).Trim()
+    };
+
+    private void LoadSystemOneConfigSetting()
+    {
+        SystemOneEndpointTextBox.Text = SystemOneConfig.DefaultEndpointUrl;
+        SystemOneModelComboBox.Text = SystemOneConfig.DefaultModel;
+
+        try
+        {
+            var path = GetSystemOneSettingPath();
+            if (!File.Exists(path)) return;
+            foreach (var rawLine in File.ReadAllLines(path, Encoding.UTF8))
+            {
+                var sep = rawLine.IndexOf('=');
+                if (sep <= 0) continue;
+                var k = rawLine.Substring(0, sep).Trim();
+                var v = rawLine.Substring(sep + 1).Trim();
+                if (k == "url" && !string.IsNullOrEmpty(v)) SystemOneEndpointTextBox.Text = v;
+                else if (k == "model" && !string.IsNullOrEmpty(v)) SystemOneModelComboBox.Text = v;
+                else if (k == "key" && !string.IsNullOrEmpty(v)) SystemOneApiKeyBox.Password = v;
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private static void SaveSystemOneConfigSetting(SystemOneConfig cfg)
+    {
+        try
+        {
+            var path = GetSystemOneSettingPath();
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir!);
+            var content = $"url={cfg.EndpointUrl}\nmodel={cfg.ModelName}\nkey={cfg.ApiKey}\n";
+            File.WriteAllText(path, content, new UTF8Encoding(false));
+        }
+        catch
+        {
+        }
+    }
+
+    private static string GetSystemOneSettingPath()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(localAppData, "CorelMate", "systemone_config.txt");
     }
 
     private void BrowseFolderButton_Click(object sender, RoutedEventArgs e)

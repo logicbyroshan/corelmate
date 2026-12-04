@@ -552,6 +552,46 @@ try
 	{
 		throw new InvalidOperationException("Grouped photo ancestor exclusion or STAFF banner guard failed.");
 	}
+
+	// 16. SystemOne (/v1/systemone) Decision Model Request Builder & Response Refinement Tests
+	var realTextCardInput = new IdCardPageAnalysisInput
+	{
+		DocumentName = "RealSampleCard",
+		PageIndex = 1,
+		PageWidthMm = 54.0,
+		PageHeightMm = 86.0
+	};
+	realTextCardInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 301, ShapeType = "rectangle", XMm = 17, YMm = 23, WidthMm = 20, HeightMm = 24, HasOutline = true });
+	realTextCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 310, Text = "Sunrise Public School", XMm = 6, YMm = 8, WidthMm = 42, HeightMm = 8, SizePt = 14 });
+	realTextCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 311, Text = "Rohan Verma", XMm = 8, YMm = 49, WidthMm = 38, HeightMm = 4, SizePt = 11 });
+	realTextCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 312, Text = "Senior Teacher", XMm = 10, YMm = 54, WidthMm = 34, HeightMm = 3.5, SizePt = 9 });
+
+	var initialRealPlan = IdCardTemplateAnalyzer.AnalyzePage(realTextCardInput);
+	var sysOneReqJson = SystemOneSchema.BuildRequestJson(realTextCardInput, initialRealPlan, "kev-0.8b");
+	if (!sysOneReqJson.Contains("\"model\": \"kev-0.8b\"") || !sysOneReqJson.Contains("\"role_311\"") || !sysOneReqJson.Contains("\"tag_311\""))
+	{
+		throw new InvalidOperationException("SystemOne request JSON construction failed.");
+	}
+
+	var mockSysOneResponse = @"{
+		""answers"": {
+			""is_id_card"": { ""choice"": ""true"", ""probability"": 0.96 },
+			""photo_frame_id"": { ""choice"": ""id_301"", ""probability"": 0.94 },
+			""role_310"": { ""choice"": ""static_header_or_footer"", ""probability"": 0.98 },
+			""role_311"": { ""choice"": ""dynamic_value"", ""probability"": 0.93 },
+			""tag_311"": { ""choice"": ""name"", ""probability"": 0.91 },
+			""role_312"": { ""choice"": ""dynamic_value"", ""probability"": 0.89 },
+			""tag_312"": { ""choice"": ""designation"", ""probability"": 0.88 }
+		}
+	}";
+	var parsedDecisions = SystemOneSchema.ParseResponseDecisions(mockSysOneResponse);
+	var aiUpdated = SystemOneSchema.ApplyDecisionsToPlan(realTextCardInput, initialRealPlan, parsedDecisions);
+	if (aiUpdated < 2 || initialRealPlan.DynamicFields.Count != 2 ||
+		!initialRealPlan.DynamicFields.Exists(f => f.Placeholder == "<<Name>>" && f.ShapeStaticId == 311) ||
+		!initialRealPlan.DynamicFields.Exists(f => f.Placeholder == "<<Designation>>" && f.ShapeStaticId == 312))
+	{
+		throw new InvalidOperationException("SystemOne decision application failed to promote real sample text fields.");
+	}
 }
 finally
 {

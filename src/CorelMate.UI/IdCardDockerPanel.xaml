@@ -157,6 +157,78 @@
                 Style="{StaticResource DockerSecondaryButtonStyle}" />
       </Grid>
 
+      <!-- System One Decision AI Refiner (Kev / H2O-Lightning / Jev / pplx-decider) -->
+      <Grid Margin="0,7,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0"
+                   Text="AI Decision (/v1/systemone)"
+                   Style="{StaticResource DockerFieldLabelStyle}"
+                   FontWeight="SemiBold" />
+        <Button x:Name="AiDecideButton"
+                Grid.Column="2"
+                Content="AI Decide"
+                Click="AiDecideButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Evaluate ID card fields, photo frame, and real-text values via Kev/Jev/H2O-Lightning /v1/systemone endpoint" />
+      </Grid>
+
+      <Expander Header="Model &amp; Endpoint Settings"
+                FontSize="10.5"
+                Foreground="{StaticResource CorelDockerTextSecondary}"
+                Margin="0,3,0,0">
+        <StackPanel Margin="0,4,0,0">
+          <Grid Margin="0,0,0,3">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="42" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="URL" Style="{StaticResource DockerFieldLabelStyle}" />
+            <TextBox x:Name="SystemOneEndpointTextBox"
+                     Grid.Column="1"
+                     LostFocus="SystemOneConfigChanged"
+                     Style="{StaticResource DockerCompactTextBoxStyle}"
+                     ToolTip="Local or hosted /v1/systemone endpoint (e.g. http://localhost:8000/v1/systemone)" />
+          </Grid>
+          <Grid Margin="0,0,0,3">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="42" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Model" Style="{StaticResource DockerFieldLabelStyle}" />
+            <ComboBox x:Name="SystemOneModelComboBox"
+                      Grid.Column="1"
+                      IsEditable="True"
+                      SelectionChanged="SystemOneConfigChanged"
+                      LostFocus="SystemOneConfigChanged"
+                      Style="{StaticResource DockerComboBoxStyle}">
+              <ComboBoxItem Content="kev-0.8b" IsSelected="True" />
+              <ComboBoxItem Content="h2o-lightning-4b" />
+              <ComboBoxItem Content="kev-4b" />
+              <ComboBoxItem Content="jev-latest" />
+              <ComboBoxItem Content="pplx-decider-v1.2" />
+            </ComboBox>
+          </Grid>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="42" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Key" Style="{StaticResource DockerFieldLabelStyle}" />
+            <PasswordBox x:Name="SystemOneApiKeyBox"
+                         Grid.Column="1"
+                         Height="23"
+                         FontSize="11"
+                         Padding="4,2"
+                         LostFocus="SystemOneConfigChanged"
+                         ToolTip="Optional Bearer API key (leave empty for local Kev / H2O-Lightning)" />
+          </Grid>
+        </StackPanel>
+      </Expander>
+
       <Border Style="{StaticResource DockerDividerStyle}" />
 
       <!-- Template Generation Options -->
