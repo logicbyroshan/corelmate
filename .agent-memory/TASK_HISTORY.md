@@ -619,3 +619,22 @@ What changed:
 Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests`, STA WPF instantiation smoke check for `IdCardDockerPanel` 2-step UI, and local deployment via `scripts\Install-Dev.ps1`.
 
 Follow-up: Merge through GitHub PR workflow to `main`.
+
+
+## 2026-12-05: Interactive Ask-User Missing Field Resolver, Step 1 Presets & Direct Canvas Field Insertion
+
+Task: Ensure designers can populate/customize expected fields manually in Step 1 when needed, and in Step 2 actively ask the designer how to resolve any missing field (`Link Selection`, `+ Add on Card`, or `Not Needed`).
+
+Reason: User requested that if ProPanel fields are missing or offline, CorelMate should prompt the designer directly so they can request/add fields manually on the card rather than hitting a passive disabled state.
+
+Files/areas affected: `src/CorelMate.Core/ProPanelModels.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+- Added `ProPanelSchemaHelper.CreateCommonPresets()` and Step 1 `Presets` button alongside `Fetch` and `+ Add`.
+- Added `CorelDrawDockerBridge.FromMillimeters` and `CreateMissingFieldOnActivePage(...)` using `Layer.CreateRectangle` / `Layer.CreateArtisticText` wrapped in `doc.BeginCommandGroup(...)`.
+- Added `MissingFieldAskPanel` in `IdCardDockerPanel` with `Link Selection`, `+ Add on Card`, and `Not Needed`, plus an interactive cross-check prompt when `Generate Template` is clicked with missing fields.
+- Added Test 23 in `tests/CorelMate.Tests/Program.cs`.
+
+Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests`, STA WPF smoke check verifying `MissingFieldAskPanel` / `LoadPresetsButton`, and local deployment via `scripts\Install-Dev.ps1`.
+
+Follow-up: Merge through GitHub PR workflow to `main`.

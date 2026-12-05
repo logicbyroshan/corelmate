@@ -383,4 +383,31 @@ public static class ProPanelSchemaHelper
         => string.IsNullOrEmpty(raw)
             ? string.Empty
             : raw.Replace("\\\"", "\"").Replace("\\\\", "\\").Replace("\\/", "/");
+
+    /// <summary>
+    /// Returns a clean starter checklist of common ID Card fields when ProPanel is offline
+    /// or when the designer wants to pick/uncheck standard fields manually.
+    /// </summary>
+    public static List<ProPanelExpectedField> CreateCommonPresets()
+    {
+        var names = new[]
+        {
+            "Photo",
+            "Student Name",
+            "Designation",
+            "Class & Section",
+            "Father Name",
+            "DOB",
+            "Blood Group",
+            "Phone No",
+            "Address"
+        };
+
+        var result = new List<ProPanelExpectedField>(names.Length);
+        foreach (var n in names)
+        {
+            result.Add(CreateExpectedField(n, explicitTag: null, isChecked: true));
+        }
+        return result;
+    }
 }

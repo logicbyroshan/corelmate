@@ -16,6 +16,13 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 30) - Ask-User Cross-Check Resolver, Manual Presets & Direct Canvas Field Insertion
+
+- **Step 1 Offline Presets (`ProPanelSchemaHelper.CreateCommonPresets`, `LoadPresetsButton`)**:
+  - Added a 1-click **`Presets`** loader in Step 1 so designers can populate and customize standard ID card fields manually even without an active ProPanel server, alongside client API fetch and `+ Add`.
+- **Step 2 Interactive Ask-User Cross-Check Panel (`MissingFieldAskPanel`, `CorelDrawDockerBridge.CreateMissingFieldOnActivePage`)**:
+  - When checked ProPanel fields are missing on the active card, clicking a missing `⚠ @Tag` chip or clicking **`Generate Template`** asks the designer directly via an inline resolver offering **`Link Selection`** (maps selected CorelDRAW object immediately to `@Tag`), **`+ Add on Card`** (creates a clean artistic text placeholder or Photo rectangle directly onto the CorelDRAW page using CommandGroup undo safety), or **`Not Needed`** (unchecks from requirements).
+
 ## CorelMate 1.18.1 (Update 29) - ProPanel Expected Fields Checklist, Target-Guided Scanning & Strict Cross-Check
 
 - **ProPanel API Fetch & Checklist (`ProPanelModels`, `ProPanelApiClient`, `docs/PROPANEL_API.md`)**:

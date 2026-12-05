@@ -77,29 +77,40 @@
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="4" />
+                <ColumnDefinition Width="3" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="3" />
                 <ColumnDefinition Width="Auto" />
               </Grid.ColumnDefinitions>
               <TextBlock x:Name="ProPanelCountText"
                          Grid.Column="0"
-                         Text="Expected Fields (0/0)"
+                         Text="Fields (0/0)"
                          FontSize="10.5"
                          FontWeight="SemiBold"
                          Foreground="{StaticResource CorelDockerTextSecondary}"
                          VerticalAlignment="Center" />
-              <Button x:Name="ProPanelSelectAllButton"
+              <Button x:Name="LoadPresetsButton"
                       Grid.Column="1"
+                      Content="Presets"
+                      Height="19"
+                      Padding="5,0"
+                      FontSize="10"
+                      Click="LoadPresetsButton_Click"
+                      Style="{StaticResource DockerSecondaryButtonStyle}"
+                      ToolTip="Load common ID card fields manually" />
+              <Button x:Name="ProPanelSelectAllButton"
+                      Grid.Column="3"
                       Content="All"
                       Height="19"
-                      Padding="6,0"
+                      Padding="5,0"
                       FontSize="10"
                       Click="ProPanelSelectAllButton_Click"
                       Style="{StaticResource DockerSecondaryButtonStyle}" />
               <Button x:Name="ProPanelSelectNoneButton"
-                      Grid.Column="3"
+                      Grid.Column="5"
                       Content="None"
                       Height="19"
-                      Padding="6,0"
+                      Padding="5,0"
                       FontSize="10"
                       Click="ProPanelSelectNoneButton_Click"
                       Style="{StaticResource DockerSecondaryButtonStyle}" />
@@ -249,6 +260,66 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
+
+            <!-- Interactive Ask-User Panel when any ProPanel field is still missing on card -->
+            <Border x:Name="MissingFieldAskPanel"
+                    Visibility="Collapsed"
+                    Background="{StaticResource CorelDockerSurfaceAlt}"
+                    BorderBrush="{StaticResource CorelDockerBorder}"
+                    BorderThickness="1"
+                    CornerRadius="2"
+                    Padding="6,5"
+                    Margin="0,5,0,0">
+              <StackPanel>
+                <TextBlock x:Name="MissingResolveTitleText"
+                           Text="Missing field: @Phone"
+                           FontSize="10.5"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource CorelDockerTextPrimary}"
+                           TextWrapping="Wrap" />
+                <TextBlock Text="Select its object in CorelDRAW &amp; click Link, or insert it directly on the card:"
+                           FontSize="10"
+                           Foreground="{StaticResource CorelDockerTextMuted}"
+                           TextWrapping="Wrap"
+                           Margin="0,1,0,4" />
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <Button x:Name="LinkSelectedToMissingButton"
+                          Grid.Column="0"
+                          Content="Link Selection"
+                          Height="21"
+                          Padding="4,0"
+                          FontSize="10"
+                          Click="LinkSelectedToMissingButton_Click"
+                          Style="{StaticResource DockerPrimaryButtonStyle}"
+                          ToolTip="Map currently selected CorelDRAW shape to this missing field" />
+                  <Button x:Name="InsertMissingOnCardButton"
+                          Grid.Column="2"
+                          Content="+ Add on Card"
+                          Height="21"
+                          Padding="4,0"
+                          FontSize="10"
+                          Click="InsertMissingOnCardButton_Click"
+                          Style="{StaticResource DockerSecondaryButtonStyle}"
+                          ToolTip="Create this missing field directly onto the active CorelDRAW card" />
+                  <Button x:Name="SkipMissingFieldButton"
+                          Grid.Column="4"
+                          Content="Not Needed"
+                          Height="21"
+                          Padding="5,0"
+                          FontSize="10"
+                          Click="SkipMissingFieldButton_Click"
+                          Style="{StaticResource DockerSecondaryButtonStyle}"
+                          ToolTip="Uncheck this field if this card does not use it" />
+                </Grid>
+              </StackPanel>
+            </Border>
           </StackPanel>
         </Border>
 
