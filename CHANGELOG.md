@@ -16,6 +16,15 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 29) - ProPanel Expected Fields Checklist, Target-Guided Scanning & Strict Cross-Check
+
+- **ProPanel API Fetch & Checklist (`ProPanelModels`, `ProPanelApiClient`, `docs/PROPANEL_API.md`)**:
+  - Added configurable HTTP GET ProPanel client field fetcher (`http://localhost:5000/api/propanel/clients/{id}/fields` stored in `%LOCALAPPDATA%\CorelMate\propanel_config.txt` with optional Bearer Key in `Advanced`).
+  - Parses JSON field lists (string arrays, detailed field objects with `checked`/`required`/`tag`, and client names) into canonical `@Tag` items with checkboxes.
+- **Integrated 2-Step `IDCard` Docker Flow (`IdCardDockerPanel`)**:
+  - **Step 1**: Fetch ProPanel client fields (or add local fields), check/uncheck required items, and click **`Next → Find Checked Fields`** (or **`Skip (Auto-Detect All Fields)`**).
+  - **Step 2**: Scans CorelDRAW for **only** checked fields (`AnalyzePage(input, targetFields)`, `ApplyTargetFieldGuidance`, `SystemOneSchema.BuildRequestJson(..., targetFields)`), displays interactive green `✓` / red `⚠` cross-check chips, and strictly blocks **`Generate Template`** until every checked ProPanel field is matched.
+
 ## CorelMate 1.18.1 (Update 28) - Icon-Key Field Pairing & Centered No-Key Stack Priority
 
 - **Type 3 Icon-on-Left Field Detection (`IdCardTemplateAnalyzer.PromoteIconPairedValues`, `HasLeftFieldIcon`)**:

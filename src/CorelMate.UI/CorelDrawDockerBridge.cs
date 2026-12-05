@@ -360,6 +360,10 @@ internal static class CorelDrawDockerBridge
     }
 
     public static IdCardDocumentSnapshot InspectActiveDocumentForIdCard()
+        => InspectActiveDocumentForIdCard(null);
+
+    public static IdCardDocumentSnapshot InspectActiveDocumentForIdCard(
+        IReadOnlyList<ProPanelExpectedField>? targetFields)
     {
         var snapshot = new IdCardDocumentSnapshot();
         var app = TryConnectRunningCorelDraw();
@@ -399,7 +403,7 @@ internal static class CorelDrawDockerBridge
 
             var analysisInput = CollectPageAnalysisInput(doc, activePage, snapshot.BaseName, snapshot.ActivePageIndex);
             snapshot.AnalysisInput = analysisInput;
-            snapshot.Plan = IdCardTemplateAnalyzer.AnalyzePage(analysisInput);
+            snapshot.Plan = IdCardTemplateAnalyzer.AnalyzePage(analysisInput, targetFields);
 
             snapshot.StatusMessage = $"{snapshot.DocumentName} • {snapshot.PageWidthMm:0.#} × {snapshot.PageHeightMm:0.#} mm ({snapshot.Plan.Orientation})";
         }

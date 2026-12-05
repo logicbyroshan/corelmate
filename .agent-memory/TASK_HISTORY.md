@@ -600,3 +600,22 @@ What changed:
 Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests`, and local deployment via `scripts\Install-Dev.ps1`.
 
 Follow-up: Merge through GitHub PR workflow to `main`.
+
+
+## 2026-12-05: ProPanel Client Fields API, 2-Step Checklist, Target-Guided Scan & Strict Cross-Check
+
+Task: Connect `IDCard` Docker to ProPanel API to fetch a client's expected ID card fields in Step 1 (check/uncheck), scan the card for ONLY checked fields in Step 2, and enforce strict cross-checking so missing fields block template generation until resolved.
+
+Reason: Knowing the exact expected client fields ahead of time prevents missed/wrong guesses on complex cards and guarantees designers never export a partial template missing required client fields.
+
+Files/areas affected: `src/CorelMate.Core/ProPanelModels.cs`, `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.Core/SystemOneSchema.cs`, `src/CorelMate.UI/ProPanelApiClient.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/SystemOneHttpClient.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `docs/PROPANEL_API.md`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+- Added `ProPanelExpectedField`, `ProPanelClientProfile`, `ProPanelCrossCheckResult`, and `ProPanelSchemaHelper` (`TryBuildFetchUri`, `ParseClientFieldsResponse`, `EvaluateCrossCheck`) plus `ProPanelApiClient`.
+- Added target-guided `AnalyzePage(input, targetFields)` + `ApplyTargetFieldGuidance` (matching compatible targets like Phone/Mobile, rescuing missing targets via semantic rules, and demoting unchecked guesses) and `expectedFields` hints in `SystemOneSchema`.
+- Redesigned `IdCardDockerPanel` into an integrated 2-step flow: Step 1 Client ID Fetch + checkboxes + Next/Skip, Step 2 Cross-Check chip bar (`✓ @Tag` / `⚠ @Tag`), pre-filling first missing tag on `+ Add Field`, and strict `ExportButton` gating until all checked ProPanel fields match.
+- Documented endpoint contract in `docs/PROPANEL_API.md` and added Test 22 in `tests/CorelMate.Tests/Program.cs`.
+
+Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests`, STA WPF instantiation smoke check for `IdCardDockerPanel` 2-step UI, and local deployment via `scripts\Install-Dev.ps1`.
+
+Follow-up: Merge through GitHub PR workflow to `main`.
