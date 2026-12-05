@@ -16,6 +16,15 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 27) - Phone/Contact Detection Fixes, PowerClip Traversal & Known `@Tag` Preset Selector
+
+- **Fixed Missing Phone / Contact Numbers (`IdCardTemplateAnalyzer`, `CorelDrawDockerBridge`)**:
+  - Added distinct canonical keys and tags for `Phone` (`@Phone`), `Contact` (`@Contact`), `Mobile` (`@Mobile`), `WhatsApp` (`@WhatsApp`), `Emergency Contact` (`@EmergencyContact`), `Roll No` (`@RollNo`), `Admission No` (`@AdmissionNo`), `House` (`@House`), `Bus Route` (`@BusRoute`), and `Session` (`@Session`) so cards containing multiple numbers (e.g. `Phone No.` + `Contact No.` + `Mobile No.`) preserve every number instead of dropping duplicates.
+  - Raised bottom-band pairing cutoff (`maxY = 0.94 * PageHeightMm`), widened side-by-side search width (`36mm`), added inline `-` / `–` key-value parsing (`PH. NO. - 98765 43210`), expanded `IsPhoneMask` for `98765 43210` / `+91 98765 43210` / `0123456789` / `0755-2456789`, and promoted unkeyed card-body phone lines.
+  - Normalized CorelDRAW soft line breaks (`\v` / `\u0003`) in both `CorelDrawDockerBridge` and `IdCardTemplateAnalyzer`, and added recursive `PowerClip` traversal (`CollectAllPageShapesWithParentRecursive`, `FindShapeByStaticIdRecursive`) so text inside PowerClipped card containers is never missed.
+- **Standard Field Selector Dropdown (`IdCardDockerPanel`)**:
+  - Replaced the free-form `Tag` textbox with an editable `ComboBox` (`PlaceholderTagComboBox`) pre-populated with `IdCardTemplateAnalyzer.StandardTagOptions` so users can immediately see and pick any supported dynamic field tag or type a custom tag and hit `Enter`.
+
 ## CorelMate 1.18.1 (Update 26) - Enhanced ID Card Field Rules & Decision AI Schema (Stacked, Side-by-Side, Unkeyed Class/Designation/Name & Parent Variants)
 
 - **Expanded Field Key & Tag Normalization (`IdCardTemplateAnalyzer`)**:

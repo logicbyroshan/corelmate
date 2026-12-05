@@ -37,6 +37,7 @@ public partial class IdCardDockerPanel : UserControl
     public IdCardDockerPanel()
     {
         InitializeComponent();
+        PlaceholderTagComboBox.ItemsSource = IdCardTemplateAnalyzer.StandardTagOptions;
         OutputFolderTextBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         LoadPrintFlowEndpointSetting();
         LoadSystemOneConfigSetting();
@@ -80,7 +81,7 @@ public partial class IdCardDockerPanel : UserControl
                 snapshot.Plan.IsIdCardDetected
                     ? $"Page #{snapshot.Plan.PageIndex}: {dynCount} dynamic field(s)" +
                       (snapshot.Plan.PhotoSlot.Found ? " + Photo ready." : ".")
-                    : $"Low ID Card confidence ({snapshot.Plan.DetectionConfidence}%). Use + Add Sel or Update if needed.");
+                    : $"Low ID Card confidence ({snapshot.Plan.DetectionConfidence}%). Use + Add Field or Update if needed.");
         }
         else
         {
@@ -189,8 +190,9 @@ public partial class IdCardDockerPanel : UserControl
     {
         ItemRoleComboBox.SelectedIndex = -1;
         ItemRoleComboBox.IsEnabled = false;
-        PlaceholderTagTextBox.Text = string.Empty;
-        PlaceholderTagTextBox.IsEnabled = false;
+        PlaceholderTagComboBox.SelectedIndex = -1;
+        PlaceholderTagComboBox.Text = string.Empty;
+        PlaceholderTagComboBox.IsEnabled = false;
         UpdateMappingButton.IsEnabled = false;
     }
 
@@ -290,8 +292,11 @@ public partial class IdCardDockerPanel : UserControl
             if (matchRow != null)
             {
                 FieldsListBox.SelectedItem = matchRow;
-                PlaceholderTagTextBox.Focus();
-                PlaceholderTagTextBox.SelectAll();
+                PlaceholderTagComboBox.Focus();
+                if (PlaceholderTagComboBox.Template?.FindName("PART_EditableTextBox", PlaceholderTagComboBox) is TextBox editableTb)
+                {
+                    editableTb.SelectAll();
+                }
             }
         }
 
@@ -314,10 +319,10 @@ public partial class IdCardDockerPanel : UserControl
                 }
             }
 
-            PlaceholderTagTextBox.Text = string.IsNullOrWhiteSpace(item.Placeholder)
+            PlaceholderTagComboBox.Text = string.IsNullOrWhiteSpace(item.Placeholder)
                 ? IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel(item.OriginalText, out _, out _)
                 : item.Placeholder;
-            PlaceholderTagTextBox.IsEnabled = true;
+            PlaceholderTagComboBox.IsEnabled = true;
             UpdateMappingButton.IsEnabled = true;
 
             CorelDrawDockerBridge.SelectShapeOnActivePage(item.ShapeStaticId);
@@ -339,7 +344,7 @@ public partial class IdCardDockerPanel : UserControl
             item.Role = chosenRole;
         }
 
-        var rawTag = (PlaceholderTagTextBox.Text ?? string.Empty).Trim();
+        var rawTag = (PlaceholderTagComboBox.Text ?? string.Empty).Trim();
         if (!string.IsNullOrEmpty(rawTag))
         {
             var normalizedTag = IdCardTemplateAnalyzer.FormatTagToken(rawTag);
@@ -347,7 +352,7 @@ public partial class IdCardDockerPanel : UserControl
             var stripped = normalizedTag.TrimStart('@');
             item.Key = Regex.Replace(stripped, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant();
             if (string.IsNullOrWhiteSpace(item.Label)) item.Label = stripped;
-            PlaceholderTagTextBox.Text = normalizedTag;
+            PlaceholderTagComboBox.Text = normalizedTag;
         }
 
         var overrideKey = $"{_currentSnapshot.Plan.PageIndex}:{item.ShapeStaticId}:{item.InlineLineStart}";
@@ -359,7 +364,7 @@ public partial class IdCardDockerPanel : UserControl
         SetStatus("success", $"Updated '{item.Placeholder}' ({item.RoleBadge}).");
     }
 
-    private void PlaceholderTagTextBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    private void PlaceholderTagComboBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
         if (e.Key == System.Windows.Input.Key.Enter && UpdateMappingButton.IsEnabled)
         {

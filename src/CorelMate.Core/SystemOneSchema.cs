@@ -181,10 +181,10 @@ public static class SystemOneSchema
             questionChunks.Add(
                 $"    \"role_{idStr}\": {{\n" +
                 $"      \"type\": \"choice\",\n" +
-                $"      \"instructions\": \"Classify text shape id={idStr} ('{preview}' at y={t.YMm:0.#}mm, {t.SizePt:0.#}pt) on this ID card. Layout modes: stacked (key above value), side-by-side (key left value right), or standalone unkeyed values (Name below photo, Designation/Post, Class & Section like XII - \\\"A\\\" or 10th).\",\n" +
+                $"      \"instructions\": \"Classify text shape id={idStr} ('{preview}' at y={t.YMm:0.#}mm, {t.SizePt:0.#}pt) on this ID card. Layout modes: stacked (key above value), side-by-side (key left value right), or standalone unkeyed values (Name below photo, Designation/Post, Phone/Contact number, Class & Section like XII - \\\"A\\\" or 10th).\",\n" +
                 "      \"criteria\": {\n" +
-                "        \"dynamic_value\": \"Placeholder mask (XXXX), standalone unkeyed field (Name, Designation, Teacher, Student, Class XII/X/10th/XII - A), or sample value paired with a label (Name, Ft's/Father/Mother/Guardian/Parents Name, DOB, Blood Grp, Mobile, Class, Address)\",\n" +
-                "        \"static_label\": \"Fixed field caption label kept in template (e.g. DATE OF BIRTH, FATHER/HUS., FT'S NAME, GUARDIAN NAME, PARENTS NAME, CLASS, SEC, BLOOD GR., MOBILE NO, ADDRESS:)\",\n" +
+                "        \"dynamic_value\": \"Placeholder mask (XXXX), standalone unkeyed field (Name, Designation, Teacher, Student, Phone/Mobile number, Class XII/X/10th/XII - A), or sample value paired with a label (Name, Ft's/Father/Mother/Guardian/Parents Name, DOB, Blood Grp, Mobile/Phone/Contact No, Class, Address)\",\n" +
+                "        \"static_label\": \"Fixed field caption label kept in template (e.g. DATE OF BIRTH, FATHER/HUS., FT'S NAME, GUARDIAN NAME, PARENTS NAME, CLASS, SEC, BLOOD GR., MOBILE/PHONE/CONTACT NO, ADDRESS:)\",\n" +
                 "        \"static_header_or_footer\": \"Institution name, school/hospital address/email footer, STAFF/ID CARD banner ribbon, or bottom AUTHORIZED SIGNATORY kept fixed across all cards\"\n" +
                 "      }\n" +
                 "    }");
@@ -203,11 +203,17 @@ public static class SystemOneSchema
                 "        \"guardian_name\": \"Guardian name\",\n" +
                 "        \"parents_name\": \"Parents name\",\n" +
                 "        \"blood_group\": \"Blood group\",\n" +
-                "        \"mobile\": \"Cardholder mobile or emergency contact phone number\",\n" +
-                "        \"address\": \"Cardholder residential address\",\n" +
-                "        \"id_number\": \"Employee/Student/Admission/Roll/ID number\",\n" +
+                "        \"mobile\": \"Cardholder mobile number\",\n" +
+                "        \"phone\": \"Cardholder phone or telephone number\",\n" +
+                "        \"contact\": \"Cardholder contact number\",\n" +
+                "        \"emergency_contact\": \"Emergency, alternate or parent contact number\",\n" +
+                "        \"roll_no\": \"Roll number\",\n" +
+                "        \"admission_no\": \"Admission number\",\n" +
+                "        \"id_number\": \"Employee/Student/Reg/ID number\",\n" +
                 "        \"class_section\": \"Class, Grade, Standard or Section (e.g. XII, X, 10, 10th, XII - A, X - B, LKG, UKG)\",\n" +
                 "        \"department\": \"Department/Branch/Stream\",\n" +
+                "        \"address\": \"Cardholder residential address\",\n" +
+                "        \"email\": \"Cardholder email address\",\n" +
                 "        \"valid_upto\": \"Validity or expiry date\",\n" +
                 "        \"other\": \"Not dynamic or other custom field\"\n" +
                 "      }\n" +

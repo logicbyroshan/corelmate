@@ -156,12 +156,14 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <TextBlock Grid.Column="0" Text="Tag" Style="{StaticResource DockerFieldLabelStyle}" />
-        <TextBox x:Name="PlaceholderTagTextBox"
-                 Grid.Column="1"
-                 IsEnabled="False"
-                 KeyDown="PlaceholderTagTextBox_KeyDown"
-                 Style="{StaticResource DockerCompactTextBoxStyle}"
-                 ToolTip="Mapping tag such as @Name, @DOB, @Mobile (press Enter to update)" />
+        <ComboBox x:Name="PlaceholderTagComboBox"
+                  Grid.Column="1"
+                  IsEditable="True"
+                  IsTextSearchEnabled="True"
+                  IsEnabled="False"
+                  PreviewKeyDown="PlaceholderTagComboBox_PreviewKeyDown"
+                  Style="{StaticResource DockerComboBoxStyle}"
+                  ToolTip="Pick any standard field (@Name, @Phone, @Contact, @Mobile, @DOB...) or type a custom @Tag and press Enter" />
         <Button x:Name="UpdateMappingButton"
                 Grid.Column="3"
                 Content="Update"
