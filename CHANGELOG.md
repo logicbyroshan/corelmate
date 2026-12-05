@@ -16,6 +16,15 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 28) - Icon-Key Field Pairing & Centered No-Key Stack Priority
+
+- **Type 3 Icon-on-Left Field Detection (`IdCardTemplateAnalyzer.PromoteIconPairedValues`, `HasLeftFieldIcon`)**:
+  - Added detection for small left-side vector/group/bitmap icons (`1.2–9.5 mm`) acting as keys beside body text values (aligned on center or top line for multi-line fields), semantically classifying `@Phone`, `@DOB`, `@Email`, `@BloodGroup`, `@Class`, `@Address`, `@Name`, or `@CustomField` while keeping school footer banners static.
+- **Type 4 Centered No-Key Stack Ordering (`IdCardTemplateAnalyzer.PromoteUnkeyedRealSampleValues`, `IsCenteredText`)**:
+  - Prioritized horizontally centered fields (`Alignment == "center"` or centered along card/photo axis) in `Name -> Class/Section -> Designation` stacking order (so both `Name -> Class -> Designation` and `Name -> Designation` unkeyed layouts are recognized reliably, including no-photo centered hero cards).
+- **Decision AI Context (`SystemOneSchema`)**:
+  - Added `hasLeftIcon` and `centered` flags to `state.texts`, described all 5 ID Card field modes in `role_{id}` instructions, and protected `inferred_icon_value` matches from low-confidence overrides.
+
 ## CorelMate 1.18.1 (Update 27) - Phone/Contact Detection Fixes, PowerClip Traversal & Known `@Tag` Preset Selector
 
 - **Fixed Missing Phone / Contact Numbers (`IdCardTemplateAnalyzer`, `CorelDrawDockerBridge`)**:

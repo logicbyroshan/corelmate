@@ -748,6 +748,47 @@ try
 	{
 		throw new InvalidOperationException("Bottom-row/multi-number Phone/Contact/dash-delimiter/soft-return detection failed.");
 	}
+
+	// 21. Left-Side Icon Keys (Phone/DOB/Email/Multi-line Address) + Centered No-Key Stack (Name -> Class -> Designation)
+	var iconAndCenterCard = new IdCardPageAnalysisInput
+	{
+		DocumentName = "IconKeysAndCenteredNoKeyCard",
+		PageIndex = 1,
+		PageWidthMm = 54.0,
+		PageHeightMm = 86.0
+	};
+	iconAndCenterCard.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 801, ShapeType = "rectangle", XMm = 17, YMm = 15, WidthMm = 20, HeightMm = 22, HasOutline = true }); // photo
+	iconAndCenterCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 810, Text = "Ananya Tiwari", Alignment = "center", XMm = 6, YMm = 39, WidthMm = 42, HeightMm = 4, SizePt = 11 }); // 1st centered: Name
+	iconAndCenterCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 811, Text = "XI - \"B\"", Alignment = "center", XMm = 14, YMm = 44, WidthMm = 26, HeightMm = 3.2, SizePt = 9 }); // 2nd centered: Class
+	iconAndCenterCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 812, Text = "Head Girl", Alignment = "center", XMm = 14, YMm = 48.2, WidthMm = 26, HeightMm = 3.2, SizePt = 8.5 }); // 3rd centered: Designation under Class!
+
+	iconAndCenterCard.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 802, ShapeType = "group", XMm = 5, YMm = 55, WidthMm = 3.2, HeightMm = 3.2 }); // cake icon
+	iconAndCenterCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 813, Text = "15-08-2009", XMm = 10, YMm = 55, WidthMm = 25, HeightMm = 3, SizePt = 8 });
+	iconAndCenterCard.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 803, ShapeType = "curve", XMm = 5, YMm = 59.5, WidthMm = 3.2, HeightMm = 3.2 }); // phone icon
+	iconAndCenterCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 814, Text = "98765 43210", XMm = 10, YMm = 59.5, WidthMm = 28, HeightMm = 3, SizePt = 8 });
+	iconAndCenterCard.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 804, ShapeType = "curve", XMm = 5, YMm = 64, WidthMm = 3.2, HeightMm = 3.2 }); // mail icon
+	iconAndCenterCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 815, Text = "ananya@mail.com", XMm = 10, YMm = 64, WidthMm = 36, HeightMm = 3, SizePt = 8 });
+	iconAndCenterCard.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 805, ShapeType = "group", XMm = 5, YMm = 68.5, WidthMm = 3.2, HeightMm = 3.2 }); // pin icon aligned to top line of 2-line address
+	iconAndCenterCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 816, Text = "14 Saket Nagar,\rBhopal", XMm = 10, YMm = 68.5, WidthMm = 38, HeightMm = 6.2, SizePt = 7.5 });
+	iconAndCenterCard.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 806, ShapeType = "curve", XMm = 4, YMm = 80, WidthMm = 3.0, HeightMm = 3.0 }); // footer pin icon
+	iconAndCenterCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 817, Text = "Plot 2, MP Nagar | +91 9876543210", XMm = 8.5, YMm = 80, WidthMm = 42, HeightMm = 3.5, SizePt = 6.5 }); // static school footer
+
+	var iconPlan = IdCardTemplateAnalyzer.AnalyzePage(iconAndCenterCard);
+	var iconSysOne = SystemOneSchema.BuildRequestJson(iconAndCenterCard, iconPlan, "kev-0.8b");
+	if (iconPlan.DynamicFields.Count != 7 ||
+		!iconPlan.DynamicFields.Exists(f => f.ShapeStaticId == 810 && f.Placeholder == "@Name") ||
+		!iconPlan.DynamicFields.Exists(f => f.ShapeStaticId == 811 && f.Placeholder == "@Class") ||
+		!iconPlan.DynamicFields.Exists(f => f.ShapeStaticId == 812 && f.Placeholder == "@Designation") ||
+		!iconPlan.DynamicFields.Exists(f => f.ShapeStaticId == 813 && f.Placeholder == "@DOB" && f.PairingMode == "inferred_icon_value") ||
+		!iconPlan.DynamicFields.Exists(f => f.ShapeStaticId == 814 && f.Placeholder == "@Phone" && f.PairingMode == "inferred_icon_value") ||
+		!iconPlan.DynamicFields.Exists(f => f.ShapeStaticId == 815 && f.Placeholder == "@Email" && f.PairingMode == "inferred_icon_value") ||
+		!iconPlan.DynamicFields.Exists(f => f.ShapeStaticId == 816 && f.Placeholder == "@Address" && f.MultiLine && f.PairingMode == "inferred_icon_value") ||
+		iconPlan.DynamicFields.Exists(f => f.ShapeStaticId == 817) ||
+		!iconSysOne.Contains("\"hasLeftIcon\": true") ||
+		!iconSysOne.Contains("\"centered\": true"))
+	{
+		throw new InvalidOperationException("Left-icon field detection or centered Name->Class->Designation stack failed.");
+	}
 }
 finally
 {

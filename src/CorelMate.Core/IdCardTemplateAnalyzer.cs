@@ -393,7 +393,10 @@ public static class IdCardTemplateAnalyzer
         // 3b. Promote unpaired real sample values sitting right next to / below a known Field Key (e.g. "DOB : 15-08-1998", "Class : XII - \"A\"")
         PromotePairedRealValuesForUnpairedKeys(dynamicCandidates, candidateLabelShapes, rawStaticTexts, plan.PhotoSlot, input, consumedLabelIds, consumedValueIds);
 
-        // 3c. Promote unkeyed real sample values (Name below photo, Designation below Name or known role title)
+        // 3c. Promote body values that use a small left-side Icon Graphic as their key (e.g. Phone/Email/Pin/DOB icons)
+        PromoteIconPairedValues(dynamicCandidates, rawStaticTexts, plan.PhotoSlot, input, consumedLabelIds, consumedValueIds);
+
+        // 3d. Promote unkeyed real sample values (centered priority: Name first -> Class/Section -> Designation)
         PromoteUnkeyedRealSampleValues(dynamicCandidates, rawStaticTexts, plan.PhotoSlot, input, consumedLabelIds, consumedValueIds);
 
         // 4. Enforce strict 1-to-1 uniqueness (one shape once, never keep key label as dynamic value, no duplicate canonical fields)
@@ -1446,6 +1449,140 @@ public static class IdCardTemplateAnalyzer
         rawStaticTexts.RemoveAll(s => consumedValueIds.Contains(s.StaticId) && !consumedLabelIds.Contains(s.StaticId));
     }
 
+    private static void PromoteIconPairedValues(
+        List<IdCardFieldPlanItem> dynamicCandidates,
+        List<IdCardTextShapeInput> rawStaticTexts,
+        IdCardPhotoSlotPlan photoSlot,
+        IdCardPageAnalysisInput input,
+        HashSet<int> consumedLabelIds,
+        HashSet<int> consumedValueIds)
+    {
+        if (input.GraphicShapes.Count == 0) return;
+
+        var minBodyY = photoSlot.Found ? Math.Max(photoSlot.YMm, input.PageHeightMm * 0.25) : input.PageHeightMm * 0.25;
+        var maxBodyY = input.PageHeightMm * 0.92;
+
+        foreach (var ts in rawStaticTexts.ToList())
+        {
+            if (consumedValueIds.Contains(ts.StaticId) || consumedLabelIds.Contains(ts.StaticId)) continue;
+            if (ts.YMm < minBodyY || ts.YMm >= maxBodyY) continue;
+            if (IsPurePunctuation(ts.Text) || IsKnownFieldKey(ts.Text)) continue;
+
+            var trimmed = (ts.Text ?? string.Empty).Trim();
+            var clean = CleanLabelText(trimmed);
+            if (trimmed.Length < 2 ||
+                trimmed.EndsWith(":", StringComparison.Ordinal) ||
+                trimmed.IndexOf('|') >= 0 ||
+                StaticBannerIndicators.Contains(clean) ||
+                StaticFooterIndicators.Contains(clean))
+            {
+                continue;
+            }
+
+            if (!HasLeftFieldIcon(ts, input.GraphicShapes, photoSlot)) continue;
+            if (IsStaticFooterOrContactValue("ADDRESS", trimmed) && ts.YMm >= input.PageHeightMm * 0.80) continue;
+
+            ClassifyIconPairedValue(trimmed, ts, photoSlot, input.PageHeightMm, dynamicCandidates, out var key, out var placeholder, out var label, out var valType);
+            if (string.IsNullOrEmpty(key)) continue;
+
+            var item = CreatePromotedRealItem(ts, key, placeholder, label, valType, "inferred_icon_value");
+            var lineCount = NormalizeLineBreaks(ts.Text).Split('\n').Count(l => !string.IsNullOrWhiteSpace(l));
+            item.MultiLine = lineCount > 1;
+            dynamicCandidates.Add(item);
+            consumedValueIds.Add(ts.StaticId);
+        }
+
+        rawStaticTexts.RemoveAll(s => consumedValueIds.Contains(s.StaticId) && !consumedLabelIds.Contains(s.StaticId));
+    }
+
+    private static void ClassifyIconPairedValue(
+        string trimmed,
+        IdCardTextShapeInput ts,
+        IdCardPhotoSlotPlan photoSlot,
+        double pageHeightMm,
+        List<IdCardFieldPlanItem> existingDynamic,
+        out string key,
+        out string placeholder,
+        out string label,
+        out string valueType)
+    {
+        var lines = NormalizeLineBreaks(trimmed).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        if (lines.Count > 0 && lines.All(IsPhoneMask))
+        {
+            key = "phone";
+            placeholder = "@Phone";
+            label = "Phone (Icon)";
+            valueType = "phone";
+            return;
+        }
+        if (IsDateMask(trimmed))
+        {
+            key = "dob";
+            placeholder = "@DOB";
+            label = "DOB (Icon)";
+            valueType = "date";
+            return;
+        }
+        if (Regex.IsMatch(trimmed, "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$"))
+        {
+            if (ts.YMm >= pageHeightMm * 0.84)
+            {
+                key = string.Empty; placeholder = string.Empty; label = string.Empty; valueType = string.Empty;
+                return;
+            }
+            key = "email";
+            placeholder = "@Email";
+            label = "Email (Icon)";
+            valueType = "email";
+            return;
+        }
+        if (Regex.IsMatch(trimmed, "^(?:A|B|AB|O)\\s*[+-](?:ve)?$", RegexOptions.IgnoreCase))
+        {
+            key = "blood_group";
+            placeholder = "@BloodGroup";
+            label = "Blood Group (Icon)";
+            valueType = "blood_group";
+            return;
+        }
+        if (IsClassOrSectionValueText(trimmed, allowPlainSingleDigit: false))
+        {
+            key = "class_section";
+            placeholder = "@Class";
+            label = "Class (Icon)";
+            valueType = "text";
+            return;
+        }
+
+        var upper = trimmed.ToUpperInvariant();
+        var looksAddress = lines.Count > 1 || trimmed.IndexOf(',') >= 0 ||
+                           ContainsAny(upper, "PLOT", "FLAT", "ROAD", "STREET", "NAGAR", "COLONY", "VIHAR", "SECTOR", "DIST", "PIN", "STATE", "HOUSE", "WARD", "H.NO");
+        if (looksAddress && ts.YMm < pageHeightMm * 0.88)
+        {
+            key = "address";
+            placeholder = "@Address";
+            label = "Address (Icon)";
+            valueType = "address";
+            return;
+        }
+
+        if (photoSlot.Found &&
+            ts.YMm >= photoSlot.BottomMm - 2.0 &&
+            ts.YMm <= photoSlot.BottomMm + 16.0 &&
+            !existingDynamic.Any(d => string.Equals(d.Key, "name", StringComparison.OrdinalIgnoreCase)))
+        {
+            key = "name";
+            placeholder = "@Name";
+            label = "Name (Icon)";
+            valueType = "text";
+            return;
+        }
+
+        key = "custom_field";
+        placeholder = "@CustomField";
+        label = "Icon Field";
+        valueType = "text";
+    }
+
     private static void PromoteUnkeyedRealSampleValues(
         List<IdCardFieldPlanItem> dynamicCandidates,
         List<IdCardTextShapeInput> rawStaticTexts,
@@ -1457,17 +1594,22 @@ public static class IdCardTemplateAnalyzer
         var allTexts = input.TextShapes;
         var maxBodyY = input.PageHeightMm * 0.84;
 
-        // 1. Real Name directly below Photo Frame without key label or XXX (e.g. "Rohan Verma")
-        if (photoSlot.Found && !dynamicCandidates.Any(d => string.Equals(d.Key, "name", StringComparison.OrdinalIgnoreCase)))
+        // 1. Unkeyed Name (99% topmost centered field directly below photo, or centered hero line if no photo)
+        if (!dynamicCandidates.Any(d => string.Equals(d.Key, "name", StringComparison.OrdinalIgnoreCase)))
         {
+            var minNameY = photoSlot.Found ? photoSlot.BottomMm - 2.0 : input.PageHeightMm * 0.22;
+            var maxNameY = photoSlot.Found ? photoSlot.BottomMm + 16.0 : input.PageHeightMm * 0.62;
+
             var realNameCandidate = rawStaticTexts
                 .Where(ts => !consumedValueIds.Contains(ts.StaticId) && !consumedLabelIds.Contains(ts.StaticId))
-                .Where(ts => ts.YMm >= photoSlot.BottomMm - 2.0 && ts.YMm <= photoSlot.BottomMm + 16.0 && ts.YMm < maxBodyY)
+                .Where(ts => ts.YMm >= minNameY && ts.YMm <= maxNameY && ts.YMm < maxBodyY)
+                .Where(ts => photoSlot.Found || (ts.SizePt >= 9.0 && IsCenteredText(ts, input.PageWidthMm, photoSlot)))
                 .Where(ts => !IsPurePunctuation(ts.Text) && !IsKnownFieldKey(ts.Text))
                 .Where(ts => !StaticBannerIndicators.Contains(CleanLabelText(ts.Text)) && !StaticFooterIndicators.Contains(CleanLabelText(ts.Text)))
                 .Where(ts => !IsUnkeyedClassOrSectionShape(ts, input.PageHeightMm, photoSlot))
                 .Where(ts => !IsDateOrPhoneMask(ts.Text))
                 .Where(ts => !HasSiblingAdjacentValue(ts, allTexts))
+                .Where(ts => !HasLeftFieldIcon(ts, input.GraphicShapes, photoSlot))
                 .Where(ts =>
                 {
                     var trimmed = (ts.Text ?? string.Empty).Trim();
@@ -1476,8 +1618,8 @@ public static class IdCardTemplateAnalyzer
                            !trimmed.EndsWith(":", StringComparison.Ordinal) &&
                            !InlineColonLineRegex.IsMatch(trimmed);
                 })
-                .OrderByDescending(ts => Math.Abs(ts.CenterXMm - (photoSlot.XMm + photoSlot.WidthMm / 2.0)) <= input.PageWidthMm * 0.25 ? 1 : 0)
-                .ThenBy(ts => Math.Abs(ts.YMm - photoSlot.BottomMm))
+                .OrderByDescending(ts => IsCenteredText(ts, input.PageWidthMm, photoSlot) ? 1 : 0)
+                .ThenBy(ts => photoSlot.Found ? Math.Abs(ts.YMm - photoSlot.BottomMm) : ts.YMm)
                 .ThenByDescending(ts => ts.SizePt)
                 .FirstOrDefault();
 
@@ -1489,7 +1631,7 @@ public static class IdCardTemplateAnalyzer
             }
         }
 
-        // 2. Real Designation directly below Name field OR standalone known designation title in body
+        // 2. Unkeyed Designation directly below Name (or below Class when centered stack is Name -> Class -> Designation)
         if (!dynamicCandidates.Any(d => string.Equals(d.Key, "designation", StringComparison.OrdinalIgnoreCase)))
         {
             var nameField = dynamicCandidates.FirstOrDefault(d => string.Equals(d.Key, "name", StringComparison.OrdinalIgnoreCase));
@@ -1499,11 +1641,22 @@ public static class IdCardTemplateAnalyzer
             {
                 var nameBottom = nameField.YMm + nameField.HeightMm;
                 var nameCenterX = nameField.XMm + nameField.WidthMm / 2.0;
+                var classBelowName = dynamicCandidates.FirstOrDefault(d =>
+                    string.Equals(d.Key, "class_section", StringComparison.OrdinalIgnoreCase) &&
+                    d.YMm >= nameBottom - 1.0 &&
+                    d.YMm - nameBottom <= 8.0);
+                var anchorBottom = classBelowName != null
+                    ? classBelowName.YMm + classBelowName.HeightMm
+                    : nameBottom;
 
                 realDesigCandidate = rawStaticTexts
                     .Where(ts => !consumedValueIds.Contains(ts.StaticId) && !consumedLabelIds.Contains(ts.StaticId))
-                    .Where(ts => ts.YMm - nameBottom >= -1.5 && ts.YMm - nameBottom <= 7.0 && ts.YMm < maxBodyY)
-                    .Where(ts => HorizontalOverlapMm(ts.XMm, ts.RightMm, nameField.XMm, nameField.XMm + nameField.WidthMm) > 0.5 ||
+                    .Where(ts => ts.YMm < maxBodyY)
+                    .Where(ts =>
+                        (ts.YMm - nameBottom >= -1.5 && ts.YMm - nameBottom <= 7.5) ||
+                        (classBelowName != null && ts.YMm - anchorBottom >= -1.5 && ts.YMm - anchorBottom <= 7.5))
+                    .Where(ts => IsCenteredText(ts, input.PageWidthMm, photoSlot) ||
+                                 HorizontalOverlapMm(ts.XMm, ts.RightMm, nameField.XMm, nameField.XMm + nameField.WidthMm) > 0.5 ||
                                  Math.Abs(ts.CenterXMm - nameCenterX) <= 12.0)
                     .Where(ts => !IsPurePunctuation(ts.Text) && !IsKnownFieldKey(ts.Text))
                     .Where(ts =>
@@ -1518,6 +1671,7 @@ public static class IdCardTemplateAnalyzer
                     .Where(ts => !IsClassOrSectionValueText(ts.Text, allowPlainSingleDigit: false))
                     .Where(ts => !IsDateOrPhoneMask(ts.Text))
                     .Where(ts => !HasSiblingAdjacentValue(ts, allTexts))
+                    .Where(ts => !HasLeftFieldIcon(ts, input.GraphicShapes, photoSlot))
                     .Where(ts =>
                     {
                         var trimmed = (ts.Text ?? string.Empty).Trim();
@@ -1529,7 +1683,8 @@ public static class IdCardTemplateAnalyzer
                                !trimmed.EndsWith(":", StringComparison.Ordinal) &&
                                !InlineColonLineRegex.IsMatch(trimmed);
                     })
-                    .OrderBy(ts => Math.Abs(ts.YMm - nameBottom))
+                    .OrderByDescending(ts => IsCenteredText(ts, input.PageWidthMm, photoSlot) ? 1 : 0)
+                    .ThenBy(ts => Math.Abs(ts.YMm - anchorBottom))
                     .FirstOrDefault();
             }
 
@@ -1541,7 +1696,9 @@ public static class IdCardTemplateAnalyzer
                     .Where(ts => ts.YMm >= minBodyY && ts.YMm < input.PageHeightMm * 0.78)
                     .Where(ts => StandaloneDesignationTitles.Contains(CleanLabelText(ts.Text)))
                     .Where(ts => !HasSiblingAdjacentValue(ts, allTexts))
-                    .OrderBy(ts => ts.YMm)
+                    .Where(ts => !HasLeftFieldIcon(ts, input.GraphicShapes, photoSlot))
+                    .OrderByDescending(ts => IsCenteredText(ts, input.PageWidthMm, photoSlot) ? 1 : 0)
+                    .ThenBy(ts => ts.YMm)
                     .FirstOrDefault();
             }
 
@@ -1905,6 +2062,71 @@ public static class IdCardTemplateAnalyzer
 
     private static bool IsDateOrPhoneMask(string? value)
         => IsDateMask(value) || IsPhoneMask(value);
+
+    public static bool HasLeftFieldIcon(
+        IdCardTextShapeInput textShape,
+        List<IdCardGraphicShapeInput> graphicShapes,
+        IdCardPhotoSlotPlan? photoSlot)
+    {
+        if (textShape == null || graphicShapes == null || graphicShapes.Count == 0) return false;
+
+        var sampleIds = photoSlot?.SampleContentShapeIds;
+        var photoId = photoSlot != null && photoSlot.Found ? photoSlot.ShapeStaticId : 0;
+
+        foreach (var g in graphicShapes)
+        {
+            if (g.StaticId != 0 && (g.StaticId == photoId || (sampleIds != null && sampleIds.Contains(g.StaticId))))
+            {
+                continue;
+            }
+            if (g.WidthMm < 1.2 || g.WidthMm > 9.5 || g.HeightMm < 1.2 || g.HeightMm > 9.5)
+            {
+                continue;
+            }
+            var maxDim = Math.Max(g.WidthMm, g.HeightMm);
+            var minDim = Math.Max(0.2, Math.Min(g.WidthMm, g.HeightMm));
+            if (maxDim / minDim > 2.4)
+            {
+                continue;
+            }
+
+            if (g.CenterXMm >= textShape.XMm) continue;
+            var gapMm = textShape.XMm - g.RightMm;
+            if (gapMm < -1.5 || gapMm > 9.0) continue;
+
+            var alignedCenter = Math.Abs(g.CenterYMm - textShape.CenterYMm) <= Math.Max(Math.Max(textShape.HeightMm, g.HeightMm), 4.0) * 0.85;
+            var alignedFirstLine = g.YMm >= textShape.YMm - 2.0 && g.BottomMm <= textShape.YMm + Math.Min(textShape.HeightMm, 8.0) + 2.0;
+            if (alignedCenter || alignedFirstLine)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static bool IsCenteredText(
+        IdCardTextShapeInput textShape,
+        double pageWidthMm,
+        IdCardPhotoSlotPlan? photoSlot)
+    {
+        if (textShape == null) return false;
+        if (string.Equals(textShape.Alignment, "center", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        var cardMid = pageWidthMm / 2.0;
+        if (Math.Abs(textShape.CenterXMm - cardMid) <= pageWidthMm * 0.14)
+        {
+            return true;
+        }
+        if (photoSlot != null && photoSlot.Found)
+        {
+            var photoMid = photoSlot.XMm + photoSlot.WidthMm / 2.0;
+            return Math.Abs(textShape.CenterXMm - photoMid) <= Math.Max(6.0, photoSlot.WidthMm * 0.35);
+        }
+        return false;
+    }
 
     private static bool IsCenterInside(IdCardGraphicShapeInput inner, IdCardGraphicShapeInput outer)
         => inner.CenterXMm >= outer.XMm &&
