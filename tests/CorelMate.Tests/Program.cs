@@ -845,6 +845,16 @@ try
 	{
 		throw new InvalidOperationException("ProPanel cross-check completion or expectedFields SystemOne prompt failed.");
 	}
+
+	// 23. Offline / Manual Common Presets helper test
+	var presets = ProPanelSchemaHelper.CreateCommonPresets();
+	if (presets.Count < 8 ||
+		!presets.Exists(p => p.CanonicalTag == "@Photo") ||
+		!presets.Exists(p => p.CanonicalTag == "@Phone") ||
+		!presets.TrueForAll(p => p.IsChecked))
+	{
+		throw new InvalidOperationException("ProPanelSchemaHelper.CreateCommonPresets validation failed.");
+	}
 }
 finally
 {

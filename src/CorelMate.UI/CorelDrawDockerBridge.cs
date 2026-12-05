@@ -1562,6 +1562,192 @@ internal static class CorelDrawDockerBridge
         }
     }
 
+    private static double FromMillimeters(dynamic doc, double valueInMm)
+    {
+        try
+        {
+            return (double)doc.Application.ConvertUnits(valueInMm, CdrMillimeter, doc.Unit);
+        }
+        catch
+        {
+            try
+            {
+                return (double)doc.ToUnits(valueInMm, CdrMillimeter);
+            }
+            catch
+            {
+                return valueInMm;
+            }
+        }
+    }
+
+    public static bool CreateMissingFieldOnActivePage(
+        ProPanelExpectedField missingField,
+        IdCardTemplatePlan currentPlan,
+        out IdCardFieldPlanItem? createdItem,
+        out string statusMessage)
+    {
+        createdItem = null;
+        if (missingField == null)
+        {
+            statusMessage = "No missing field specified.";
+            return false;
+        }
+
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            statusMessage = "CorelDRAW is not connected.";
+            return false;
+        }
+
+        dynamic? doc = null;
+        var commandGroupStarted = false;
+        try
+        {
+            doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                statusMessage = "No active CorelDRAW document.";
+                return false;
+            }
+
+            dynamic? page = doc.ActivePage;
+            if (page == null)
+            {
+                statusMessage = "No active CorelDRAW page.";
+                return false;
+            }
+
+            dynamic? layer = page.ActiveLayer;
+            if (layer == null)
+            {
+                statusMessage = "No active layer on page.";
+                return false;
+            }
+
+            var pageIndex = Math.Max(1, ReadInt(() => (int)page.Index, 1));
+            var pageLeftX = ReadDouble(() => (double)page.LeftX);
+            var pageTopY = ReadDouble(() => (double)page.TopY);
+            var pageWidthMm = Math.Max(40.0, ToMillimeters(doc, ReadDouble(() => (double)page.SizeWidth)));
+            var pageHeightMm = Math.Max(40.0, ToMillimeters(doc, ReadDouble(() => (double)page.SizeHeight)));
+
+            doc.BeginCommandGroup($"CorelMate: Insert {missingField.CanonicalTag}");
+            commandGroupStarted = true;
+
+            if (string.Equals(missingField.CanonicalKey, "photo", StringComparison.OrdinalIgnoreCase))
+            {
+                var boxW = 20.0;
+                var boxH = 24.0;
+                var xMm = Math.Max(4.0, (pageWidthMm - boxW) / 2.0);
+                var yMm = Math.Max(8.0, pageHeightMm * 0.22);
+
+                var left = pageLeftX + FromMillimeters(doc, xMm);
+                var top = pageTopY - FromMillimeters(doc, yMm);
+                var right = left + FromMillimeters(doc, boxW);
+                var bottom = top - FromMillimeters(doc, boxH);
+
+                dynamic photoShape = layer.CreateRectangle(left, top, right, bottom);
+                try { photoShape.Name = "Photo Frame"; } catch { }
+                try { doc.ClearSelection(); photoShape.Selected = true; } catch { }
+
+                var newId = ReadInt(() => (int)photoShape.StaticID);
+                createdItem = new IdCardFieldPlanItem
+                {
+                    Id = "photo_slot",
+                    PageIndex = pageIndex,
+                    ShapeStaticId = newId,
+                    ShapeName = "Photo Frame",
+                    Role = IdCardItemRole.PhotoFrame,
+                    Key = "photo",
+                    Placeholder = "@Photo",
+                    Label = "rectangle",
+                    ValueType = "image",
+                    PairingMode = "manual_selection",
+                    XMm = xMm,
+                    YMm = yMm,
+                    WidthMm = boxW,
+                    HeightMm = boxH,
+                    ColorHex = "#000000"
+                };
+
+                statusMessage = "Inserted Photo Frame rectangle onto active page and selected it.";
+                return true;
+            }
+
+            // Pick a clean non-overlapping Y below the lowest dynamic field or in mid-card
+            var lowestDynBottom = pageHeightMm * 0.48;
+            if (currentPlan != null && currentPlan.DynamicFields.Count > 0)
+            {
+                lowestDynBottom = 0.0;
+                foreach (var dynField in currentPlan.DynamicFields)
+                {
+                    var b = dynField.YMm + dynField.HeightMm;
+                    if (b > lowestDynBottom) lowestDynBottom = b;
+                }
+            }
+            var insertYMm = Math.Min(pageHeightMm - 8.0, Math.Max(pageHeightMm * 0.35, lowestDynBottom + 2.5));
+            var insertXMm = 6.0;
+
+            var dominantFont = currentPlan != null && currentPlan.FontsUsed.Count > 0
+                ? currentPlan.FontsUsed[0]
+                : "Arial";
+            var textX = pageLeftX + FromMillimeters(doc, insertXMm);
+            var textBottomY = pageTopY - FromMillimeters(doc, insertYMm + 3.5);
+            var displayText = missingField.CanonicalTag;
+
+            dynamic createdText = layer.CreateArtisticText(textX, textBottomY, displayText);
+            try { createdText.Name = missingField.FieldName; } catch { }
+            try { createdText.Text.Story.Font = dominantFont; } catch { }
+            try { createdText.Text.Story.Size = 8.5f; } catch { }
+            try { doc.ClearSelection(); createdText.Selected = true; } catch { }
+
+            var textId = ReadInt(() => (int)createdText.StaticID);
+            var wMm = 22.0;
+            var hMm = 3.5;
+            try { wMm = ToMillimeters(doc, (double)createdText.SizeWidth); } catch { }
+            try { hMm = ToMillimeters(doc, (double)createdText.SizeHeight); } catch { }
+
+            createdItem = new IdCardFieldPlanItem
+            {
+                PageIndex = pageIndex,
+                ShapeStaticId = textId,
+                ShapeName = missingField.FieldName,
+                Role = IdCardItemRole.DynamicValue,
+                Key = missingField.CanonicalKey,
+                Placeholder = missingField.CanonicalTag,
+                Label = missingField.FieldName,
+                ValueType = missingField.ValueType,
+                PairingMode = "manual_selection",
+                OriginalText = displayText,
+                SampleValue = displayText,
+                XMm = insertXMm,
+                YMm = insertYMm,
+                WidthMm = wMm,
+                HeightMm = hMm,
+                Alignment = "left",
+                Font = dominantFont,
+                SizePt = 8.5,
+                ColorHex = "#000000"
+            };
+
+            statusMessage = $"Inserted '{displayText}' directly onto the CorelDRAW card and mapped it.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            statusMessage = $"Cannot insert field on CorelDRAW page: {ex.Message}";
+            return false;
+        }
+        finally
+        {
+            if (commandGroupStarted && doc is not null)
+            {
+                try { doc!.EndCommandGroup(); } catch { }
+            }
+        }
+    }
+
     private static string ReadDocumentName(dynamic doc)
     {
         var fileName = ReadString(() => (string)(doc.FileName ?? string.Empty));

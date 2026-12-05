@@ -39,6 +39,7 @@ public partial class IdCardDockerPanel : UserControl
     private readonly Dictionary<string, IdCardFieldPlanItem> _manualAddedOrUpdated =
         new(StringComparer.Ordinal);
     private readonly List<ProPanelExpectedField> _proPanelFields = new();
+    private ProPanelExpectedField? _activeMissingField;
     private bool _useProPanelTargetMode;
     private bool _isFetchingProPanel;
     private bool _isSendingApi;
@@ -177,6 +178,32 @@ public partial class IdCardDockerPanel : UserControl
             ProPanelAddFieldButton_Click(sender, e);
             e.Handled = true;
         }
+    }
+
+    private void LoadPresetsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var presets = ProPanelSchemaHelper.CreateCommonPresets();
+        var added = 0;
+        foreach (var preset in presets)
+        {
+            var existing = _proPanelFields.FirstOrDefault(f =>
+                string.Equals(f.CanonicalTag, preset.CanonicalTag, StringComparison.OrdinalIgnoreCase));
+            if (existing == null)
+            {
+                _proPanelFields.Add(preset);
+                added++;
+            }
+            else
+            {
+                existing.IsChecked = true;
+            }
+        }
+
+        BindProPanelChecklist();
+        Step1StatusText.Foreground = (Brush)FindResource("CorelDockerSuccessFg");
+        Step1StatusText.Text = added > 0
+            ? $"Loaded {added} preset ID card field(s). Check/uncheck what is needed, then click Next."
+            : "Enabled all preset ID card fields.";
     }
 
     private void ProPanelSelectAllButton_Click(object sender, RoutedEventArgs e)
@@ -359,7 +386,9 @@ public partial class IdCardDockerPanel : UserControl
     {
         if (!_useProPanelTargetMode || _currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
         {
+            _activeMissingField = null;
             CrossCheckBannerBorder.Visibility = Visibility.Collapsed;
+            MissingFieldAskPanel.Visibility = Visibility.Collapsed;
             Step2ModeBadgeText.Text = "Auto-Detect Mode";
             Step2ModeBadgeText.Foreground = (Brush)FindResource("CorelDockerTextSecondary");
             ExportButton.IsEnabled = _currentSnapshot?.HasActiveDocument == true;
@@ -387,32 +416,41 @@ public partial class IdCardDockerPanel : UserControl
                 ChipBorder = field.IsMatchedOnCard ? successBrush : errorBrush,
                 ChipTooltip = field.IsMatchedOnCard
                     ? $"Found on card (Shape #{field.MatchedShapeId}) — click to select on canvas"
-                    : $"Missing '{field.FieldName}' ({field.CanonicalTag}) — click to copy tag, select object on CorelDRAW, then click + Add Field"
+                    : $"Missing '{field.FieldName}' ({field.CanonicalTag}) — click to resolve below"
             });
         }
         CrossCheckChipsItemsControl.ItemsSource = chips;
 
         Step2ModeBadgeText.Text = $"ProPanel ({cross.MatchedFields.Count}/{cross.TotalChecked})";
+        ExportButton.IsEnabled = true;
         if (cross.IsAllMatched)
         {
+            _activeMissingField = null;
+            MissingFieldAskPanel.Visibility = Visibility.Collapsed;
             Step2ModeBadgeText.Foreground = successBrush;
             CrossCheckBannerBorder.BorderBrush = successBrush;
             CrossCheckSummaryText.Foreground = successBrush;
             CrossCheckSummaryText.Text = $"✓ All {cross.TotalChecked} ProPanel field(s) matched on card.";
-            ExportButton.IsEnabled = true;
             ExportButton.ToolTip = "All ProPanel fields verified — ready to generate template";
             SetStatus("success", $"Cross-check passed ({cross.MatchedFields.Count}/{cross.TotalChecked} matched).");
         }
         else
         {
+            if (_activeMissingField == null ||
+                !cross.MissingFields.Any(m => string.Equals(m.CanonicalTag, _activeMissingField.CanonicalTag, StringComparison.OrdinalIgnoreCase)))
+            {
+                _activeMissingField = cross.MissingFields[0];
+            }
+
+            MissingFieldAskPanel.Visibility = Visibility.Visible;
+            MissingResolveTitleText.Text = $"Missing ({cross.MissingFields.Count} left): {_activeMissingField.FieldName} ({_activeMissingField.CanonicalTag})";
             Step2ModeBadgeText.Foreground = warningBrush;
             CrossCheckBannerBorder.BorderBrush = errorBrush;
             CrossCheckSummaryText.Foreground = errorBrush;
             var missingNames = string.Join(", ", cross.MissingFields.Select(m => m.CanonicalTag));
             CrossCheckSummaryText.Text = $"Blocked — Missing {cross.MissingFields.Count}/{cross.TotalChecked}: {missingNames}";
-            ExportButton.IsEnabled = false;
-            ExportButton.ToolTip = $"Blocked until missing ProPanel fields are mapped: {missingNames}";
-            SetStatus("warning", $"Cross-check incomplete: select missing field ({cross.MissingFields[0].CanonicalTag}) on CorelDRAW and click + Add Field, or click ← Fields to uncheck.");
+            ExportButton.ToolTip = $"Resolve missing fields first: {missingNames}";
+            SetStatus("warning", $"Ask Designer: '{_activeMissingField.CanonicalTag}' not found — select object & click Link Selection, click + Add on Card, or click Not Needed.");
         }
     }
 
@@ -433,12 +471,103 @@ public partial class IdCardDockerPanel : UserControl
         }
         else
         {
+            _activeMissingField = field;
+            MissingResolveTitleText.Text = $"Missing: {field.FieldName} ({field.CanonicalTag})";
+            MissingFieldAskPanel.Visibility = Visibility.Visible;
             if (PlaceholderTagComboBox.IsEnabled)
             {
                 PlaceholderTagComboBox.Text = field.CanonicalTag;
             }
-            SetStatus("warning", $"Missing '{field.CanonicalTag}': select its text/shape on your CorelDRAW design and click + Add Field, then set Tag = {field.CanonicalTag} -> Update.");
+            SetStatus("warning", $"Resolve '{field.CanonicalTag}': select object in CorelDRAW & click Link Selection, click + Add on Card, or click Not Needed.");
         }
+    }
+
+    private void LinkSelectedToMissingButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument || _activeMissingField == null) return;
+
+        var selectedItems = CorelDrawDockerBridge.ReadSelectedShapesForIdCard(out var msg);
+        if (selectedItems.Count == 0)
+        {
+            SetStatus("warning", $"Select the CorelDRAW object for {_activeMissingField.CanonicalTag} first, then click Link Selection. ({msg})");
+            return;
+        }
+
+        var sel = selectedItems[0];
+        var isPhotoTarget = string.Equals(_activeMissingField.CanonicalKey, "photo", StringComparison.OrdinalIgnoreCase);
+        sel.Role = isPhotoTarget ? IdCardItemRole.PhotoFrame : IdCardItemRole.DynamicValue;
+        sel.Key = _activeMissingField.CanonicalKey;
+        sel.Placeholder = _activeMissingField.CanonicalTag;
+        sel.Label = _activeMissingField.FieldName;
+        sel.ValueType = _activeMissingField.ValueType;
+        sel.PairingMode = "manual_selection";
+
+        var overrideKey = $"{_currentSnapshot.Plan.PageIndex}:{sel.ShapeStaticId}:{sel.InlineLineStart}";
+        var existing = _currentSnapshot.Plan.AllItems.FirstOrDefault(i => i.ShapeStaticId == sel.ShapeStaticId && !i.IsInlineKeyValuePart);
+        if (existing != null)
+        {
+            existing.Role = sel.Role;
+            existing.Key = sel.Key;
+            existing.Placeholder = sel.Placeholder;
+            existing.Label = sel.Label;
+            existing.ValueType = sel.ValueType;
+            existing.PairingMode = sel.PairingMode;
+            _manualAddedOrUpdated[overrideKey] = CloneItem(existing);
+        }
+        else
+        {
+            _currentSnapshot.Plan.AllItems.Add(sel);
+            _manualAddedOrUpdated[overrideKey] = CloneItem(sel);
+        }
+
+        IdCardTemplateAnalyzer.RebalanceAfterOverrides(_currentSnapshot.Plan);
+        UpdateDetectionSummary(_currentSnapshot.Plan);
+        BindMappingRows();
+        UpdateCrossCheckValidation();
+        SetStatus("success", $"Linked selected shape to '{sel.Placeholder}'.");
+    }
+
+    private void InsertMissingOnCardButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument || _activeMissingField == null) return;
+
+        if (!CorelDrawDockerBridge.CreateMissingFieldOnActivePage(
+                _activeMissingField,
+                _currentSnapshot.Plan,
+                out var createdItem,
+                out var insertMsg) ||
+            createdItem == null)
+        {
+            SetStatus("error", insertMsg);
+            return;
+        }
+
+        var overrideKey = $"{_currentSnapshot.Plan.PageIndex}:{createdItem.ShapeStaticId}:{createdItem.InlineLineStart}";
+        _currentSnapshot.Plan.AllItems.Add(createdItem);
+        _manualAddedOrUpdated[overrideKey] = CloneItem(createdItem);
+
+        IdCardTemplateAnalyzer.RebalanceAfterOverrides(_currentSnapshot.Plan);
+        UpdateDetectionSummary(_currentSnapshot.Plan);
+        BindMappingRows();
+        UpdateCrossCheckValidation();
+        SetStatus("success", insertMsg);
+    }
+
+    private void SkipMissingFieldButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentSnapshot == null || _activeMissingField == null) return;
+
+        var skippedTag = _activeMissingField.CanonicalTag;
+        _activeMissingField.IsChecked = false;
+        _activeMissingField = null;
+        BindProPanelChecklist();
+
+        IdCardTemplateAnalyzer.ApplyTargetFieldGuidance(_currentSnapshot.Plan, _currentSnapshot.AnalysisInput, _proPanelFields);
+        ApplyManualEditsToPlan(_currentSnapshot.Plan);
+        UpdateDetectionSummary(_currentSnapshot.Plan);
+        BindMappingRows();
+        UpdateCrossCheckValidation();
+        SetStatus("normal", $"Marked '{skippedTag}' as Not Needed for this card.");
     }
 
     private void BindMappingRows()
@@ -739,8 +868,15 @@ public partial class IdCardDockerPanel : UserControl
             var cross = ProPanelSchemaHelper.EvaluateCrossCheck(_proPanelFields, _currentSnapshot.Plan);
             if (!cross.IsAllMatched)
             {
+                _activeMissingField = cross.MissingFields[0];
+                UpdateCrossCheckValidation();
                 var missingTags = string.Join(", ", cross.MissingFields.Select(m => m.CanonicalTag));
-                SetStatus("error", $"Cross-check failed: map missing ProPanel field(s) {missingTags} before generating.");
+                SetStatus("error", $"Cross-check blocked: resolve missing field(s) {missingTags} first.");
+                MessageBox.Show(
+                    $"All checked client fields must be present on the card before generating:\n\nMissing: {missingTags}\n\nUse the Cross-Check panel to:\n• Select object in CorelDRAW -> click 'Link Selection'\n• Click '+ Add on Card' to insert it manually\n• Or click 'Not Needed' to remove it.",
+                    "CorelMate IDCard Cross-Check",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
                 return false;
             }
         }
