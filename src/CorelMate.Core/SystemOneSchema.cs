@@ -118,6 +118,8 @@ public static class SystemOneSchema
             var belowPhoto = currentPlan.PhotoSlot.Found &&
                              t.YMm >= currentPlan.PhotoSlot.YMm + currentPlan.PhotoSlot.HeightMm - 2.0 &&
                              t.YMm <= currentPlan.PhotoSlot.YMm + currentPlan.PhotoSlot.HeightMm + 16.0;
+            var hasLeftIcon = IdCardTemplateAnalyzer.HasLeftFieldIcon(t, input.GraphicShapes, currentPlan.PhotoSlot);
+            var isCentered = IdCardTemplateAnalyzer.IsCenteredText(t, input.PageWidthMm, currentPlan.PhotoSlot);
             sb.Append("      { \"id\": ").Append(t.StaticId.ToString(CultureInfo.InvariantCulture))
               .Append(", \"x\": ").Append(t.XMm.ToString("0.0", CultureInfo.InvariantCulture))
               .Append(", \"y\": ").Append(t.YMm.ToString("0.0", CultureInfo.InvariantCulture))
@@ -125,6 +127,8 @@ public static class SystemOneSchema
               .Append(", \"h\": ").Append(t.HeightMm.ToString("0.0", CultureInfo.InvariantCulture))
               .Append(", \"pt\": ").Append(t.SizePt.ToString("0.0", CultureInfo.InvariantCulture))
               .Append(", \"hasColon\": ").Append(singleText.Contains(":") ? "true" : "false")
+              .Append(", \"hasLeftIcon\": ").Append(hasLeftIcon ? "true" : "false")
+              .Append(", \"centered\": ").Append(isCentered ? "true" : "false")
               .Append(", \"belowPhoto\": ").Append(belowPhoto ? "true" : "false")
               .Append(", \"prelimRole\": \"").Append(EscapeJson(ruleItem?.Role.ToString() ?? "Unknown")).Append('"')
               .Append(", \"prelimTag\": \"").Append(EscapeJson(ruleItem?.Placeholder ?? string.Empty)).Append('"')
@@ -181,7 +185,7 @@ public static class SystemOneSchema
             questionChunks.Add(
                 $"    \"role_{idStr}\": {{\n" +
                 $"      \"type\": \"choice\",\n" +
-                $"      \"instructions\": \"Classify text shape id={idStr} ('{preview}' at y={t.YMm:0.#}mm, {t.SizePt:0.#}pt) on this ID card. Layout modes: stacked (key above value), side-by-side (key left value right), or standalone unkeyed values (Name below photo, Designation/Post, Phone/Contact number, Class & Section like XII - \\\"A\\\" or 10th).\",\n" +
+                $"      \"instructions\": \"Classify text shape id={idStr} ('{preview}' at y={t.YMm:0.#}mm, {t.SizePt:0.#}pt) on this ID card. 5 layout types: (1) key top + value bottom, (2) key left + value right, (3) small icon on left (hasLeftIcon=true) + value text on right, (4) centered no-key stack (centered=true: top is Name, then Class/Section, then Designation), (5) inline key:value.\",\n" +
                 "      \"criteria\": {\n" +
                 "        \"dynamic_value\": \"Placeholder mask (XXXX), standalone unkeyed field (Name, Designation, Teacher, Student, Phone/Mobile number, Class XII/X/10th/XII - A), or sample value paired with a label (Name, Ft's/Father/Mother/Guardian/Parents Name, DOB, Blood Grp, Mobile/Phone/Contact No, Class, Address)\",\n" +
                 "        \"static_label\": \"Fixed field caption label kept in template (e.g. DATE OF BIRTH, FATHER/HUS., FT'S NAME, GUARDIAN NAME, PARENTS NAME, CLASS, SEC, BLOOD GR., MOBILE/PHONE/CONTACT NO, ADDRESS:)\",\n" +
@@ -416,6 +420,7 @@ public static class SystemOneSchema
                     item.PairingMode == "inferred_below_photo" ||
                     item.PairingMode == "inferred_below_name" ||
                     item.PairingMode == "inferred_class_section" ||
+                    item.PairingMode == "inferred_icon_value" ||
                     item.PairingMode == "keyword_standalone" ||
                     item.PairingMode == "explicit_tag" ||
                     item.PairingMode == "field_label";

@@ -581,3 +581,22 @@ What changed:
 Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests` (including new multi-phone/bottom-band/soft-break test #20), STA WPF instantiation smoke check for `IdCardDockerPanel`, and local deploy via `scripts\Install-Dev.ps1`.
 
 Follow-up: Merge through GitHub PR workflow to `main`.
+
+
+## 2026-12-05: Left-Icon Key Pairing & Centered No-Key Stack Priority (5 ID Card Field Modes)
+
+Task: Implement full detection for all 5 user-described ID card field types: stacked key-above-value, left-key right-value, left-icon right-value, centered no-key stacks (`Name` -> `Class/Section` -> `Designation`), and inline key:value.
+
+Reason: Many modern ID card designs replace text captions (`Phone:`, `Email:`, `Address:`, `DOB:`) with small vector/group icons to the left of the text box, and unkeyed center-aligned designs stack `Name`, then `Class/Section`, then `Designation`.
+
+Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.Core/SystemOneSchema.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+- Added `HasLeftFieldIcon` and `PromoteIconPairedValues` + `ClassifyIconPairedValue` detecting `1.2–9.5 mm` icon graphics immediately left of body text (center or top-line aligned for multi-line address boxes) while guarding static footer banners.
+- Added `IsCenteredText` and updated `PromoteUnkeyedRealSampleValues` so centered fields rank above off-center text and `Designation` resolves right below `Name` or directly below `Class` when `Name -> Class -> Designation` are stacked cleanly.
+- Updated `SystemOneSchema` `state.texts` (`hasLeftIcon`, `centered`), `role_{id}` 5-mode instructions, and `inferred_icon_value` confidence guard.
+- Added Test 21 in `tests/CorelMate.Tests/Program.cs` covering icon-paired Phone/DOB/Email/multi-line Address, footer guard, and centered `Name -> Class -> Designation`.
+
+Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests`, and local deployment via `scripts\Install-Dev.ps1`.
+
+Follow-up: Merge through GitHub PR workflow to `main`.
