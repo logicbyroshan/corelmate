@@ -504,7 +504,8 @@ internal static class CorelDrawDockerBridge
 
                 if (type == CdrTextShape)
                 {
-                    var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty));
+                    var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty))
+                        .Replace('\u000b', '\r').Replace('\u0003', '\r');
                     var font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
                     var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
                     var bold = ReadBool(() => (bool)shape.Text.Story.Bold);
@@ -1047,7 +1048,8 @@ internal static class CorelDrawDockerBridge
 
             if (shapeType == CdrTextShape)
             {
-                var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty));
+                var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty))
+                    .Replace('\u000b', '\r').Replace('\u0003', '\r');
                 var font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
                 var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
                 var bold = ReadBool(() => (bool)shape.Text.Story.Bold);
@@ -1269,7 +1271,12 @@ internal static class CorelDrawDockerBridge
     {
         var sep = originalStoryText.Contains("\r\n") ? "\r\n" :
                   originalStoryText.Contains("\r") ? "\r" : "\n";
-        var lines = originalStoryText.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n');
+        var lines = originalStoryText
+            .Replace("\r\n", "\n")
+            .Replace("\r", "\n")
+            .Replace('\u000b', '\n')
+            .Replace('\u0003', '\n')
+            .Split('\n');
 
         var replacedLines = new List<string>(lines.Length);
         var skipUntilExclusive = -1;
@@ -1289,10 +1296,22 @@ internal static class CorelDrawDockerBridge
             }
 
             var line = lines[i];
-            var colonIdx = line.IndexOf(':');
-            if (colonIdx >= 0)
+            var delimIdx = line.IndexOf(':');
+            var delimLen = 1;
+            if (delimIdx < 0)
             {
-                var prefix = line.Substring(0, colonIdx + 1);
+                var dashIdx = line.IndexOf(" - ", StringComparison.Ordinal);
+                if (dashIdx < 0) dashIdx = line.IndexOf(" – ", StringComparison.Ordinal);
+                if (dashIdx >= 0)
+                {
+                    delimIdx = dashIdx;
+                    delimLen = 3;
+                }
+            }
+
+            if (delimIdx >= 0)
+            {
+                var prefix = line.Substring(0, delimIdx + delimLen).TrimEnd();
                 var replacement = useMappingTagsInPdf
                     ? " " + (string.IsNullOrWhiteSpace(matchItem.Placeholder) ? "@Field" : matchItem.Placeholder)
                     : string.Empty;
@@ -1329,15 +1348,20 @@ internal static class CorelDrawDockerBridge
             if (id != 0 && !visited.Add(id)) continue;
 
             var type = ReadInt(() => (int)shape.Type);
+            output.Add((shape, parentGroupId));
             if (type == CdrGroupShape)
             {
-                output.Add((shape, parentGroupId));
                 try { CollectAllPageShapesWithParentRecursive(shape.Shapes.All(), id, output, visited); } catch { }
             }
-            else
+            try
             {
-                output.Add((shape, parentGroupId));
+                dynamic? pc = shape.PowerClip;
+                if (pc != null)
+                {
+                    CollectAllPageShapesWithParentRecursive(pc.Shapes.All(), id, output, visited);
+                }
             }
+            catch { }
         }
     }
 
@@ -1367,6 +1391,16 @@ internal static class CorelDrawDockerBridge
                 }
                 catch { }
             }
+            try
+            {
+                dynamic? pc = shape.PowerClip;
+                if (pc != null)
+                {
+                    var foundPc = FindShapeByStaticIdRecursive(pc.Shapes.All(), staticId, visited);
+                    if (foundPc != null) return foundPc;
+                }
+            }
+            catch { }
         }
 
         return null;

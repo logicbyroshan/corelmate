@@ -668,7 +668,7 @@ try
 	if (prefixPlan.DynamicFields.Count != 3 ||
 		!prefixPlan.DynamicFields.Exists(f => f.ShapeStaticId == 510 && f.Placeholder == "@Name") ||
 		!prefixPlan.DynamicFields.Exists(f => f.ShapeStaticId == 511 && f.Placeholder == "@FatherName" && f.Key == "father_name") ||
-		!prefixPlan.DynamicFields.Exists(f => f.ShapeStaticId == 512 && f.Placeholder == "@IdNumber") ||
+		!prefixPlan.DynamicFields.Exists(f => f.ShapeStaticId == 512 && f.Placeholder == "@RollNo") ||
 		prefixPlan.DynamicFields.Exists(f => f.ShapeStaticId == 513) ||
 		IdCardTemplateAnalyzer.FormatTagToken("Name") != "@Name" ||
 		IdCardTemplateAnalyzer.FormatTagToken("#dob") != "@Dob" ||
@@ -720,6 +720,33 @@ try
 		{
 			throw new InvalidOperationException($"Standalone class sample '{clsSample}' was not recognized as @Class.");
 		}
+	}
+
+	// 20. Bottom-row Phone / Contact / Multiple Numbers / Dash Delimiters / Soft Return (\v) / StandardTagOptions
+	var phoneCard = new IdCardPageAnalysisInput
+	{
+		DocumentName = "MultiPhoneBottomCard",
+		PageIndex = 1,
+		PageWidthMm = 54.0,
+		PageHeightMm = 86.0
+	};
+	phoneCard.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 701, ShapeType = "rectangle", XMm = 17, YMm = 18, WidthMm = 20, HeightMm = 22, HasOutline = true });
+	phoneCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 710, Text = "Rohan Das", XMm = 6, YMm = 43, WidthMm = 42, HeightMm = 4, SizePt = 10 });
+	phoneCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 711, Text = "PH. NO. - 98765 43210\u000bCONT. NO. : +91 91234 56789", XMm = 5, YMm = 52, WidthMm = 44, HeightMm = 7, SizePt = 7.5 });
+	phoneCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 712, Text = "MOBILE NO.", XMm = 5, YMm = 75, WidthMm = 15, HeightMm = 2.5, SizePt = 7 }); // bottom band >= 86%
+	phoneCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 713, Text = "99887 76655", XMm = 22, YMm = 75, WidthMm = 26, HeightMm = 2.8, SizePt = 7.5 });
+	phoneCard.TextShapes.Add(new IdCardTextShapeInput { StaticId = 714, Text = "0123456789", XMm = 5, YMm = 71, WidthMm = 24, HeightMm = 2.8, SizePt = 7.5 }); // standalone unkeyed dummy digits
+
+	var phonePlan = IdCardTemplateAnalyzer.AnalyzePage(phoneCard);
+	if (phonePlan.DynamicFields.Count != 5 ||
+		!phonePlan.DynamicFields.Exists(f => f.ShapeStaticId == 711 && f.Placeholder == "@Phone") ||
+		!phonePlan.DynamicFields.Exists(f => f.ShapeStaticId == 711 && f.Placeholder == "@Contact") ||
+		!phonePlan.DynamicFields.Exists(f => f.ShapeStaticId == 713 && f.Placeholder == "@Mobile") ||
+		!phonePlan.DynamicFields.Exists(f => f.ShapeStaticId == 714 && f.Placeholder == "@Mobile2") ||
+		Array.IndexOf(IdCardTemplateAnalyzer.StandardTagOptions, "@Phone") < 0 ||
+		Array.IndexOf(IdCardTemplateAnalyzer.StandardTagOptions, "@Contact") < 0)
+	{
+		throw new InvalidOperationException("Bottom-row/multi-number Phone/Contact/dash-delimiter/soft-return detection failed.");
 	}
 }
 finally

@@ -563,3 +563,21 @@ What changed:
 Testing performed: Release build, full `CorelMate.Tests` + `HindiConverterTests`, and local deployment via `scripts\Install-Dev.ps1`.
 
 Follow-up: Merge through GitHub PR workflow to `main`.
+
+## 2026-12-05: Fix Missing Phone/Contact Numbers, PowerClip Text Traversal & Known `@Tag` Preset Selector
+
+Task: Deep-dive and fix why Phone No. / Contact No. fields were missed on CorelDRAW ID cards, plus expose all supported dynamic `@Tag` field names in the IDCard Docker editor.
+
+Reason: Multiple real causes combined to hide phone/contact numbers: `Phone`+`Contact`+`Mobile` collided onto one `mobile` key and dropped the second one in `EnforceStrictFieldUniqueness`; bottom-band cards (`>= 86%` Y) clipped Phone/Contact rows; spaced/hyphenated phone masks (`98765 43210`, `0123456789`, `PH. NO. - ...`), `\v` soft line breaks, and `PowerClip` containers were not traversed; and the Docker `Tag` box gave no list of known fields.
+
+Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.Core/SystemOneSchema.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+- Separated `@Phone`, `@Contact`, `@Mobile`, `@WhatsApp`, `@EmergencyContact`, `@RollNo`, `@AdmissionNo`, `@House`, `@BusRoute`, `@Session` and allowed multiple phone-type fields per card.
+- Raised `PromotePairedRealValuesForUnpairedKeys` bottom threshold to `0.94 * PageHeightMm`, widened right-side gap to `36mm`, added `InlineDashLineRegex` (`-` / `–`), expanded `IsPhoneMask`, and promoted unkeyed card-body phone lines.
+- Normalized CorelDRAW `\u000b`/`\u0003` soft returns and added `PowerClip.Shapes.All()` traversal to `CollectAllPageShapesWithParentRecursive` and `FindShapeByStaticIdRecursive`.
+- Replaced `PlaceholderTagTextBox` with editable `PlaceholderTagComboBox` bound to `IdCardTemplateAnalyzer.StandardTagOptions` (`+` Enter to apply).
+
+Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests` (including new multi-phone/bottom-band/soft-break test #20), STA WPF instantiation smoke check for `IdCardDockerPanel`, and local deploy via `scripts\Install-Dev.ps1`.
+
+Follow-up: Merge through GitHub PR workflow to `main`.
