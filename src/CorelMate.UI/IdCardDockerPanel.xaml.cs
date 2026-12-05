@@ -22,6 +22,15 @@ internal sealed class IdCardMappingRowViewModel
     public Brush BadgeBrush { get; set; } = Brushes.Gray;
 }
 
+internal sealed class ProPanelCrossCheckChipViewModel
+{
+    public ProPanelExpectedField ExpectedField { get; set; } = null!;
+    public string ChipLabel { get; set; } = string.Empty;
+    public Brush ChipForeground { get; set; } = Brushes.Gray;
+    public Brush ChipBorder { get; set; } = Brushes.Gray;
+    public string ChipTooltip { get; set; } = string.Empty;
+}
+
 public partial class IdCardDockerPanel : UserControl
 {
     private IdCardDocumentSnapshot? _currentSnapshot;
@@ -29,6 +38,9 @@ public partial class IdCardDockerPanel : UserControl
     private string _activePageContextKey = string.Empty;
     private readonly Dictionary<string, IdCardFieldPlanItem> _manualAddedOrUpdated =
         new(StringComparer.Ordinal);
+    private readonly List<ProPanelExpectedField> _proPanelFields = new();
+    private bool _useProPanelTargetMode;
+    private bool _isFetchingProPanel;
     private bool _isSendingApi;
 
     public string Title => "IDCard";
@@ -38,15 +50,197 @@ public partial class IdCardDockerPanel : UserControl
     {
         InitializeComponent();
         PlaceholderTagComboBox.ItemsSource = IdCardTemplateAnalyzer.StandardTagOptions;
+        ProPanelAddFieldComboBox.ItemsSource = IdCardTemplateAnalyzer.StandardTagOptions;
         OutputFolderTextBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        LoadProPanelConfigSetting();
         LoadPrintFlowEndpointSetting();
         LoadSystemOneConfigSetting();
-        Loaded += (_, _) => RefreshDocumentState(preserveCustomFolder: false, forceResetOverrides: false);
+        Loaded += (_, _) => OnDockerLoaded();
+    }
+
+    private void OnDockerLoaded()
+    {
+        var snapshot = CorelDrawDockerBridge.InspectActiveDocumentForIdCard(
+            _useProPanelTargetMode ? _proPanelFields : null);
+        _currentSnapshot = snapshot;
+        DocSummaryText.Text = snapshot.StatusMessage;
+        DocSummaryText.ToolTip = snapshot.StatusMessage;
+
+        if (_useProPanelTargetMode || Step2MappingPanel.Visibility == Visibility.Visible)
+        {
+            RefreshDocumentState(preserveCustomFolder: false, forceResetOverrides: false);
+        }
+        else
+        {
+            UpdateProPanelCountText();
+            Step1StatusText.Text = snapshot.HasActiveDocument
+                ? "Fetch client fields from ProPanel or add items, then click Next."
+                : snapshot.StatusMessage;
+        }
+    }
+
+    private async void FetchProPanelButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isFetchingProPanel) return;
+
+        var urlTemplate = string.IsNullOrWhiteSpace(ProPanelEndpointTextBox.Text)
+            ? ProPanelSchemaHelper.DefaultEndpointTemplate
+            : ProPanelEndpointTextBox.Text.Trim();
+        var clientId = (ProPanelClientIdTextBox.Text ?? string.Empty).Trim();
+        var apiKey = (ProPanelApiKeyBox.Password ?? string.Empty).Trim();
+        SaveProPanelConfigSetting(urlTemplate, clientId, apiKey);
+
+        _isFetchingProPanel = true;
+        FetchProPanelButton.IsEnabled = false;
+        NextToAnalyzeButton.IsEnabled = false;
+        Step1StatusText.Foreground = (Brush)FindResource("CorelDockerTextSecondary");
+        Step1StatusText.Text = $"Fetching fields for Client '{clientId}' from ProPanel...";
+
+        try
+        {
+            var res = await ProPanelApiClient.FetchClientFieldsAsync(
+                urlTemplate,
+                clientId,
+                apiKey,
+                CancellationToken.None);
+
+            if (res.Success && res.Profile != null)
+            {
+                _proPanelFields.Clear();
+                _proPanelFields.AddRange(res.Profile.Fields);
+                BindProPanelChecklist();
+                Step1StatusText.Foreground = (Brush)FindResource("CorelDockerSuccessFg");
+                Step1StatusText.Text = res.Message;
+            }
+            else
+            {
+                Step1StatusText.Foreground = (Brush)FindResource("CorelDockerWarningFg");
+                Step1StatusText.Text = res.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            Step1StatusText.Foreground = (Brush)FindResource("CorelDockerErrorFg");
+            Step1StatusText.Text = $"ProPanel fetch error: {ex.Message}";
+        }
+        finally
+        {
+            _isFetchingProPanel = false;
+            FetchProPanelButton.IsEnabled = true;
+            NextToAnalyzeButton.IsEnabled = true;
+        }
+    }
+
+    private void ProPanelClientIdTextBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter && FetchProPanelButton.IsEnabled)
+        {
+            FetchProPanelButton_Click(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private void ProPanelAddFieldButton_Click(object sender, RoutedEventArgs e)
+    {
+        var raw = (ProPanelAddFieldComboBox.Text ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            Step1StatusText.Foreground = (Brush)FindResource("CorelDockerWarningFg");
+            Step1StatusText.Text = "Type or pick a field name (e.g. Father Name, Class, Phone) first.";
+            return;
+        }
+
+        var field = ProPanelSchemaHelper.CreateExpectedField(raw, explicitTag: null, isChecked: true);
+        var existing = _proPanelFields.FirstOrDefault(f =>
+            string.Equals(f.CanonicalTag, field.CanonicalTag, StringComparison.OrdinalIgnoreCase));
+        if (existing != null)
+        {
+            existing.IsChecked = true;
+            Step1StatusText.Foreground = (Brush)FindResource("CorelDockerSuccessFg");
+            Step1StatusText.Text = $"Enabled existing field '{existing.CanonicalTag}'.";
+        }
+        else
+        {
+            _proPanelFields.Add(field);
+            Step1StatusText.Foreground = (Brush)FindResource("CorelDockerSuccessFg");
+            Step1StatusText.Text = $"Added '{field.DisplayLabel}' to checklist.";
+        }
+
+        ProPanelAddFieldComboBox.Text = string.Empty;
+        BindProPanelChecklist();
+    }
+
+    private void ProPanelAddFieldComboBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter)
+        {
+            ProPanelAddFieldButton_Click(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private void ProPanelSelectAllButton_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var f in _proPanelFields) f.IsChecked = true;
+        BindProPanelChecklist();
+    }
+
+    private void ProPanelSelectNoneButton_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var f in _proPanelFields) f.IsChecked = false;
+        BindProPanelChecklist();
+    }
+
+    private void ProPanelFieldCheckBox_Changed(object sender, RoutedEventArgs e)
+        => UpdateProPanelCountText();
+
+    private void BindProPanelChecklist()
+    {
+        ProPanelFieldsListBox.ItemsSource = null;
+        ProPanelFieldsListBox.ItemsSource = _proPanelFields;
+        UpdateProPanelCountText();
+    }
+
+    private void UpdateProPanelCountText()
+    {
+        var checkedCount = _proPanelFields.Count(f => f.IsChecked);
+        ProPanelCountText.Text = $"Expected Fields ({checkedCount}/{_proPanelFields.Count})";
+    }
+
+    private void NextToAnalyzeButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_proPanelFields.Count(f => f.IsChecked) == 0)
+        {
+            Step1StatusText.Foreground = (Brush)FindResource("CorelDockerWarningFg");
+            Step1StatusText.Text = "Fetch or check at least one field first, or click 'Skip (Auto-Detect All Fields)'.";
+            return;
+        }
+
+        _useProPanelTargetMode = true;
+        SwitchToStep(step2: true);
+        RefreshDocumentState(preserveCustomFolder: false, forceResetOverrides: false);
+    }
+
+    private void SkipProPanelButton_Click(object sender, RoutedEventArgs e)
+    {
+        _useProPanelTargetMode = false;
+        SwitchToStep(step2: true);
+        RefreshDocumentState(preserveCustomFolder: false, forceResetOverrides: false);
+    }
+
+    private void BackToStep1Button_Click(object sender, RoutedEventArgs e)
+        => SwitchToStep(step2: false);
+
+    private void SwitchToStep(bool step2)
+    {
+        Step1ChecklistPanel.Visibility = step2 ? Visibility.Collapsed : Visibility.Visible;
+        Step2MappingPanel.Visibility = step2 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void RefreshDocumentState(bool preserveCustomFolder, bool forceResetOverrides)
     {
-        var snapshot = CorelDrawDockerBridge.InspectActiveDocumentForIdCard();
+        var snapshot = CorelDrawDockerBridge.InspectActiveDocumentForIdCard(
+            _useProPanelTargetMode ? _proPanelFields : null);
         var newContextKey = snapshot.HasActiveDocument
             ? $"{snapshot.DocumentName}|{snapshot.ActivePageIndex}|{snapshot.PageWidthMm:0.##}x{snapshot.PageHeightMm:0.##}"
             : string.Empty;
@@ -74,14 +268,18 @@ public partial class IdCardDockerPanel : UserControl
 
             UpdateDetectionSummary(snapshot.Plan);
             BindMappingRows();
+            UpdateCrossCheckValidation();
 
             var dynCount = snapshot.Plan.DynamicFields.Count;
-            SetStatus(
-                snapshot.Plan.IsIdCardDetected ? "success" : "warning",
-                snapshot.Plan.IsIdCardDetected
-                    ? $"Page #{snapshot.Plan.PageIndex}: {dynCount} dynamic field(s)" +
-                      (snapshot.Plan.PhotoSlot.Found ? " + Photo ready." : ".")
-                    : $"Low ID Card confidence ({snapshot.Plan.DetectionConfidence}%). Use + Add Field or Update if needed.");
+            if (!_useProPanelTargetMode)
+            {
+                SetStatus(
+                    snapshot.Plan.IsIdCardDetected ? "success" : "warning",
+                    snapshot.Plan.IsIdCardDetected
+                        ? $"Page #{snapshot.Plan.PageIndex}: {dynCount} dynamic field(s)" +
+                          (snapshot.Plan.PhotoSlot.Found ? " + Photo ready." : ".")
+                        : $"Low ID Card confidence ({snapshot.Plan.DetectionConfidence}%). Use + Add Field or Update if needed.");
+            }
         }
         else
         {
@@ -90,6 +288,8 @@ public partial class IdCardDockerPanel : UserControl
             PhotoSummaryText.Text = "Photo Slot: —";
             FieldsHeaderText.Text = "Fields (0)";
             FieldsListBox.ItemsSource = null;
+            CrossCheckBannerBorder.Visibility = Visibility.Collapsed;
+            ExportButton.IsEnabled = false;
             ClearSelectionEditor();
             SetStatus("warning", snapshot.StatusMessage);
         }
@@ -99,53 +299,146 @@ public partial class IdCardDockerPanel : UserControl
     {
         if (_manualAddedOrUpdated.Count == 0) return;
 
-        var byShapeKey = new Dictionary<string, IdCardFieldPlanItem>(StringComparer.Ordinal);
-        foreach (var item in plan.AllItems)
+        var prefix = $"{plan.PageIndex}:";
+        var changed = false;
+        foreach (var kv in _manualAddedOrUpdated)
         {
-            byShapeKey[$"{plan.PageIndex}:{item.ShapeStaticId}:{item.InlineLineStart}"] = item;
+            if (!kv.Key.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            var ov = kv.Value;
+
+            var existing = plan.AllItems.FirstOrDefault(i =>
+                i.ShapeStaticId == ov.ShapeStaticId &&
+                i.InlineLineStart == ov.InlineLineStart);
+
+            if (existing != null)
+            {
+                existing.Role = ov.Role;
+                existing.Key = ov.Key;
+                existing.Placeholder = ov.Placeholder;
+                existing.Label = ov.Label;
+                existing.ValueType = ov.ValueType;
+                existing.PairingMode = ov.PairingMode;
+                changed = true;
+            }
+            else
+            {
+                plan.AllItems.Add(CloneItem(ov));
+                changed = true;
+            }
         }
 
-        foreach (var kvp in _manualAddedOrUpdated)
+        if (changed)
         {
-            if (byShapeKey.TryGetValue(kvp.Key, out var existing))
-            {
-                existing.Role = kvp.Value.Role;
-                existing.Placeholder = kvp.Value.Placeholder;
-                existing.Key = kvp.Value.Key;
-                existing.Label = kvp.Value.Label;
-            }
-            else if (kvp.Value.PageIndex == plan.PageIndex)
-            {
-                plan.AllItems.Add(CloneItem(kvp.Value));
-            }
+            IdCardTemplateAnalyzer.RebalanceAfterOverrides(plan);
         }
-
-        IdCardTemplateAnalyzer.RebalanceAfterOverrides(plan);
     }
 
     private void UpdateDetectionSummary(IdCardTemplatePlan plan)
     {
-        var successBrush = (Brush)FindResource("CorelDockerSuccessFg");
-        var warningBrush = (Brush)FindResource("CorelDockerWarningFg");
-
         if (plan.IsIdCardDetected)
         {
-            DetectionBannerText.Text = $"✓ ID Card Page #{plan.PageIndex} ({plan.PageWidthMm:0.#} × {plan.PageHeightMm:0.#} mm)";
-            DetectionBannerText.Foreground = successBrush;
+            DetectionBannerText.Text = $"✓ ID Card Page #{plan.PageIndex} ({plan.PageWidthMm:0.#} × {plan.PageHeightMm:0.#} mm • {plan.Orientation})";
+            DetectionBannerText.Foreground = (Brush)FindResource("CorelDockerSuccessFg");
         }
         else
         {
-            DetectionBannerText.Text = $"⚠ Page #{plan.PageIndex} ({plan.PageWidthMm:0.#} × {plan.PageHeightMm:0.#} mm • {plan.DetectionConfidence}%)";
-            DetectionBannerText.Foreground = warningBrush;
+            DetectionBannerText.Text = $"Unconfirmed Card Layout ({plan.PageWidthMm:0.#} × {plan.PageHeightMm:0.#} mm • {plan.DetectionConfidence}%)";
+            DetectionBannerText.Foreground = (Brush)FindResource("CorelDockerWarningFg");
         }
 
-        var photoText = plan.PhotoSlot.Found
+        var fontsPreview = plan.FontsUsed.Count > 0
+            ? $"Fonts: {plan.FontsUsed.Count} ({string.Join(", ", plan.FontsUsed.Take(2))}{(plan.FontsUsed.Count > 2 ? ", …" : string.Empty)})"
+            : "Fonts: 0";
+        var photoInfo = plan.PhotoSlot.Found
             ? $"Photo: {plan.PhotoSlot.ShapeType} ({plan.PhotoSlot.WidthMm:0.#}×{plan.PhotoSlot.HeightMm:0.#}mm)"
             : "Photo: Not detected";
-        PhotoSummaryText.Text = $"{photoText} • {plan.FontsUsed.Count} font(s)";
-        PhotoSummaryText.ToolTip = plan.DetectionReasons.Count > 0
-            ? string.Join("\n", plan.DetectionReasons)
-            : PhotoSummaryText.Text;
+        PhotoSummaryText.Text = $"{photoInfo} • {fontsPreview}";
+    }
+
+    private void UpdateCrossCheckValidation()
+    {
+        if (!_useProPanelTargetMode || _currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
+        {
+            CrossCheckBannerBorder.Visibility = Visibility.Collapsed;
+            Step2ModeBadgeText.Text = "Auto-Detect Mode";
+            Step2ModeBadgeText.Foreground = (Brush)FindResource("CorelDockerTextSecondary");
+            ExportButton.IsEnabled = _currentSnapshot?.HasActiveDocument == true;
+            ExportButton.ToolTip = "Validate and generate template files";
+            return;
+        }
+
+        var cross = ProPanelSchemaHelper.EvaluateCrossCheck(_proPanelFields, _currentSnapshot.Plan);
+        CrossCheckBannerBorder.Visibility = Visibility.Visible;
+
+        var successBrush = (Brush)FindResource("CorelDockerSuccessFg");
+        var errorBrush = (Brush)FindResource("CorelDockerErrorFg");
+        var warningBrush = (Brush)FindResource("CorelDockerWarningFg");
+
+        var chips = new List<ProPanelCrossCheckChipViewModel>(_proPanelFields.Count);
+        foreach (var field in _proPanelFields.Where(f => f.IsChecked))
+        {
+            chips.Add(new ProPanelCrossCheckChipViewModel
+            {
+                ExpectedField = field,
+                ChipLabel = field.IsMatchedOnCard
+                    ? $"✓ {field.CanonicalTag}"
+                    : $"⚠ {field.CanonicalTag}",
+                ChipForeground = field.IsMatchedOnCard ? successBrush : errorBrush,
+                ChipBorder = field.IsMatchedOnCard ? successBrush : errorBrush,
+                ChipTooltip = field.IsMatchedOnCard
+                    ? $"Found on card (Shape #{field.MatchedShapeId}) — click to select on canvas"
+                    : $"Missing '{field.FieldName}' ({field.CanonicalTag}) — click to copy tag, select object on CorelDRAW, then click + Add Field"
+            });
+        }
+        CrossCheckChipsItemsControl.ItemsSource = chips;
+
+        Step2ModeBadgeText.Text = $"ProPanel ({cross.MatchedFields.Count}/{cross.TotalChecked})";
+        if (cross.IsAllMatched)
+        {
+            Step2ModeBadgeText.Foreground = successBrush;
+            CrossCheckBannerBorder.BorderBrush = successBrush;
+            CrossCheckSummaryText.Foreground = successBrush;
+            CrossCheckSummaryText.Text = $"✓ All {cross.TotalChecked} ProPanel field(s) matched on card.";
+            ExportButton.IsEnabled = true;
+            ExportButton.ToolTip = "All ProPanel fields verified — ready to generate template";
+            SetStatus("success", $"Cross-check passed ({cross.MatchedFields.Count}/{cross.TotalChecked} matched).");
+        }
+        else
+        {
+            Step2ModeBadgeText.Foreground = warningBrush;
+            CrossCheckBannerBorder.BorderBrush = errorBrush;
+            CrossCheckSummaryText.Foreground = errorBrush;
+            var missingNames = string.Join(", ", cross.MissingFields.Select(m => m.CanonicalTag));
+            CrossCheckSummaryText.Text = $"Blocked — Missing {cross.MissingFields.Count}/{cross.TotalChecked}: {missingNames}";
+            ExportButton.IsEnabled = false;
+            ExportButton.ToolTip = $"Blocked until missing ProPanel fields are mapped: {missingNames}";
+            SetStatus("warning", $"Cross-check incomplete: select missing field ({cross.MissingFields[0].CanonicalTag}) on CorelDRAW and click + Add Field, or click ← Fields to uncheck.");
+        }
+    }
+
+    private void CrossCheckChipButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not ProPanelCrossCheckChipViewModel chip) return;
+        var field = chip.ExpectedField;
+
+        if (field.IsMatchedOnCard && field.MatchedShapeId > 0)
+        {
+            CorelDrawDockerBridge.SelectShapeOnActivePage(field.MatchedShapeId);
+            if (FieldsListBox.ItemsSource is List<IdCardMappingRowViewModel> rows)
+            {
+                var row = rows.FirstOrDefault(r => r.Item.ShapeStaticId == field.MatchedShapeId);
+                if (row != null) FieldsListBox.SelectedItem = row;
+            }
+            SetStatus("normal", $"Selected matched '{field.CanonicalTag}' on card.");
+        }
+        else
+        {
+            if (PlaceholderTagComboBox.IsEnabled)
+            {
+                PlaceholderTagComboBox.Text = field.CanonicalTag;
+            }
+            SetStatus("warning", $"Missing '{field.CanonicalTag}': select its text/shape on your CorelDRAW design and click + Add Field, then set Tag = {field.CanonicalTag} -> Update.");
+        }
     }
 
     private void BindMappingRows()
@@ -161,14 +454,13 @@ public partial class IdCardDockerPanel : UserControl
         var successBrush = (Brush)FindResource("CorelDockerSuccessFg");
         var mutedBrush = (Brush)FindResource("CorelDockerTextMuted");
 
-        var rows = new List<IdCardMappingRowViewModel>();
-        foreach (var item in _currentSnapshot.Plan.AllItems)
-        {
-            if (!showStatic && item.Role == IdCardItemRole.StaticKept)
-            {
-                continue;
-            }
+        var itemsToShow = showStatic
+            ? _currentSnapshot.Plan.AllItems
+            : _currentSnapshot.Plan.AllItems.Where(i => i.Role != IdCardItemRole.StaticKept).ToList();
 
+        var rows = new List<IdCardMappingRowViewModel>(itemsToShow.Count);
+        foreach (var item in itemsToShow)
+        {
             rows.Add(new IdCardMappingRowViewModel
             {
                 Item = item,
@@ -211,29 +503,35 @@ public partial class IdCardDockerPanel : UserControl
     }
 
     private void RefreshButton_Click(object sender, RoutedEventArgs e)
-        => RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: true);
+    {
+        if (Step2MappingPanel.Visibility == Visibility.Visible)
+        {
+            RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: true);
+        }
+        else
+        {
+            OnDockerLoaded();
+        }
+    }
 
     private void ShowStaticCheckBox_Changed(object sender, RoutedEventArgs e)
     {
-        if (!IsLoaded) return;
-        BindMappingRows();
+        if (IsLoaded && _currentSnapshot != null)
+        {
+            BindMappingRows();
+        }
     }
 
     private void ExportOptionsCheckBox_Changed(object sender, RoutedEventArgs e)
     {
-        if (!IsLoaded || StripDynamicPdfCheckBox == null || PutTagsPdfCheckBox == null) return;
-        var pdfEnabled = ExportPdfCheckBox.IsChecked == true;
-        StripDynamicPdfCheckBox.IsEnabled = pdfEnabled;
-        PutTagsPdfCheckBox.IsEnabled = pdfEnabled;
+        if (!IsLoaded) return;
+        var pdfOn = ExportPdfCheckBox.IsChecked == true;
+        StripDynamicPdfCheckBox.IsEnabled = pdfOn;
+        PutTagsPdfCheckBox.IsEnabled = pdfOn;
     }
 
     private void AddSelectedButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
-        {
-            RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: false);
-        }
-
         if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
         {
             SetStatus("warning", "Open a CorelDRAW page first.");
@@ -245,6 +543,31 @@ public partial class IdCardDockerPanel : UserControl
         {
             SetStatus("warning", msg);
             return;
+        }
+
+        // If working in ProPanel target mode and only a generic custom placeholder was inferred, suggest the first missing tag
+        if (_useProPanelTargetMode)
+        {
+            var currentCross = ProPanelSchemaHelper.EvaluateCrossCheck(_proPanelFields, _currentSnapshot.Plan);
+            if (currentCross.MissingFields.Count > 0)
+            {
+                foreach (var sel in selectedItems)
+                {
+                    if (sel.Role == IdCardItemRole.DynamicValue &&
+                        string.Equals(sel.Placeholder, "@CustomField", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var firstTextMissing = currentCross.MissingFields.FirstOrDefault(m =>
+                            !string.Equals(m.CanonicalKey, "photo", StringComparison.OrdinalIgnoreCase));
+                        if (firstTextMissing != null)
+                        {
+                            sel.Key = firstTextMissing.CanonicalKey;
+                            sel.Placeholder = firstTextMissing.CanonicalTag;
+                            sel.Label = firstTextMissing.FieldName;
+                            sel.ValueType = firstTextMissing.ValueType;
+                        }
+                    }
+                }
+            }
         }
 
         var addedCount = 0;
@@ -272,7 +595,6 @@ public partial class IdCardDockerPanel : UserControl
             }
             else
             {
-                // Avoid duplicate canonical keys on manual add unless custom
                 EnsureUniqueManualKey(_currentSnapshot.Plan, sel);
                 _currentSnapshot.Plan.AllItems.Add(sel);
                 _manualAddedOrUpdated[overrideKey] = CloneItem(sel);
@@ -283,8 +605,8 @@ public partial class IdCardDockerPanel : UserControl
         IdCardTemplateAnalyzer.RebalanceAfterOverrides(_currentSnapshot.Plan);
         UpdateDetectionSummary(_currentSnapshot.Plan);
         BindMappingRows();
+        UpdateCrossCheckValidation();
 
-        // Focus newly added item cleanly in list and highlight Tag box so user can immediately type field name
         var focusId = selectedItems[0].ShapeStaticId;
         if (FieldsListBox.ItemsSource is List<IdCardMappingRowViewModel> rows)
         {
@@ -300,7 +622,7 @@ public partial class IdCardDockerPanel : UserControl
             }
         }
 
-        SetStatus("success", $"Added {addedCount}, promoted {updatedCount} selected shape(s). Type Tag (e.g. @Name) and press Update if needed.");
+        SetStatus("success", $"Added {addedCount}, promoted {updatedCount} selected shape(s). Confirm Tag and click Update if needed.");
     }
 
     private void FieldsListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -361,7 +683,11 @@ public partial class IdCardDockerPanel : UserControl
         IdCardTemplateAnalyzer.RebalanceAfterOverrides(_currentSnapshot.Plan);
         UpdateDetectionSummary(_currentSnapshot.Plan);
         BindMappingRows();
-        SetStatus("success", $"Updated '{item.Placeholder}' ({item.RoleBadge}).");
+        UpdateCrossCheckValidation();
+        if (!_useProPanelTargetMode)
+        {
+            SetStatus("success", $"Updated '{item.Placeholder}' ({item.RoleBadge}).");
+        }
     }
 
     private void PlaceholderTagComboBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -401,12 +727,22 @@ public partial class IdCardDockerPanel : UserControl
     {
         exportResult = null;
 
-        // Always inspect the current live page first (drops overrides automatically if document/page changed)
         RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: false);
         if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
         {
             SetStatus("warning", "Open an ID Card document on the active page before generating.");
             return false;
+        }
+
+        if (_useProPanelTargetMode)
+        {
+            var cross = ProPanelSchemaHelper.EvaluateCrossCheck(_proPanelFields, _currentSnapshot.Plan);
+            if (!cross.IsAllMatched)
+            {
+                var missingTags = string.Join(", ", cross.MissingFields.Select(m => m.CanonicalTag));
+                SetStatus("error", $"Cross-check failed: map missing ProPanel field(s) {missingTags} before generating.");
+                return false;
+            }
         }
 
         var exportPdf = ExportPdfCheckBox.IsChecked == true;
@@ -485,7 +821,8 @@ public partial class IdCardDockerPanel : UserControl
                 cfg,
                 _currentSnapshot.AnalysisInput,
                 _currentSnapshot.Plan,
-                CancellationToken.None);
+                CancellationToken.None,
+                _useProPanelTargetMode ? _proPanelFields : null);
 
             if (aiResult.Success)
             {
@@ -497,22 +834,28 @@ public partial class IdCardDockerPanel : UserControl
 
                 UpdateDetectionSummary(_currentSnapshot.Plan);
                 BindMappingRows();
-                SetStatus("success", aiResult.Message);
+                UpdateCrossCheckValidation();
+                if (!_useProPanelTargetMode)
+                {
+                    SetStatus("success", aiResult.Message);
+                }
             }
             else
             {
+                UpdateCrossCheckValidation();
                 SetStatus("warning", aiResult.Message);
             }
         }
         catch (Exception ex)
         {
+            UpdateCrossCheckValidation();
             SetStatus("error", $"AI Decide failed: {ex.Message}");
         }
         finally
         {
             _isSendingApi = false;
             AiDecideButton.IsEnabled = true;
-            ExportButton.IsEnabled = true;
+            UpdateCrossCheckValidation();
         }
     }
 
@@ -529,33 +872,40 @@ public partial class IdCardDockerPanel : UserControl
             return;
         }
 
-        if (_currentSnapshot == null ||
-            _lastExportResult == null ||
-            !_lastExportResult.Success ||
-            string.IsNullOrWhiteSpace(_lastExportResult.PdfPath) ||
-            !File.Exists(_lastExportResult.PdfPath))
+        if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
         {
-            if (!TryRunTemplateGeneration(out var freshExport) || freshExport == null)
-            {
-                return;
-            }
-            _lastExportResult = freshExport;
+            RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: false);
         }
 
-        if (_currentSnapshot == null || _lastExportResult == null) return;
+        if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
+        {
+            SetStatus("warning", "Open an ID Card design before sending to PrintFlow.");
+            return;
+        }
 
-        var jsonContent = !string.IsNullOrWhiteSpace(_lastExportResult.JsonPath) && File.Exists(_lastExportResult.JsonPath)
-            ? File.ReadAllText(_lastExportResult.JsonPath, Encoding.UTF8)
+        var needsExport = _lastExportResult == null ||
+                          !_lastExportResult.Success ||
+                          (!string.IsNullOrEmpty(_lastExportResult.JsonPath) && !File.Exists(_lastExportResult.JsonPath)) ||
+                          (ExportPdfCheckBox.IsChecked == true && !string.IsNullOrEmpty(_lastExportResult.PdfPath) && !File.Exists(_lastExportResult.PdfPath));
+
+        if (needsExport)
+        {
+            if (!TryRunTemplateGeneration(out _)) return;
+        }
+
+        var export = _lastExportResult!;
+        var jsonContent = !string.IsNullOrEmpty(export.JsonPath) && File.Exists(export.JsonPath)
+            ? File.ReadAllText(export.JsonPath, Encoding.UTF8)
             : IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(_currentSnapshot.Plan);
 
         var req = new PrintFlowUploadRequest
         {
             EndpointUrl = endpointUrl,
+            AutoStartPrint = AutoStartPrintCheckBox.IsChecked == true,
             DocumentName = _currentSnapshot.BaseName,
-            TemplatePdfPath = _lastExportResult.PdfPath,
-            FieldsJsonPath = _lastExportResult.JsonPath,
-            TemplateJsonContent = jsonContent,
-            AutoStartPrint = AutoStartPrintCheckBox.IsChecked == true
+            TemplatePdfPath = export.PdfPath,
+            FieldsJsonPath = export.JsonPath,
+            TemplateJsonContent = jsonContent
         };
 
         _isSendingApi = true;
@@ -580,7 +930,7 @@ public partial class IdCardDockerPanel : UserControl
         {
             _isSendingApi = false;
             SendPrintFlowButton.IsEnabled = true;
-            ExportButton.IsEnabled = true;
+            UpdateCrossCheckValidation();
         }
     }
 
@@ -633,6 +983,52 @@ public partial class IdCardDockerPanel : UserControl
         if (!IsLoaded) return;
         SaveSystemOneConfigSetting(ReadCurrentSystemOneConfig());
     }
+
+    private void ProPanelConfigChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        SaveProPanelConfigSetting(
+            ProPanelEndpointTextBox.Text ?? string.Empty,
+            ProPanelClientIdTextBox.Text ?? string.Empty,
+            ProPanelApiKeyBox.Password ?? string.Empty);
+    }
+
+    private void LoadProPanelConfigSetting()
+    {
+        ProPanelEndpointTextBox.Text = ProPanelSchemaHelper.DefaultEndpointTemplate;
+        try
+        {
+            var path = GetProPanelSettingPath();
+            if (!File.Exists(path)) return;
+            foreach (var rawLine in File.ReadAllLines(path, Encoding.UTF8))
+            {
+                var sep = rawLine.IndexOf('=');
+                if (sep <= 0) continue;
+                var k = rawLine.Substring(0, sep).Trim();
+                var v = rawLine.Substring(sep + 1).Trim();
+                if (k == "url" && !string.IsNullOrEmpty(v)) ProPanelEndpointTextBox.Text = v;
+                else if (k == "client" && !string.IsNullOrEmpty(v)) ProPanelClientIdTextBox.Text = v;
+                else if (k == "key" && !string.IsNullOrEmpty(v)) ProPanelApiKeyBox.Password = v;
+            }
+        }
+        catch { }
+    }
+
+    private static void SaveProPanelConfigSetting(string url, string clientId, string key)
+    {
+        try
+        {
+            var path = GetProPanelSettingPath();
+            var dir = Path.GetDirectoryName(path);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir!);
+            var cleanUrl = string.IsNullOrWhiteSpace(url) ? ProPanelSchemaHelper.DefaultEndpointTemplate : url.Trim();
+            File.WriteAllText(path, $"url={cleanUrl}\nclient={(clientId ?? string.Empty).Trim()}\nkey={(key ?? string.Empty).Trim()}\n", new UTF8Encoding(false));
+        }
+        catch { }
+    }
+
+    private static string GetProPanelSettingPath()
+        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CorelMate", "propanel_config.txt");
 
     private SystemOneConfig ReadCurrentSystemOneConfig() => new()
     {

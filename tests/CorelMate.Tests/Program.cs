@@ -789,6 +789,62 @@ try
 	{
 		throw new InvalidOperationException("Left-icon field detection or centered Name->Class->Designation stack failed.");
 	}
+
+	// 22. ProPanel Client Fields API URL Builder, JSON Parser, Target-Guided Scanning & Strict Cross-Check
+	if (!ProPanelSchemaHelper.TryBuildFetchUri("http://localhost:5000/api/propanel/clients/{id}/fields", "CL-104", out var ppUri, out _) ||
+		ppUri?.ToString() != "http://localhost:5000/api/propanel/clients/CL-104/fields")
+	{
+		throw new InvalidOperationException("ProPanel URL template substitution failed.");
+	}
+
+	var ppJson = @"{
+		""clientName"": ""St. Xavier School"",
+		""fields"": [
+			{ ""name"": ""Photo"", ""required"": true },
+			{ ""name"": ""Student Name"", ""checked"": true },
+			{ ""name"": ""Phone No"", ""checked"": true },
+			{ ""name"": ""Blood Group"", ""checked"": false },
+			{ ""name"": ""Father Name"", ""checked"": true }
+		]
+	}";
+	var ppProfile = ProPanelSchemaHelper.ParseClientFieldsResponse(ppJson, "CL-104");
+	if (ppProfile.ClientName != "St. Xavier School" || ppProfile.Fields.Count != 5 ||
+		ppProfile.Fields[0].CanonicalKey != "photo" ||
+		ppProfile.Fields[1].CanonicalTag != "@Name" ||
+		ppProfile.Fields[2].CanonicalTag != "@Phone" ||
+		ppProfile.Fields[3].IsChecked)
+	{
+		throw new InvalidOperationException("ProPanel JSON response parser failed.");
+	}
+
+	// Test target-guided scanning: card has Name, Mobile (compatible with Phone!), AND BloodGroup (unchecked!), while Father Name is MISSING!
+	var ppCardInput = new IdCardPageAnalysisInput { DocumentName = "ProPanelCard", PageIndex = 1, PageWidthMm = 54, PageHeightMm = 86 };
+	ppCardInput.GraphicShapes.Add(new IdCardGraphicShapeInput { StaticId = 901, ShapeType = "rectangle", XMm = 17, YMm = 16, WidthMm = 20, HeightMm = 23, HasOutline = true });
+	ppCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 910, Text = "Aarav Mehta", Alignment = "center", XMm = 6, YMm = 42, WidthMm = 42, HeightMm = 4, SizePt = 11 });
+	ppCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 911, Text = "MOBILE : 9876543210", XMm = 6, YMm = 52, WidthMm = 40, HeightMm = 3.2, SizePt = 8 });
+	ppCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 912, Text = "BLOOD GR. : B+", XMm = 6, YMm = 58, WidthMm = 40, HeightMm = 3.2, SizePt = 8 });
+
+	var guidedPlan = IdCardTemplateAnalyzer.AnalyzePage(ppCardInput, ppProfile.Fields);
+	var crossMissing = ProPanelSchemaHelper.EvaluateCrossCheck(ppProfile.Fields, guidedPlan);
+	if (guidedPlan.DynamicFields.Count != 2 ||
+		!guidedPlan.DynamicFields.Exists(f => f.Placeholder == "@Name") ||
+		!guidedPlan.DynamicFields.Exists(f => f.Placeholder == "@Phone") ||
+		guidedPlan.DynamicFields.Exists(f => f.Placeholder == "@BloodGroup") ||
+		crossMissing.IsAllMatched || crossMissing.MissingFields.Count != 1 || crossMissing.MissingFields[0].CanonicalTag != "@FatherHusbandName")
+	{
+		throw new InvalidOperationException("ProPanel target-guided filtering or missing field cross-check failed.");
+	}
+
+	// Once Father Name is added/mapped (simulating designer selecting shape & + Add Field), cross-check passes cleanly
+	ppCardInput.TextShapes.Add(new IdCardTextShapeInput { StaticId = 913, Text = "Rajesh Mehta", XMm = 6, YMm = 64, WidthMm = 40, HeightMm = 3.2, SizePt = 8 });
+	guidedPlan.AllItems.Add(new IdCardFieldPlanItem { PageIndex = 1, ShapeStaticId = 913, Role = IdCardItemRole.DynamicValue, Key = "father_husband_name", Placeholder = "@FatherHusbandName", PairingMode = "manual_selection" });
+	IdCardTemplateAnalyzer.RebalanceAfterOverrides(guidedPlan);
+	var crossComplete = ProPanelSchemaHelper.EvaluateCrossCheck(ppProfile.Fields, guidedPlan);
+	var guidedSysOne = SystemOneSchema.BuildRequestJson(ppCardInput, guidedPlan, "kev-0.8b", ppProfile.Fields);
+	if (!crossComplete.IsAllMatched || crossComplete.MatchedFields.Count != 4 || !guidedSysOne.Contains("\"expectedFields\":"))
+	{
+		throw new InvalidOperationException("ProPanel cross-check completion or expectedFields SystemOne prompt failed.");
+	}
 }
 finally
 {

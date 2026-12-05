@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -58,7 +59,8 @@ internal sealed class SystemOneHttpClient : IDecisionModelProvider
         SystemOneConfig config,
         IdCardPageAnalysisInput analysisInput,
         IdCardTemplatePlan plan,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<ProPanelExpectedField>? targetFields = null)
     {
         if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(config.EndpointUrl, out var uri, out var urlErr) || uri == null)
         {
@@ -67,7 +69,7 @@ internal sealed class SystemOneHttpClient : IDecisionModelProvider
 
         try
         {
-            var payload = SystemOneSchema.BuildRequestJson(analysisInput, plan, config.ModelName);
+            var payload = SystemOneSchema.BuildRequestJson(analysisInput, plan, config.ModelName, targetFields);
             var client = new SystemOneHttpClient(uri.ToString(), config.ApiKey);
             var responseJson = await client.EvaluateSystemOneAsync(payload, cancellationToken).ConfigureAwait(false);
 
@@ -84,6 +86,10 @@ internal sealed class SystemOneHttpClient : IDecisionModelProvider
             }
 
             var updatedCount = SystemOneSchema.ApplyDecisionsToPlan(analysisInput, plan, decisions);
+            if (targetFields != null && targetFields.Count > 0)
+            {
+                IdCardTemplateAnalyzer.ApplyTargetFieldGuidance(plan, analysisInput, targetFields);
+            }
             return new SystemOneApplyResult
             {
                 Success = true,

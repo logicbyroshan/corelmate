@@ -304,6 +304,11 @@ public static class IdCardTemplateAnalyzer
     };
 
     public static IdCardTemplatePlan AnalyzePage(IdCardPageAnalysisInput input)
+        => AnalyzePage(input, null);
+
+    public static IdCardTemplatePlan AnalyzePage(
+        IdCardPageAnalysisInput input,
+        IReadOnlyList<ProPanelExpectedField>? expectedTargetFields)
     {
         if (input == null) throw new ArgumentNullException(nameof(input));
 
@@ -474,10 +479,176 @@ public static class IdCardTemplateAnalyzer
         plan.AllItems.AddRange(plan.DynamicFields);
         plan.AllItems.AddRange(plan.StaticElements);
 
+        if (expectedTargetFields != null && expectedTargetFields.Count > 0)
+        {
+            ApplyTargetFieldGuidance(plan, input, expectedTargetFields);
+        }
+
         // 7. Compute ID Card confidence score & reasons
         EvaluateIsIdCardDesign(input, plan);
 
         return plan;
+    }
+
+    /// <summary>
+    /// Guides card extraction toward ONLY the checked ProPanel client fields, rescues unpaired
+    /// candidates whose semantic type matches a still-missing target, and demotes extra unrequested guesses.
+    /// </summary>
+    public static void ApplyTargetFieldGuidance(
+        IdCardTemplatePlan plan,
+        IdCardPageAnalysisInput input,
+        IReadOnlyList<ProPanelExpectedField> targetFields)
+    {
+        if (plan == null || input == null || targetFields == null || targetFields.Count == 0) return;
+
+        var checkedTargets = targetFields.Where(t => t.IsChecked).ToList();
+        var photoEntry = targetFields.FirstOrDefault(t => string.Equals(t.CanonicalKey, "photo", StringComparison.OrdinalIgnoreCase));
+        if (photoEntry != null && !photoEntry.IsChecked)
+        {
+            plan.PhotoSlot.Found = false;
+            var photoItem = plan.AllItems.FirstOrDefault(i => i.Role == IdCardItemRole.PhotoFrame);
+            if (photoItem != null) photoItem.Role = IdCardItemRole.StaticKept;
+        }
+
+        var claimedIds = new HashSet<string>(StringComparer.Ordinal);
+        var unmatchedTargets = new List<ProPanelExpectedField>();
+
+        foreach (var target in checkedTargets)
+        {
+            if (string.Equals(target.CanonicalKey, "photo", StringComparison.OrdinalIgnoreCase)) continue;
+
+            IdCardFieldPlanItem? exact = null;
+            IdCardFieldPlanItem? compatible = null;
+
+            foreach (var dyn in plan.AllItems.Where(i => i.Role == IdCardItemRole.DynamicValue))
+            {
+                var uid = $"{dyn.ShapeStaticId}:{dyn.InlineLineStart}";
+                if (claimedIds.Contains(uid)) continue;
+
+                var dynTag = FormatTagToken(dyn.Placeholder);
+                var targetTag = FormatTagToken(target.CanonicalTag);
+                if (string.Equals(dyn.Key, target.CanonicalKey, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(dynTag, targetTag, StringComparison.OrdinalIgnoreCase))
+                {
+                    exact = dyn;
+                    break;
+                }
+
+                if (compatible == null && ProPanelSchemaHelper.AreTargetKeysCompatible(dyn, target))
+                {
+                    compatible = dyn;
+                }
+            }
+
+            var chosen = exact ?? compatible;
+            if (chosen != null)
+            {
+                claimedIds.Add($"{chosen.ShapeStaticId}:{chosen.InlineLineStart}");
+                chosen.Key = target.CanonicalKey;
+                chosen.Placeholder = target.CanonicalTag;
+                if (!string.IsNullOrWhiteSpace(target.FieldName)) chosen.Label = target.FieldName;
+            }
+            else
+            {
+                unmatchedTargets.Add(target);
+            }
+        }
+
+        // Targeted rescue for still-missing ProPanel targets using semantic shape/value matching
+        foreach (var target in unmatchedTargets)
+        {
+            var rescue = FindRescueCandidateForTarget(plan, input, target, claimedIds);
+            if (rescue != null)
+            {
+                claimedIds.Add($"{rescue.ShapeStaticId}:{rescue.InlineLineStart}");
+                rescue.Role = IdCardItemRole.DynamicValue;
+                rescue.Key = target.CanonicalKey;
+                rescue.Placeholder = target.CanonicalTag;
+                rescue.Label = target.FieldName;
+                rescue.ValueType = target.ValueType;
+                rescue.PairingMode = "propanel_target_guided";
+            }
+        }
+
+        // Keep ONLY checked ProPanel target fields (plus manual overrides & PhotoFrame when enabled)
+        foreach (var item in plan.AllItems)
+        {
+            if (item.Role != IdCardItemRole.DynamicValue) continue;
+            if (item.PairingMode == "manual_selection") continue;
+
+            var uid = $"{item.ShapeStaticId}:{item.InlineLineStart}";
+            if (!claimedIds.Contains(uid))
+            {
+                item.Role = IdCardItemRole.StaticKept;
+            }
+        }
+
+        RebalanceAfterOverrides(plan);
+    }
+
+    private static IdCardFieldPlanItem? FindRescueCandidateForTarget(
+        IdCardTemplatePlan plan,
+        IdCardPageAnalysisInput input,
+        ProPanelExpectedField target,
+        HashSet<string> claimedIds)
+    {
+        var minBodyY = plan.PhotoSlot.Found ? Math.Max(plan.PhotoSlot.YMm, input.PageHeightMm * 0.25) : input.PageHeightMm * 0.25;
+        var maxBodyY = input.PageHeightMm * 0.92;
+
+        // Check unclaimed generic dynamic items first, then non-header/non-footer static items
+        var pool = plan.AllItems
+            .Where(i => i.Role == IdCardItemRole.DynamicValue ||
+                        (i.Role == IdCardItemRole.StaticKept &&
+                         i.PairingMode != "static_header" &&
+                         i.PairingMode != "static_footer" &&
+                         i.PairingMode != "field_label"))
+            .Where(i => !claimedIds.Contains($"{i.ShapeStaticId}:{i.InlineLineStart}"))
+            .Where(i => i.YMm >= minBodyY && i.YMm <= maxBodyY)
+            .Where(i => !IsKnownFieldKey(i.OriginalText) &&
+                        !StaticBannerIndicators.Contains(CleanLabelText(i.OriginalText)) &&
+                        !StaticFooterIndicators.Contains(CleanLabelText(i.OriginalText)))
+            .ToList();
+
+        foreach (var cand in pool)
+        {
+            var text = (cand.OriginalText ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(text) || text.EndsWith(":", StringComparison.Ordinal)) continue;
+
+            if (string.Equals(target.ValueType, "phone", StringComparison.OrdinalIgnoreCase))
+            {
+                var lines = NormalizeLineBreaks(text).Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+                if (lines.Count > 0 && lines.All(IsPhoneMask) && text.IndexOf('|') < 0) return cand;
+            }
+            else if (string.Equals(target.ValueType, "date", StringComparison.OrdinalIgnoreCase))
+            {
+                if (IsDateMask(text)) return cand;
+            }
+            else if (string.Equals(target.ValueType, "blood_group", StringComparison.OrdinalIgnoreCase))
+            {
+                if (Regex.IsMatch(text, "^(?:A|B|AB|O)\\s*[+-](?:ve)?$", RegexOptions.IgnoreCase)) return cand;
+            }
+            else if (string.Equals(target.ValueType, "email", StringComparison.OrdinalIgnoreCase))
+            {
+                if (Regex.IsMatch(text, "^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$") && cand.YMm < input.PageHeightMm * 0.84) return cand;
+            }
+            else if (string.Equals(target.CanonicalKey, "class_section", StringComparison.OrdinalIgnoreCase))
+            {
+                if (IsClassOrSectionValueText(text, allowPlainSingleDigit: true)) return cand;
+            }
+            else if (string.Equals(target.ValueType, "address", StringComparison.OrdinalIgnoreCase))
+            {
+                var upper = text.ToUpperInvariant();
+                if ((text.IndexOf(',') >= 0 || text.IndexOf('\n') >= 0 || text.IndexOf('\r') >= 0 ||
+                     ContainsAny(upper, "PLOT", "FLAT", "ROAD", "STREET", "NAGAR", "COLONY", "VIHAR", "SECTOR", "DIST", "PIN")) &&
+                    !IsStaticFooterOrContactValue("ADDRESS", text) &&
+                    cand.YMm < input.PageHeightMm * 0.90)
+                {
+                    return cand;
+                }
+            }
+        }
+
+        return null;
     }
 
     public static void RebalanceAfterOverrides(IdCardTemplatePlan plan)
