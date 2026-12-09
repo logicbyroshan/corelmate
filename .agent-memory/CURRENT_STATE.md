@@ -122,3 +122,6 @@ Updated 2026-09-16 during bootstrap.
   - Encrypted saved API keys (`ProPanel`, `PrintFlow`, `SystemOne`) at rest via Windows DPAPI (`ApiSecretStore`), added `PrintFlow` Bearer API key support, and enforced TLS 1.2 + URL/HTTPS transport checks for non-loopback keys.
 - Removed `Fonts` Docker & Missing-Font Feature (Update 32):
   - Removed `FontsDockerPanel`, `GoogleFontsInstaller`, `CdrFontInspector`, `GoogleFontsCatalogParser`, `CorelDrawDockerBridge` document-font/CDR-open methods, and `ToggleFontsDocker` from `CorelMate.bas`; `CorelWorkspacePatcher` and `UserDraw.xslt` now strip any retired `Fonts` Docker/menu registrations so only `IDCard` and `Hindi` Dockers remain.
+- Removed ProPanel from CorelMate & Added 1-Click PrintFlow Workflow (Update 33):
+  - Removed `ProPanelModels.cs`, `ProPanelApiClient.cs`, `docs/PROPANEL_API.md`, Step 1 checklist, and target-guided ProPanel cross-check from `IDCard` Docker so PrintFlow handles panel data and single-card-per-page PDF export in the background.
+  - Added blank-template `+ Insert @Tag` / `+ Photo` canvas insertion (`InsertFieldOnActivePage`) and made `Send to PrintFlow` the primary 1-click action (auto-exports Clean Empty PDF + PrintFlow JSON and posts to PrintFlow with `autoStartPrint` enabled and confirmation popup off by default).
