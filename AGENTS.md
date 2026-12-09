@@ -2,7 +2,7 @@
 
 ## Project
 
-CorelMate is a Windows-first CorelDRAW productivity addon targeting CorelDRAW Graphics Suite 2026/v27 (and compatible v19–v28 suites). It provides three native right-side WPF Dockers (`IDCard`, `Hindi`, `Fonts`) and native navbar modal workflows (`Curves`, `Export`, `Color`) powered by `CorelMate.gms` and `CorelMate.Dialogs.exe`.
+CorelMate is a Windows-first CorelDRAW productivity addon targeting CorelDRAW Graphics Suite 2026/v27 (and compatible v19–v28 suites). It provides two native right-side WPF Dockers (`IDCard`, `Hindi`) and native navbar modal workflows (`Curves`, `Export`, `Color`) powered by `CorelMate.gms` and `CorelMate.Dialogs.exe`.
 
 ## Source Of Truth
 
@@ -12,9 +12,9 @@ Before meaningful work, read this file and the relevant `.agent-memory` files, t
 
 ## Repository Map
 
-- `src/CorelMate.Core`: host-independent workspace patcher, ID Card template analyzer, ProPanel/PrintFlow/SystemOne models & URL validators, `.cdr` ZIP font inspector, Google Fonts parser, and VBA/WPF modal protocol.
+- `src/CorelMate.Core`: host-independent workspace patcher, ID Card template analyzer, ProPanel/PrintFlow/SystemOne models & URL validators, and VBA/WPF modal protocol.
 - `src/CorelMate.HindiConverter`: offline Hindi encoding converter (`Unicode`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) and `English ↔ Hindi` phonetic/Hinglish engine.
-- `src/CorelMate.UI`: right-side WPF Dockers (`IdCardDockerPanel`, `HindiDockerPanel`, `FontsDockerPanel`), late-bound COM bridge (`CorelDrawDockerBridge`), DPAPI secret store (`ApiSecretStore`), HTTP API clients, and Google Fonts installer targeting `.NET Framework 4.8`.
+- `src/CorelMate.UI`: right-side WPF Dockers (`IdCardDockerPanel`, `HindiDockerPanel`), late-bound COM bridge (`CorelDrawDockerBridge`), DPAPI secret store (`ApiSecretStore`), and HTTP API clients targeting `.NET Framework 4.8`.
 - `src/CorelMate.Dialogs`: standalone WPF modal runner (`ActionModalWindow`, `ResultModalWindow`, `HindiConverterWindow`) launched by `CorelMate.gms` macros.
 - `tests/CorelMate.Tests`: dependency-free `.NET 10` executable test suite.
 - `scripts`: developer installation (`Install-Dev.ps1`), uninstallation (`Uninstall-Dev.ps1`), and optional local Decision AI runner (`Start-DecisionAI.ps1`).
@@ -28,7 +28,7 @@ Important files include `CorelMate.sln`, `Directory.Build.props`, `README.md`, `
 
 ## How It Works
 
-`scripts/Install-Dev.ps1` builds the solution, deploys `CorelMate.gms`, `CorelMate.UI.dll`, `CorelMate.Dialogs.exe`, and `UserDraw.xslt` to CorelDRAW user AppData, patches `_default.cdws` via `CorelWorkspacePatcher`, and registers the three Dockers when CorelDRAW is running. The Dockers interact with the active CorelDRAW session via late-bound `dynamic` COM in `CorelDrawDockerBridge`, while navbar modal commands (`Curves`, `Export`, `Color`) execute through `CorelMate.gms` + `CorelMate.Dialogs.exe`.
+`scripts/Install-Dev.ps1` builds the solution, deploys `CorelMate.gms`, `CorelMate.UI.dll`, `CorelMate.Dialogs.exe`, and `UserDraw.xslt` to CorelDRAW user AppData, patches `_default.cdws` via `CorelWorkspacePatcher`, and registers the two Dockers when CorelDRAW is running. The Dockers interact with the active CorelDRAW session via late-bound `dynamic` COM in `CorelDrawDockerBridge`, while navbar modal commands (`Curves`, `Export`, `Color`) execute through `CorelMate.gms` + `CorelMate.Dialogs.exe`.
 
 CorelDRAW 2026/v27.1 was verified to host a public parameterless WPF `UserControl`. WinForms controls failed during `ShowDocker`, so do not switch UI technology without a new real-host test and an ADR update.
 

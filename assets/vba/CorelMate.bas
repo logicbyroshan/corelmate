@@ -12,8 +12,6 @@ Private Const HINDI_DOCKER_GUID As String = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5
 Private Const HINDI_DOCKER_CLASS As String = "CorelMate.UI.HindiDockerPanel"
 Private Const IDCARD_DOCKER_GUID As String = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E5}"
 Private Const IDCARD_DOCKER_CLASS As String = "CorelMate.UI.IdCardDockerPanel"
-Private Const FONTS_DOCKER_GUID As String = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}"
-Private Const FONTS_DOCKER_CLASS As String = "CorelMate.UI.FontsDockerPanel"
 
 ' -------------------------------------------------------------------------
 ' MODERN MODAL & DOCKER ENTRYPOINTS (Bound to CorelMate Navbar Menu)
@@ -99,10 +97,6 @@ End Sub
 
 Public Sub ToggleIdCardDocker()
     ToggleNativeDocker IDCARD_DOCKER_GUID, IDCARD_DOCKER_CLASS, "IDCard"
-End Sub
-
-Public Sub ToggleFontsDocker()
-    ToggleNativeDocker FONTS_DOCKER_GUID, FONTS_DOCKER_CLASS, "Fonts"
 End Sub
 
 Public Sub OpenHindiConverterModal()

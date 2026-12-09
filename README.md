@@ -13,7 +13,7 @@
 	<a href="https://github.com/logicbyroshan/CorelMate/issues"><img src="https://img.shields.io/github/issues/logicbyroshan/CorelMate" alt="Open issues"></a>
 </p>
 
-CorelMate adds focused workflow tools to CorelDRAW while keeping CorelDRAW as the host application. It is built around a streamlined .NET architecture, three native right-side WPF Dockers (`IDCard`, `Hindi`, `Fonts`), and native `CorelMate` navbar modal workflows (`Curves`, `Export`, `Color`).
+CorelMate adds focused workflow tools to CorelDRAW while keeping CorelDRAW as the host application. It is built around a streamlined .NET architecture, two native right-side WPF Dockers (`IDCard`, `Hindi`), and native `CorelMate` navbar modal workflows (`Curves`, `Export`, `Color`).
 
 ## Current Status
 
@@ -21,11 +21,10 @@ CorelMate targets CorelDRAW Graphics Suite 2026 (v27.x) and supports CorelDRAW 2
 
 Currently available:
 
-- **Top Navbar Menu (`CorelMate` before `Help`)**: Single-word `Curves`, `Export`, `Color`, `IDCard`, `Hindi`, and `Fonts` entries.
+- **Top Navbar Menu (`CorelMate` before `Help`)**: Single-word `Curves`, `Export`, `Color`, `IDCard`, and `Hindi` entries.
 - **Native Right-Side WPF Dockers (`CorelMate.UI.dll`)**:
   - **`IDCard`**: 2-step ID Card template pipeline with ProPanel client field checklist / offline presets, smart layout & photo-slot analyzer, optional `/v1/systemone` Decision AI refinement, interactive missing-field cross-check & canvas insertion, non-destructive Clean/Tagged PDF + PrintFlow v2.0 JSON export, and PrintFlow API upload.
   - **`Hindi`**: Offline bidirectional Hindi font & encoding converter (`Unicode Devanagari`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) plus `English ↔ Hindi` phonetic/Hinglish transliteration with word suggestions and atomic undoable CorelDRAW replacement.
-  - **`Fonts`**: Active-document font inventory, pre-open `.cdr` ZIP font scanning, keyless Google Fonts / local folder font installer, and missing-font curving.
 - **Modern Modal Workflows (`CorelMate.Dialogs.exe` + `CorelMate.gms`)**: `Curves` (Page / All Pages / Selection), `Export` (CMYK Print PDF / ID Card JSON+PDF), and `Color` (CMYK / RGB).
 - **Security**: Saved external API keys (ProPanel, PrintFlow, Decision AI) are encrypted per-user via Windows DPAPI, TLS 1.2 is enforced, and non-loopback endpoints with API keys require `https://`.
 
@@ -44,9 +43,9 @@ CorelDRAW 2026
 
 | Project | Responsibility |
 |---|---|
-| `CorelMate.Core` | Workspace patching, ID Card analyzer, ProPanel/PrintFlow/SystemOne schemas & URL validators, `.cdr` font inspector, Google Fonts parser, modal protocol |
+| `CorelMate.Core` | Workspace patching, ID Card analyzer, ProPanel/PrintFlow/SystemOne schemas & URL validators, modal protocol |
 | `CorelMate.HindiConverter` | Offline Hindi encoding converter (`Unicode`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) and `English ↔ Hindi` phonetic engine |
-| `CorelMate.UI` | Right-side WPF Dockers (`IDCard`, `Hindi`, `Fonts`), late-bound COM bridge, DPAPI secret store, API clients, and Google Fonts installer |
+| `CorelMate.UI` | Right-side WPF Dockers (`IDCard`, `Hindi`), late-bound COM bridge, DPAPI secret store, API clients |
 | `CorelMate.Dialogs` | Standalone WPF modal dialogs for `Curves`, `Export`, `Color`, and fallback `Hindi` |
 | `CorelMate.Tests` | Dependency-free `.NET 10` test suite |
 
