@@ -63,21 +63,9 @@ public static class SystemOneSchema
         IdCardPageAnalysisInput input,
         IdCardTemplatePlan currentPlan,
         string modelName)
-        => BuildRequestJson(input, currentPlan, modelName, null);
-
-    public static string BuildRequestJson(
-        IdCardPageAnalysisInput input,
-        IdCardTemplatePlan currentPlan,
-        string modelName,
-        IReadOnlyList<ProPanelExpectedField>? targetFields)
     {
         if (input == null) throw new ArgumentNullException(nameof(input));
         if (currentPlan == null) throw new ArgumentNullException(nameof(currentPlan));
-
-        var checkedTargets = targetFields?.Where(f => f.IsChecked).ToList();
-        var expectedHintText = checkedTargets != null && checkedTargets.Count > 0
-            ? $" ONLY match these expected ProPanel fields: {string.Join(", ", checkedTargets.Select(f => f.CanonicalTag))}."
-            : string.Empty;
 
         var resolvedModel = string.IsNullOrWhiteSpace(modelName) ? SystemOneConfig.DefaultModel : modelName.Trim();
         var sb = new StringBuilder();
@@ -86,12 +74,6 @@ public static class SystemOneSchema
 
         // 1. State object containing full CorelDRAW geometry + preliminary rule tags
         sb.AppendLine("  \"state\": {");
-        if (checkedTargets != null && checkedTargets.Count > 0)
-        {
-            sb.Append("    \"expectedFields\": [")
-              .Append(string.Join(", ", checkedTargets.Select(f => $"\"{EscapeJson(f.CanonicalTag)}\"")))
-              .AppendLine("],");
-        }
         sb.AppendLine("    \"card\": {");
         sb.Append("      \"widthMm\": ").Append(input.PageWidthMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
         sb.Append("      \"heightMm\": ").Append(input.PageHeightMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
@@ -203,7 +185,7 @@ public static class SystemOneSchema
             questionChunks.Add(
                 $"    \"role_{idStr}\": {{\n" +
                 $"      \"type\": \"choice\",\n" +
-                $"      \"instructions\": \"Classify text shape id={idStr} ('{preview}' at y={t.YMm:0.#}mm, {t.SizePt:0.#}pt) on this ID card. 5 layout types: (1) key top + value bottom, (2) key left + value right, (3) small icon on left (hasLeftIcon=true) + value text on right, (4) centered no-key stack (centered=true: top is Name, then Class/Section, then Designation), (5) inline key:value.{EscapeJson(expectedHintText)}\",\n" +
+                $"      \"instructions\": \"Classify text shape id={idStr} ('{preview}' at y={t.YMm:0.#}mm, {t.SizePt:0.#}pt) on this ID card. 5 layout types: (1) key top + value bottom, (2) key left + value right, (3) small icon on left (hasLeftIcon=true) + value text on right, (4) centered no-key stack (centered=true: top is Name, then Class/Section, then Designation), (5) inline key:value.\",\n" +
                 "      \"criteria\": {\n" +
                 "        \"dynamic_value\": \"Placeholder mask (XXXX), standalone unkeyed field (Name, Designation, Teacher, Student, Phone/Mobile number, Class XII/X/10th/XII - A), or sample value paired with a label (Name, Ft's/Father/Mother/Guardian/Parents Name, DOB, Blood Grp, Mobile/Phone/Contact No, Class, Address)\",\n" +
                 "        \"static_label\": \"Fixed field caption label kept in template (e.g. DATE OF BIRTH, FATHER/HUS., FT'S NAME, GUARDIAN NAME, PARENTS NAME, CLASS, SEC, BLOOD GR., MOBILE/PHONE/CONTACT NO, ADDRESS:)\",\n" +

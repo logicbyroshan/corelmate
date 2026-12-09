@@ -58,8 +58,7 @@ internal sealed class SystemOneHttpClient
         SystemOneConfig config,
         IdCardPageAnalysisInput analysisInput,
         IdCardTemplatePlan plan,
-        CancellationToken cancellationToken,
-        IReadOnlyList<ProPanelExpectedField>? targetFields = null)
+        CancellationToken cancellationToken)
     {
         var cleanKey = (config.ApiKey ?? string.Empty).Trim();
         if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(config.EndpointUrl, hasApiKey: cleanKey.Length > 0, out var uri, out var urlErr) || uri == null)
@@ -69,7 +68,7 @@ internal sealed class SystemOneHttpClient
 
         try
         {
-            var payload = SystemOneSchema.BuildRequestJson(analysisInput, plan, config.ModelName, targetFields);
+            var payload = SystemOneSchema.BuildRequestJson(analysisInput, plan, config.ModelName);
             var client = new SystemOneHttpClient(uri.ToString(), cleanKey);
             var responseJson = await client.EvaluateSystemOneAsync(payload, cancellationToken).ConfigureAwait(false);
 
@@ -86,10 +85,6 @@ internal sealed class SystemOneHttpClient
             }
 
             var updatedCount = SystemOneSchema.ApplyDecisionsToPlan(analysisInput, plan, decisions);
-            if (targetFields != null && targetFields.Count > 0)
-            {
-                IdCardTemplateAnalyzer.ApplyTargetFieldGuidance(plan, analysisInput, targetFields);
-            }
             return new SystemOneApplyResult
             {
                 Success = true,

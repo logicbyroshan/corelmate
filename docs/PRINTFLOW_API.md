@@ -1,6 +1,6 @@
 # PrintFlow Template Import & Auto-Print API Contract
 
-When the user clicks **`Send to PrintFlow`** inside the CorelMate **`IDCard`** Docker, CorelMate submits the confirmed ID Card template directly to PrintFlow so batch card printing can begin immediately.
+When the user clicks **`Send to PrintFlow`** inside the CorelMate **`IDCard`** Docker, CorelMate automatically exports the Clean/Tagged Template PDF + PrintFlow v2.0 JSON non-destructively from the active CorelDRAW page and posts them directly to PrintFlow in the background so PrintFlow can pull panel data, apply mappings, generate single-card-per-page PDFs, and print/export automatically.
 
 ## Request Endpoint
 

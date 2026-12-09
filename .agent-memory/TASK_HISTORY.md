@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-09: Remove ProPanel from CorelMate & Enable 1-Click Automated PrintFlow Send
+
+Task: Remove ProPanel client-field fetching from CorelMate (PrintFlow handles panel data and card-per-page PDF generation in the background) and make `IDCard` Docker support blank-template `@Tag`/`@Photo` setup plus 1-click automated `Send to PrintFlow`.
+
+Files/areas affected: Deleted `src/CorelMate.Core/ProPanelModels.cs`, `src/CorelMate.UI/ProPanelApiClient.cs`, `docs/PROPANEL_API.md`; updated `IdCardTemplateAnalyzer.cs`, `SystemOneSchema.cs`, `SystemOneHttpClient.cs`, `CorelDrawDockerBridge.cs`, `IdCardDockerPanel.xaml`, `IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `docs/PRINTFLOW_API.md`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+1. Removed all ProPanel models, HTTP client, Step 1 checklist UI, and target-guided cross-check gating.
+2. Added `CorelDrawDockerBridge.InsertFieldOnActivePage` (`+ Insert @Tag`, `+ Photo`) for blank/background-only card setup alongside `+ Add Field` (map existing selection).
+3. Made `Send to PrintFlow` the primary 1-click button (`AutoStartPrint` on, `ConfirmBeforeExport` off by default) to auto-generate Clean Empty PDF + PrintFlow v2.0 JSON and send straight to PrintFlow in the background.
+
 ## 2026-12-09: Remove `Fonts` Docker & Missing-Font Feature
 
 Task: Completely remove the missing-font / Google Fonts Docker feature as requested by the user.

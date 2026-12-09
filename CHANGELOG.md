@@ -16,6 +16,15 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 33) - Remove ProPanel from CorelMate & 1-Click Automated PrintFlow Send
+
+- **Removed ProPanel Panel-Data Flow from CorelMate**:
+  - Deleted `ProPanelModels.cs`, `ProPanelApiClient.cs`, and `docs/PROPANEL_API.md`, and removed `ApplyTargetFieldGuidance` / `expectedFields` target-guided filtering from `IdCardTemplateAnalyzer.cs`, `SystemOneSchema.cs`, `SystemOneHttpClient.cs`, and `CorelDrawDockerBridge.cs`. PrintFlow now handles panel-data fetching, mapping verification, and single-card-per-page PDF export in the background.
+- **1-Click Automated `Send to PrintFlow` & Blank Template Setup (`IdCardDockerPanel`, `CorelDrawDockerBridge`)**:
+  - Removed the Step 1 ProPanel checklist and cross-check blocker so `IDCard` Docker opens directly into the live mapping view.
+  - Added quick blank-template field insertion (`+ Insert @Tag` and `+ Photo` via `CorelDrawDockerBridge.InsertFieldOnActivePage`) alongside `+ Add Field` (map existing CorelDRAW selection).
+  - Promoted **`Send to PrintFlow`** as the primary 1-click action (`AutoStartPrintCheckBox` enabled by default, `ConfirmBeforeExportCheckBox` unchecked by default for zero manual popups), automatically generating the Clean Empty PDF + PrintFlow v2.0 JSON and posting directly to PrintFlow in the background (with a secondary `Save Files` button for offline export).
+
 ## CorelMate 1.18.1 (Update 32) - Complete Removal of Missing Fonts Docker & Parsers
 
 - **Removed `Fonts` Right-Side Docker & Missing-Font Feature**:

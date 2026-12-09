@@ -35,525 +35,278 @@
                 ToolTip="Fresh scan active page (clears prior state)" />
       </Grid>
 
-      <!-- STEP 1: ProPanel Client Expected Fields Checklist -->
-      <StackPanel x:Name="Step1ChecklistPanel" Visibility="Visible">
-        <Border Background="{StaticResource CorelDockerSurface}"
-                BorderBrush="{StaticResource CorelDockerBorder}"
-                BorderThickness="1"
-                CornerRadius="2"
-                Padding="8,7"
-                Margin="0,2,0,6">
-          <StackPanel>
-            <TextBlock Text="Step 1: ProPanel Client Fields"
-                       Style="{StaticResource DockerSectionHeaderTextStyle}"
-                       Margin="0,0,0,4" />
-            <TextBlock Text="Fetch the client's card fields and check only what appears on this design."
-                       FontSize="10.5"
-                       Foreground="{StaticResource CorelDockerTextMuted}"
-                       TextWrapping="Wrap"
-                       Margin="0,0,0,6" />
-
-            <Grid Margin="0,0,0,6">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="48" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="4" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <TextBlock Grid.Column="0" Text="Client" Style="{StaticResource DockerFieldLabelStyle}" />
-              <TextBox x:Name="ProPanelClientIdTextBox"
-                       Grid.Column="1"
-                       PreviewKeyDown="ProPanelClientIdTextBox_PreviewKeyDown"
-                       Style="{StaticResource DockerCompactTextBoxStyle}"
-                       ToolTip="Enter Client / Order ID and click Fetch (press Enter)" />
-              <Button x:Name="FetchProPanelButton"
-                      Grid.Column="3"
-                      Content="Fetch"
-                      Click="FetchProPanelButton_Click"
-                      Style="{StaticResource DockerSecondaryButtonStyle}" />
-            </Grid>
-
-            <Grid Margin="0,0,0,4">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="3" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="3" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <TextBlock x:Name="ProPanelCountText"
-                         Grid.Column="0"
-                         Text="Fields (0/0)"
-                         FontSize="10.5"
-                         FontWeight="SemiBold"
-                         Foreground="{StaticResource CorelDockerTextSecondary}"
-                         VerticalAlignment="Center" />
-              <Button x:Name="LoadPresetsButton"
-                      Grid.Column="1"
-                      Content="Presets"
-                      Height="19"
-                      Padding="5,0"
-                      FontSize="10"
-                      Click="LoadPresetsButton_Click"
-                      Style="{StaticResource DockerSecondaryButtonStyle}"
-                      ToolTip="Load common ID card fields manually" />
-              <Button x:Name="ProPanelSelectAllButton"
-                      Grid.Column="3"
-                      Content="All"
-                      Height="19"
-                      Padding="5,0"
-                      FontSize="10"
-                      Click="ProPanelSelectAllButton_Click"
-                      Style="{StaticResource DockerSecondaryButtonStyle}" />
-              <Button x:Name="ProPanelSelectNoneButton"
-                      Grid.Column="5"
-                      Content="None"
-                      Height="19"
-                      Padding="5,0"
-                      FontSize="10"
-                      Click="ProPanelSelectNoneButton_Click"
-                      Style="{StaticResource DockerSecondaryButtonStyle}" />
-            </Grid>
-
-            <ListBox x:Name="ProPanelFieldsListBox"
-                     MinHeight="125"
-                     MaxHeight="210"
-                     Style="{StaticResource DockerListBoxStyle}">
-              <ListBox.ItemTemplate>
-                <DataTemplate>
-                  <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                            Content="{Binding DisplayLabel}"
-                            Click="ProPanelFieldCheckBox_Changed"
-                            Style="{StaticResource DockerCheckBoxStyle}"
-                            Margin="2,2" />
-                </DataTemplate>
-              </ListBox.ItemTemplate>
-            </ListBox>
-
-            <Grid Margin="0,5,0,0">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="4" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <ComboBox x:Name="ProPanelAddFieldComboBox"
-                        Grid.Column="0"
-                        IsEditable="True"
-                        IsTextSearchEnabled="True"
-                        PreviewKeyDown="ProPanelAddFieldComboBox_PreviewKeyDown"
-                        Style="{StaticResource DockerComboBoxStyle}"
-                        ToolTip="Add extra expected field locally (e.g. Father Name, Class, Phone)" />
-              <Button x:Name="ProPanelAddFieldButton"
-                      Grid.Column="2"
-                      Content="+ Add"
-                      Click="ProPanelAddFieldButton_Click"
-                      Style="{StaticResource DockerSecondaryButtonStyle}" />
-            </Grid>
-          </StackPanel>
-        </Border>
-
-        <TextBlock x:Name="Step1StatusText"
-                   Text="Fetch client fields or add items, then click Next."
-                   FontSize="11"
-                   Foreground="{StaticResource CorelDockerTextSecondary}"
-                   TextWrapping="Wrap"
-                   Margin="0,0,0,6" />
-
-        <Button x:Name="NextToAnalyzeButton"
-                Content="Next → Find Checked Fields"
-                Click="NextToAnalyzeButton_Click"
-                Style="{StaticResource DockerPrimaryButtonStyle}" />
-
-        <Button x:Name="SkipProPanelButton"
-                Content="Skip (Auto-Detect All Fields)"
-                Click="SkipProPanelButton_Click"
-                Style="{StaticResource DockerSecondaryButtonStyle}"
-                Margin="0,5,0,0" />
-      </StackPanel>
-
-      <!-- STEP 2: Target-Guided Card Analysis, Cross-Check & Export -->
-      <StackPanel x:Name="Step2MappingPanel" Visibility="Collapsed">
-        <Grid Margin="0,0,0,4">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="8" />
-            <ColumnDefinition Width="*" />
-          </Grid.ColumnDefinitions>
-          <Button x:Name="BackToStep1Button"
-                  Grid.Column="0"
-                  Content="← Fields"
-                  Height="21"
-                  Padding="7,0"
-                  FontSize="10.5"
-                  Click="BackToStep1Button_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}"
-                  ToolTip="Go back to Step 1 ProPanel checklist" />
-          <TextBlock x:Name="Step2ModeBadgeText"
-                     Grid.Column="2"
-                     Text="ProPanel Target Mode"
-                     FontSize="10.5"
+      <!-- Compact Detection Banner -->
+      <Border Background="{StaticResource CorelDockerSurface}"
+              BorderBrush="{StaticResource CorelDockerBorder}"
+              BorderThickness="1"
+              CornerRadius="2"
+              Padding="7,5"
+              Margin="0,2,0,6">
+        <StackPanel>
+          <TextBlock x:Name="DetectionBannerText"
+                     Text="Not scanned yet"
+                     FontSize="11"
                      FontWeight="SemiBold"
-                     Foreground="{StaticResource CorelDockerAccentBg}"
-                     VerticalAlignment="Center"
+                     Foreground="{StaticResource CorelDockerTextSecondary}"
                      TextTrimming="CharacterEllipsis" />
-        </Grid>
+          <TextBlock x:Name="PhotoSummaryText"
+                     Text="Photo Slot: —"
+                     FontSize="10"
+                     Foreground="{StaticResource CorelDockerTextMuted}"
+                     TextTrimming="CharacterEllipsis"
+                     Margin="0,2,0,0" />
+        </StackPanel>
+      </Border>
 
-        <!-- Compact Detection Banner -->
-        <Border Background="{StaticResource CorelDockerSurface}"
-                BorderBrush="{StaticResource CorelDockerBorder}"
-                BorderThickness="1"
-                CornerRadius="2"
-                Padding="7,5"
-                Margin="0,2,0,4">
-          <StackPanel>
-            <TextBlock x:Name="DetectionBannerText"
-                       Text="Not scanned yet"
-                       FontSize="11"
-                       FontWeight="SemiBold"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="PhotoSummaryText"
-                       Text="Photo Slot: —"
-                       FontSize="10"
-                       Foreground="{StaticResource CorelDockerTextMuted}"
-                       TextTrimming="CharacterEllipsis"
-                       Margin="0,2,0,0" />
-          </StackPanel>
-        </Border>
-
-        <!-- Strict Cross-Check Validation Strip -->
-        <Border x:Name="CrossCheckBannerBorder"
-                Visibility="Collapsed"
-                Background="{StaticResource CorelDockerSurface}"
-                BorderBrush="{StaticResource CorelDockerWarningFg}"
-                BorderThickness="1"
-                CornerRadius="2"
-                Padding="7,5"
-                Margin="0,0,0,6">
-          <StackPanel>
-            <TextBlock x:Name="CrossCheckSummaryText"
-                       Text="Cross-Check: 0/0 matched"
-                       FontSize="11"
-                       FontWeight="SemiBold"
-                       TextWrapping="Wrap" />
-            <ItemsControl x:Name="CrossCheckChipsItemsControl" Margin="0,4,0,0">
-              <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                  <WrapPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-              </ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Button Content="{Binding ChipLabel}"
-                          Foreground="{Binding ChipForeground}"
-                          BorderBrush="{Binding ChipBorder}"
-                          Background="Transparent"
-                          BorderThickness="1"
-                          FontSize="10"
-                          Padding="5,1"
-                          Margin="0,2,4,2"
-                          Cursor="Hand"
-                          Tag="{Binding}"
-                          Click="CrossCheckChipButton_Click"
-                          ToolTip="{Binding ChipTooltip}" />
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <!-- Interactive Ask-User Panel when any ProPanel field is still missing on card -->
-            <Border x:Name="MissingFieldAskPanel"
-                    Visibility="Collapsed"
-                    Background="{StaticResource CorelDockerSurfaceAlt}"
-                    BorderBrush="{StaticResource CorelDockerBorder}"
-                    BorderThickness="1"
-                    CornerRadius="2"
-                    Padding="6,5"
-                    Margin="0,5,0,0">
-              <StackPanel>
-                <TextBlock x:Name="MissingResolveTitleText"
-                           Text="Missing field: @Phone"
-                           FontSize="10.5"
-                           FontWeight="SemiBold"
-                           Foreground="{StaticResource CorelDockerTextPrimary}"
-                           TextWrapping="Wrap" />
-                <TextBlock Text="Select its object in CorelDRAW &amp; click Link, or insert it directly on the card:"
-                           FontSize="10"
-                           Foreground="{StaticResource CorelDockerTextMuted}"
-                           TextWrapping="Wrap"
-                           Margin="0,1,0,4" />
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="4" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="4" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <Button x:Name="LinkSelectedToMissingButton"
-                          Grid.Column="0"
-                          Content="Link Selection"
-                          Height="21"
-                          Padding="4,0"
-                          FontSize="10"
-                          Click="LinkSelectedToMissingButton_Click"
-                          Style="{StaticResource DockerPrimaryButtonStyle}"
-                          ToolTip="Map currently selected CorelDRAW shape to this missing field" />
-                  <Button x:Name="InsertMissingOnCardButton"
-                          Grid.Column="2"
-                          Content="+ Add on Card"
-                          Height="21"
-                          Padding="4,0"
-                          FontSize="10"
-                          Click="InsertMissingOnCardButton_Click"
-                          Style="{StaticResource DockerSecondaryButtonStyle}"
-                          ToolTip="Create this missing field directly onto the active CorelDRAW card" />
-                  <Button x:Name="SkipMissingFieldButton"
-                          Grid.Column="4"
-                          Content="Not Needed"
-                          Height="21"
-                          Padding="5,0"
-                          FontSize="10"
-                          Click="SkipMissingFieldButton_Click"
-                          Style="{StaticResource DockerSecondaryButtonStyle}"
-                          ToolTip="Uncheck this field if this card does not use it" />
-                </Grid>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-        </Border>
-
-        <!-- Detected Mapping List + Add Selected -->
-        <Grid Margin="0,0,0,4">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-            <ColumnDefinition Width="6" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <TextBlock x:Name="FieldsHeaderText"
-                     Grid.Column="0"
-                     Text="Fields (0)"
-                     Style="{StaticResource DockerSectionHeaderTextStyle}" />
-          <Button x:Name="AddSelectedButton"
-                  Grid.Column="1"
-                  Content="+ Add Field"
-                  Height="20"
-                  Padding="6,0"
-                  FontSize="10"
-                  Click="AddSelectedButton_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}"
-                  ToolTip="First select text or photo shape on your CorelDRAW design, then click to add as dynamic field" />
-          <CheckBox x:Name="ShowStaticCheckBox"
-                    Grid.Column="3"
-                    Content="Static"
-                    IsChecked="False"
-                    Checked="ShowStaticCheckBox_Changed"
-                    Unchecked="ShowStaticCheckBox_Changed"
-                    Style="{StaticResource DockerCheckBoxStyle}"
-                    ToolTip="Show static kept elements in the list" />
-        </Grid>
-
-        <ListBox x:Name="FieldsListBox"
-                 MinHeight="115"
-                 MaxHeight="200"
-                 SelectionChanged="FieldsListBox_SelectionChanged"
-                 Style="{StaticResource DockerListBoxStyle}">
-          <ListBox.ItemTemplate>
-            <DataTemplate>
-              <Grid Margin="2,3">
-                <Grid.RowDefinitions>
-                  <RowDefinition Height="Auto" />
-                  <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid Grid.Row="0">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Grid.Column="0"
-                             Text="{Binding Title}"
-                             FontWeight="SemiBold"
-                             FontSize="11"
-                             Foreground="{StaticResource CorelDockerTextPrimary}"
-                             TextTrimming="CharacterEllipsis" />
-                  <TextBlock Grid.Column="1"
-                             Text="{Binding RoleBadge}"
-                             FontSize="10"
-                             FontWeight="SemiBold"
-                             Foreground="{Binding BadgeBrush}"
-                             Margin="6,0,0,0" />
-                </Grid>
-                <TextBlock Grid.Row="1"
-                           Text="{Binding SubLine}"
-                           FontSize="10"
-                           Foreground="{StaticResource CorelDockerTextSecondary}"
-                           TextTrimming="CharacterEllipsis" />
-              </Grid>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-
-        <!-- Selected Item Role & Tag Editor -->
-        <Grid Margin="0,6,0,0">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="36" />
-            <ColumnDefinition Width="*" />
-          </Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Text="Role" Style="{StaticResource DockerFieldLabelStyle}" />
-          <ComboBox x:Name="ItemRoleComboBox"
-                    Grid.Column="1"
-                    IsEnabled="False"
-                    Style="{StaticResource DockerComboBoxStyle}">
-            <ComboBoxItem Content="Dynamic Value" Tag="DynamicValue" />
-            <ComboBoxItem Content="Static (Keep in PDF)" Tag="StaticKept" />
-            <ComboBoxItem Content="Photo Frame" Tag="PhotoFrame" />
-          </ComboBox>
-        </Grid>
-
-        <Grid Margin="0,4,0,0">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="36" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="4" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Text="Tag" Style="{StaticResource DockerFieldLabelStyle}" />
-          <ComboBox x:Name="PlaceholderTagComboBox"
-                    Grid.Column="1"
-                    IsEditable="True"
-                    IsTextSearchEnabled="True"
-                    IsEnabled="False"
-                    PreviewKeyDown="PlaceholderTagComboBox_PreviewKeyDown"
-                    Style="{StaticResource DockerComboBoxStyle}"
-                    ToolTip="Pick any standard field (@Name, @Phone, @Contact, @Mobile, @DOB...) or type a custom @Tag and press Enter" />
-          <Button x:Name="UpdateMappingButton"
+      <!-- Detected Mapping List + Map Selection -->
+      <Grid Margin="0,0,0,4">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="6" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock x:Name="FieldsHeaderText"
+                   Grid.Column="0"
+                   Text="Fields (0)"
+                   Style="{StaticResource DockerSectionHeaderTextStyle}" />
+        <Button x:Name="AddSelectedButton"
+                Grid.Column="1"
+                Content="+ Add Field"
+                Height="20"
+                Padding="6,0"
+                FontSize="10"
+                Click="AddSelectedButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Select text or photo shape on CorelDRAW canvas first, then click to map as dynamic field" />
+        <CheckBox x:Name="ShowStaticCheckBox"
                   Grid.Column="3"
-                  Content="Update"
-                  IsEnabled="False"
-                  Click="UpdateMappingButton_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}" />
-        </Grid>
-
-        <Border Style="{StaticResource DockerDividerStyle}" />
-
-        <!-- Checkbox-Controlled Template Output -->
-        <TextBlock Text="Template Output" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
-
-        <CheckBox x:Name="ExportPdfCheckBox"
-                  Content="Export Editable PDF (*_Template.pdf)"
-                  IsChecked="True"
-                  Checked="ExportOptionsCheckBox_Changed"
-                  Unchecked="ExportOptionsCheckBox_Changed"
-                  Style="{StaticResource DockerCheckBoxStyle}" />
-
-        <CheckBox x:Name="StripDynamicPdfCheckBox"
-                  Content="Clear dynamic fields &amp; sample photo in PDF"
-                  IsChecked="True"
-                  Margin="16,2,0,2"
-                  Style="{StaticResource DockerCheckBoxStyle}" />
-
-        <CheckBox x:Name="PutTagsPdfCheckBox"
-                  Content="Write @Tag placeholders in PDF"
+                  Content="Static"
                   IsChecked="False"
-                  Margin="16,2,0,2"
-                  Style="{StaticResource DockerCheckBoxStyle}" />
+                  Checked="ShowStaticCheckBox_Changed"
+                  Unchecked="ShowStaticCheckBox_Changed"
+                  Style="{StaticResource DockerCheckBoxStyle}"
+                  ToolTip="Show static kept elements in the list" />
+      </Grid>
 
-        <CheckBox x:Name="ExportJsonCheckBox"
-                  Content="Export PrintFlow JSON (*_Fields.json)"
-                  IsChecked="True"
-                  Style="{StaticResource DockerCheckBoxStyle}" />
+      <ListBox x:Name="FieldsListBox"
+               MinHeight="115"
+               MaxHeight="195"
+               SelectionChanged="FieldsListBox_SelectionChanged"
+               Style="{StaticResource DockerListBoxStyle}">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid Margin="2,3">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <Grid Grid.Row="0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Text="{Binding Title}"
+                           FontWeight="SemiBold"
+                           FontSize="11"
+                           Foreground="{StaticResource CorelDockerTextPrimary}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding RoleBadge}"
+                           FontSize="10"
+                           FontWeight="SemiBold"
+                           Foreground="{Binding BadgeBrush}"
+                           Margin="6,0,0,0" />
+              </Grid>
+              <TextBlock Grid.Row="1"
+                         Text="{Binding SubLine}"
+                         FontSize="10"
+                         Foreground="{StaticResource CorelDockerTextSecondary}"
+                         TextTrimming="CharacterEllipsis" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
 
-        <CheckBox x:Name="ConfirmBeforeExportCheckBox"
-                  Content="Confirm Dynamic/Static items before export"
-                  IsChecked="True"
-                  Style="{StaticResource DockerCheckBoxStyle}" />
+      <!-- Selected Item Role & Tag Editor -->
+      <Grid Margin="0,6,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="36" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="Role" Style="{StaticResource DockerFieldLabelStyle}" />
+        <ComboBox x:Name="ItemRoleComboBox"
+                  Grid.Column="1"
+                  IsEnabled="False"
+                  Style="{StaticResource DockerComboBoxStyle}">
+          <ComboBoxItem Content="Dynamic Value" Tag="DynamicValue" />
+          <ComboBoxItem Content="Static (Keep in PDF)" Tag="StaticKept" />
+          <ComboBoxItem Content="Photo Frame" Tag="PhotoFrame" />
+        </ComboBox>
+      </Grid>
 
-        <Grid Margin="0,6,0,0">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="40" />
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="4" />
-            <ColumnDefinition Width="26" />
-          </Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Text="Folder" Style="{StaticResource DockerFieldLabelStyle}" />
-          <TextBox x:Name="OutputFolderTextBox"
-                   Grid.Column="1"
-                   Style="{StaticResource DockerCompactTextBoxStyle}" />
-          <Button x:Name="BrowseFolderButton"
-                  Grid.Column="3"
-                  Content="..."
-                  Padding="0"
-                  Click="BrowseFolderButton_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}"
-                  ToolTip="Choose export folder" />
-        </Grid>
+      <Grid Margin="0,4,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="36" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="Tag" Style="{StaticResource DockerFieldLabelStyle}" />
+        <ComboBox x:Name="PlaceholderTagComboBox"
+                  Grid.Column="1"
+                  IsEditable="True"
+                  IsTextSearchEnabled="True"
+                  IsEnabled="False"
+                  PreviewKeyDown="PlaceholderTagComboBox_PreviewKeyDown"
+                  Style="{StaticResource DockerComboBoxStyle}"
+                  ToolTip="Pick a standard field (@Name, @Phone, @DOB...) or type a custom @Tag and press Enter" />
+        <Button x:Name="UpdateMappingButton"
+                Grid.Column="3"
+                Content="Update"
+                IsEnabled="False"
+                Click="UpdateMappingButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}" />
+      </Grid>
 
-        <Border Style="{StaticResource DockerDividerStyle}" />
-
-        <!-- Status & Primary Action -->
-        <TextBlock x:Name="StatusLineText"
-                   Text="Ready."
-                   FontSize="11"
-                   Foreground="{StaticResource CorelDockerTextSecondary}"
-                   TextWrapping="Wrap"
-                   Margin="0,0,0,6" />
-
-        <Grid>
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="6" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <Button x:Name="ExportButton"
+      <!-- Blank / Background-Only Card Field Insertion -->
+      <Grid Margin="0,6,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <ComboBox x:Name="InsertFieldComboBox"
                   Grid.Column="0"
-                  Content="Generate Template"
-                  Click="ExportButton_Click"
-                  Style="{StaticResource DockerPrimaryButtonStyle}" />
-          <Button x:Name="OpenFolderButton"
-                  Grid.Column="2"
-                  Content="Folder"
-                  Height="25"
-                  Click="OpenFolderButton_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}"
-                  ToolTip="Open output folder in Explorer" />
-        </Grid>
-      </StackPanel>
+                  IsEditable="True"
+                  IsTextSearchEnabled="True"
+                  PreviewKeyDown="InsertFieldComboBox_PreviewKeyDown"
+                  Style="{StaticResource DockerComboBoxStyle}"
+                  ToolTip="Pick or type a @Tag to insert directly onto a blank/background template" />
+        <Button x:Name="InsertTagButton"
+                Grid.Column="2"
+                Content="+ Insert @Tag"
+                Click="InsertTagButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Create a placeholder @Tag text object on the CorelDRAW page and map it" />
+        <Button x:Name="InsertPhotoBoxButton"
+                Grid.Column="4"
+                Content="+ Photo"
+                Click="InsertPhotoBoxButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Insert an empty @Photo frame rectangle on the CorelDRAW page" />
+      </Grid>
 
-      <!-- Hidden/Collapsed Advanced Section (ProPanel, PrintFlow API & SystemOne Decision AI) -->
-      <Expander Header="Advanced (ProPanel / PrintFlow / AI)"
+      <Border Style="{StaticResource DockerDividerStyle}" />
+
+      <!-- PrintFlow & Template Output -->
+      <TextBlock Text="PrintFlow Export" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+
+      <CheckBox x:Name="ExportPdfCheckBox"
+                Content="Export Editable PDF (*_Template.pdf)"
+                IsChecked="True"
+                Checked="ExportOptionsCheckBox_Changed"
+                Unchecked="ExportOptionsCheckBox_Changed"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+
+      <CheckBox x:Name="StripDynamicPdfCheckBox"
+                Content="Clear dynamic fields &amp; sample photo in PDF"
+                IsChecked="True"
+                Margin="16,2,0,2"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+
+      <CheckBox x:Name="PutTagsPdfCheckBox"
+                Content="Write @Tag placeholders in PDF"
+                IsChecked="False"
+                Margin="16,2,0,2"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+
+      <CheckBox x:Name="ExportJsonCheckBox"
+                Content="Export PrintFlow JSON (*_Fields.json)"
+                IsChecked="True"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+
+      <CheckBox x:Name="AutoStartPrintCheckBox"
+                Content="Auto-start PrintFlow job in background"
+                IsChecked="True"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+
+      <CheckBox x:Name="ConfirmBeforeExportCheckBox"
+                Content="Confirm items before send/export"
+                IsChecked="False"
+                Style="{StaticResource DockerCheckBoxStyle}" />
+
+      <Grid Margin="0,6,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="40" />
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="26" />
+        </Grid.ColumnDefinitions>
+        <TextBlock Grid.Column="0" Text="Folder" Style="{StaticResource DockerFieldLabelStyle}" />
+        <TextBox x:Name="OutputFolderTextBox"
+                 Grid.Column="1"
+                 Style="{StaticResource DockerCompactTextBoxStyle}" />
+        <Button x:Name="BrowseFolderButton"
+                Grid.Column="3"
+                Content="..."
+                Padding="0"
+                Click="BrowseFolderButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Choose export folder" />
+      </Grid>
+
+      <Border Style="{StaticResource DockerDividerStyle}" />
+
+      <!-- Status & 1-Click PrintFlow Action -->
+      <TextBlock x:Name="StatusLineText"
+                 Text="Ready."
+                 FontSize="11"
+                 Foreground="{StaticResource CorelDockerTextSecondary}"
+                 TextWrapping="Wrap"
+                 Margin="0,0,0,6" />
+
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="26" />
+        </Grid.ColumnDefinitions>
+        <Button x:Name="SendPrintFlowButton"
+                Grid.Column="0"
+                Content="Send to PrintFlow"
+                Click="SendPrintFlowButton_Click"
+                Style="{StaticResource DockerPrimaryButtonStyle}"
+                ToolTip="Automatically export template PDF + PrintFlow JSON and send to PrintFlow in background" />
+        <Button x:Name="ExportButton"
+                Grid.Column="2"
+                Content="Save Files"
+                Height="25"
+                Click="ExportButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Save PDF/JSON files locally without sending to PrintFlow" />
+        <Button x:Name="OpenFolderButton"
+                Grid.Column="4"
+                Content="📁"
+                Height="25"
+                Padding="0"
+                Click="OpenFolderButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Open output folder in Explorer" />
+      </Grid>
+
+      <!-- Collapsed Advanced Settings (PrintFlow API & SystemOne Decision AI) -->
+      <Expander Header="Advanced (PrintFlow / AI)"
                 IsExpanded="False"
                 FontSize="10.5"
                 Foreground="{StaticResource CorelDockerTextMuted}"
                 Margin="0,10,0,0">
         <StackPanel Margin="0,6,0,0">
-          <TextBlock Text="ProPanel Client Fields API" Style="{StaticResource DockerFieldLabelStyle}" FontWeight="SemiBold" Margin="0,0,0,2" />
-          <Grid Margin="0,0,0,3">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="36" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="URL" Style="{StaticResource DockerFieldLabelStyle}" />
-            <TextBox x:Name="ProPanelEndpointTextBox"
-                     Grid.Column="1"
-                     LostFocus="ProPanelConfigChanged"
-                     Style="{StaticResource DockerCompactTextBoxStyle}"
-                     ToolTip="Use {id} where Client ID should be inserted" />
-          </Grid>
-          <Grid Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="36" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="Key" Style="{StaticResource DockerFieldLabelStyle}" />
-            <PasswordBox x:Name="ProPanelApiKeyBox"
-                         Grid.Column="1"
-                         Height="23"
-                         FontSize="11"
-                         Padding="4,2"
-                         LostFocus="ProPanelConfigChanged" />
-          </Grid>
-
           <TextBlock Text="PrintFlow API" Style="{StaticResource DockerFieldLabelStyle}" FontWeight="SemiBold" Margin="0,0,0,2" />
           <Grid Margin="0,0,0,3">
             <Grid.ColumnDefinitions>
@@ -566,7 +319,7 @@
                      LostFocus="PrintFlowConfigChanged"
                      Style="{StaticResource DockerCompactTextBoxStyle}" />
           </Grid>
-          <Grid Margin="0,0,0,4">
+          <Grid Margin="0,0,0,8">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="36" />
               <ColumnDefinition Width="*" />
@@ -579,15 +332,6 @@
                          Padding="4,2"
                          LostFocus="PrintFlowConfigChanged" />
           </Grid>
-          <CheckBox x:Name="AutoStartPrintCheckBox"
-                    Content="Auto-start print job on PrintFlow"
-                    IsChecked="False"
-                    Style="{StaticResource DockerCheckBoxStyle}" />
-          <Button x:Name="SendPrintFlowButton"
-                  Content="Send to PrintFlow"
-                  Click="SendPrintFlowButton_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}"
-                  Margin="0,2,0,8" />
 
           <TextBlock Text="Decision AI (/v1/systemone)" Style="{StaticResource DockerFieldLabelStyle}" FontWeight="SemiBold" Margin="0,0,0,2" />
           <Grid Margin="0,0,0,3">

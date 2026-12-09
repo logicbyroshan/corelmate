@@ -12,7 +12,7 @@ Before meaningful work, read this file and the relevant `.agent-memory` files, t
 
 ## Repository Map
 
-- `src/CorelMate.Core`: host-independent workspace patcher, ID Card template analyzer, ProPanel/PrintFlow/SystemOne models & URL validators, and VBA/WPF modal protocol.
+- `src/CorelMate.Core`: host-independent workspace patcher, ID Card template analyzer, PrintFlow/SystemOne models & URL validators, and VBA/WPF modal protocol.
 - `src/CorelMate.HindiConverter`: offline Hindi encoding converter (`Unicode`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) and `English ↔ Hindi` phonetic/Hinglish engine.
 - `src/CorelMate.UI`: right-side WPF Dockers (`IdCardDockerPanel`, `HindiDockerPanel`), late-bound COM bridge (`CorelDrawDockerBridge`), DPAPI secret store (`ApiSecretStore`), and HTTP API clients targeting `.NET Framework 4.8`.
 - `src/CorelMate.Dialogs`: standalone WPF modal runner (`ActionModalWindow`, `ResultModalWindow`, `HindiConverterWindow`) launched by `CorelMate.gms` macros.
@@ -20,7 +20,7 @@ Before meaningful work, read this file and the relevant `.agent-memory` files, t
 - `scripts`: developer installation (`Install-Dev.ps1`), uninstallation (`Uninstall-Dev.ps1`), and optional local Decision AI runner (`Start-DecisionAI.ps1`).
 - `assets/brand`: canonical project logo and future brand assets.
 - `assets/gms` & `assets/vba`: `CorelMate.gms`, `GlobalMacros.gms`, and `CorelMate.bas` VBA workflows.
-- `docs`: API and feature documentation (`HINDI_CONVERTER.md`, `PRINTFLOW_API.md`, `PROPANEL_API.md`, `SYSTEMONE_AI.md`).
+- `docs`: API and feature documentation (`HINDI_CONVERTER.md`, `PRINTFLOW_API.md`, `SYSTEMONE_AI.md`).
 - `.agents`: existing CorelDRAW/project documentation.
 - `.agent-memory`: persistent agent audit, decisions, risks, and task history.
 

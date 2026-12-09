@@ -330,10 +330,6 @@ internal static class CorelDrawDockerBridge
     }
 
     public static IdCardDocumentSnapshot InspectActiveDocumentForIdCard()
-        => InspectActiveDocumentForIdCard(null);
-
-    public static IdCardDocumentSnapshot InspectActiveDocumentForIdCard(
-        IReadOnlyList<ProPanelExpectedField>? targetFields)
     {
         var snapshot = new IdCardDocumentSnapshot();
         var app = TryConnectRunningCorelDraw();
@@ -373,7 +369,7 @@ internal static class CorelDrawDockerBridge
 
             var analysisInput = CollectPageAnalysisInput(doc, activePage, snapshot.BaseName, snapshot.ActivePageIndex);
             snapshot.AnalysisInput = analysisInput;
-            snapshot.Plan = IdCardTemplateAnalyzer.AnalyzePage(analysisInput, targetFields);
+            snapshot.Plan = IdCardTemplateAnalyzer.AnalyzePage(analysisInput);
 
             snapshot.StatusMessage = $"{snapshot.DocumentName} • {snapshot.PageWidthMm:0.#} × {snapshot.PageHeightMm:0.#} mm ({snapshot.Plan.Orientation})";
         }
@@ -1231,19 +1227,14 @@ internal static class CorelDrawDockerBridge
         }
     }
 
-    public static bool CreateMissingFieldOnActivePage(
-        ProPanelExpectedField missingField,
-        IdCardTemplatePlan currentPlan,
+    public static bool InsertFieldOnActivePage(
+        string? rawTagOrName,
+        bool isPhotoBox,
+        IdCardTemplatePlan? currentPlan,
         out IdCardFieldPlanItem? createdItem,
         out string statusMessage)
     {
         createdItem = null;
-        if (missingField == null)
-        {
-            statusMessage = "No missing field specified.";
-            return false;
-        }
-
         var app = TryConnectRunningCorelDraw();
         if (app == null)
         {
@@ -1282,11 +1273,11 @@ internal static class CorelDrawDockerBridge
             var pageWidthMm = Math.Max(40.0, ToMillimeters(doc, ReadDouble(() => (double)page.SizeWidth)));
             var pageHeightMm = Math.Max(40.0, ToMillimeters(doc, ReadDouble(() => (double)page.SizeHeight)));
 
-            doc.BeginCommandGroup($"CorelMate: Insert {missingField.CanonicalTag}");
-            commandGroupStarted = true;
-
-            if (string.Equals(missingField.CanonicalKey, "photo", StringComparison.OrdinalIgnoreCase))
+            if (isPhotoBox)
             {
+                doc.BeginCommandGroup("CorelMate: Insert @Photo");
+                commandGroupStarted = true;
+
                 var boxW = 20.0;
                 var boxH = 24.0;
                 var xMm = Math.Max(4.0, (pageWidthMm - boxW) / 2.0);
@@ -1321,11 +1312,21 @@ internal static class CorelDrawDockerBridge
                     ColorHex = "#000000"
                 };
 
-                statusMessage = "Inserted Photo Frame rectangle onto active page and selected it.";
+                statusMessage = "Inserted @Photo frame onto active page.";
                 return true;
             }
 
-            // Pick a clean non-overlapping Y below the lowest dynamic field or in mid-card
+            var cleanRaw = string.IsNullOrWhiteSpace(rawTagOrName) ? "@Name" : rawTagOrName!.Trim();
+            var formattedTag = IdCardTemplateAnalyzer.FormatTagToken(cleanRaw);
+            var labelText = formattedTag.TrimStart('@');
+            var key = IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel(labelText, out var canonicalKey, out var valueType)
+                .Equals("@Field", StringComparison.OrdinalIgnoreCase)
+                ? Regex.Replace(labelText, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant()
+                : canonicalKey;
+
+            doc.BeginCommandGroup($"CorelMate: Insert {formattedTag}");
+            commandGroupStarted = true;
+
             var lowestDynBottom = pageHeightMm * 0.48;
             if (currentPlan != null && currentPlan.DynamicFields.Count > 0)
             {
@@ -1344,10 +1345,9 @@ internal static class CorelDrawDockerBridge
                 : "Arial";
             var textX = pageLeftX + FromMillimeters(doc, insertXMm);
             var textBottomY = pageTopY - FromMillimeters(doc, insertYMm + 3.5);
-            var displayText = missingField.CanonicalTag;
 
-            dynamic createdText = layer.CreateArtisticText(textX, textBottomY, displayText);
-            try { createdText.Name = missingField.FieldName; } catch { }
+            dynamic createdText = layer.CreateArtisticText(textX, textBottomY, formattedTag);
+            try { createdText.Name = labelText; } catch { }
             try { createdText.Text.Story.Font = dominantFont; } catch { }
             try { createdText.Text.Story.Size = 8.5f; } catch { }
             try { doc.ClearSelection(); createdText.Selected = true; } catch { }
@@ -1362,15 +1362,15 @@ internal static class CorelDrawDockerBridge
             {
                 PageIndex = pageIndex,
                 ShapeStaticId = textId,
-                ShapeName = missingField.FieldName,
+                ShapeName = labelText,
                 Role = IdCardItemRole.DynamicValue,
-                Key = missingField.CanonicalKey,
-                Placeholder = missingField.CanonicalTag,
-                Label = missingField.FieldName,
-                ValueType = missingField.ValueType,
+                Key = key,
+                Placeholder = formattedTag,
+                Label = labelText,
+                ValueType = valueType,
                 PairingMode = "manual_selection",
-                OriginalText = displayText,
-                SampleValue = displayText,
+                OriginalText = formattedTag,
+                SampleValue = formattedTag,
                 XMm = insertXMm,
                 YMm = insertYMm,
                 WidthMm = wMm,
@@ -1381,7 +1381,7 @@ internal static class CorelDrawDockerBridge
                 ColorHex = "#000000"
             };
 
-            statusMessage = $"Inserted '{displayText}' directly onto the CorelDRAW card and mapped it.";
+            statusMessage = $"Inserted '{formattedTag}' onto the CorelDRAW card and mapped it.";
             return true;
         }
         catch (Exception ex)
@@ -1395,6 +1395,7 @@ internal static class CorelDrawDockerBridge
             {
                 try { doc!.EndCommandGroup(); } catch { }
             }
+            try { app.Refresh(); } catch { }
         }
     }
 
