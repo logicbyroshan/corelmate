@@ -563,8 +563,21 @@
             <TextBlock Grid.Column="0" Text="URL" Style="{StaticResource DockerFieldLabelStyle}" />
             <TextBox x:Name="PrintFlowEndpointTextBox"
                      Grid.Column="1"
-                     LostFocus="PrintFlowEndpointTextBox_LostFocus"
+                     LostFocus="PrintFlowConfigChanged"
                      Style="{StaticResource DockerCompactTextBoxStyle}" />
+          </Grid>
+          <Grid Margin="0,0,0,4">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="36" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Key" Style="{StaticResource DockerFieldLabelStyle}" />
+            <PasswordBox x:Name="PrintFlowApiKeyBox"
+                         Grid.Column="1"
+                         Height="23"
+                         FontSize="11"
+                         Padding="4,2"
+                         LostFocus="PrintFlowConfigChanged" />
           </Grid>
           <CheckBox x:Name="AutoStartPrintCheckBox"
                     Content="Auto-start print job on PrintFlow"

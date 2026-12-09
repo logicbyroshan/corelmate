@@ -5,7 +5,7 @@ When the designer enters a **Client / Order ID** and clicks **`Fetch`** in **Ste
 ## Request Details
 
 - **Method**: `GET`
-- **Default URL Template**: `http://localhost:5000/api/propanel/clients/{id}/fields` (configurable in `Advanced` -> `ProPanel Client Fields API` and persisted locally in `%LOCALAPPDATA%\CorelMate\propanel_config.txt`)
+- **Default URL Template**: `http://localhost:5000/api/propanel/clients/{id}/fields` (configurable in `Advanced` -> `ProPanel Client Fields API` and persisted locally in `%LOCALAPPDATA%\CorelMate\propanel_config.txt`; API keys are encrypted per-user with Windows DPAPI and require `https://` for non-loopback hosts)
 - **Headers**:
   - `Accept: application/json`
   - `Authorization: Bearer <apiKey>` (when an optional Key is configured)

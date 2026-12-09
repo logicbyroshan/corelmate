@@ -11,7 +11,6 @@
     <ProjectReference Include="..\CorelMate.Core\CorelMate.Core.csproj" />
     <ProjectReference Include="..\CorelMate.HindiConverter\CorelMate.HindiConverter.csproj" />
     <Reference Include="Microsoft.CSharp" />
-    <Reference Include="Microsoft.CSharp" />
     <Resource Include="..\..\assets\brand\corelmate-logo.png">
       <Link>Assets\corelmate-logo.png</Link>
     </Resource>

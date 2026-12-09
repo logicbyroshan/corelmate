@@ -2,19 +2,16 @@
 
 ## Current Model
 
-There is no user authentication, authorization service, database, backend, or network API in the current code. The Docker runs locally inside CorelDRAW. The AI interface is only a future abstraction and currently sends nothing.
+CorelMate runs locally inside CorelDRAW and communicates only on explicit user action with:
+- Windows/Google Fonts public endpoints (when requested in `Fonts` Docker)
+- ProPanel Client Fields API (`GET`, optional Bearer key)
+- PrintFlow Template Import API (`POST multipart/form-data`, optional Bearer key)
+- Decision AI `/v1/systemone` API (`POST application/json`, optional Bearer key)
 
-## Rules
+## Rules & Protections
 
 - Never commit API keys, tokens, credentials, private keys, or secrets.
-- Never place secrets in `.agent-memory`, source, logs, scripts, or project files.
-- Future AI credentials must use an appropriate Windows secure credential mechanism rather than plaintext JSON.
-- Do not log complete AI conversations, artwork contents, passwords, or keys.
-- Do not add telemetry, analytics, remote code execution, automatic downloads, or network calls without an explicit reviewed task.
-- Treat CorelDRAW documents and selected artwork as sensitive user data.
-- Validate any future file import/export paths and avoid uncontrolled filesystem writes.
-- Review third-party dependencies before adding them; the current solution has none.
-
-## Known Security-Sensitive Areas
-
-The PowerShell scripts create a local COM automation object and load a local assembly into CorelDRAW. Any future installer, macro/bootstrap mechanism, AI provider, or document mutation code requires an explicit security review.
+- API keys persisted locally in `%LOCALAPPDATA%\CorelMate\*_config.txt` are encrypted per-user using Windows DPAPI (`ApiSecretStore` / `ProtectedData` with `DataProtectionScope.CurrentUser`); legacy plaintext `key=` entries are migrated automatically on load.
+- Endpoint validation (`PrintFlowEndpointHelper.TryValidateEndpointUrl`) rejects embedded URL credentials (`user:pass@host`), restricts schemes to `http`/`https`, enforces TLS 1.2 (`SecurityProtocolType.Tls12`), and requires `https://` whenever sending an API key to any non-loopback host.
+- Error snippets from HTTP responses are whitespace-normalized and truncated (`SanitizeErrorSnippet`), and secrets are never logged or surfaced in error messages.
+- Treat CorelDRAW documents and artwork as sensitive user data.

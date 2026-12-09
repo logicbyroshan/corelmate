@@ -30,7 +30,16 @@ public static class HindiConverterTests
         // 1b. Standalone safety check: unverified profiles must block silent conversion
         var safetyRegistry = new EncodingRegistry();
         safetyRegistry.Register(UnicodeDevanagariProfile.Create());
-        safetyRegistry.Register(AbbasiProfile.CreateSymbolPuaUnsupported());
+        safetyRegistry.Register(new EncodingProfile
+        {
+            Id = "test_pua_unsupported",
+            DisplayName = "Symbol PUA (Unsupported)",
+            Family = "Test",
+            SupportsDecode = false,
+            SupportsEncode = false,
+            VerificationStatus = VerificationStatus.UnverifiedUnsupported,
+            VerificationNotes = "Symbol PUA encoding is intentionally unsupported."
+        });
         var safetyMatrix = safetyRegistry.BuildCompatibilityMatrix();
         if (!safetyMatrix.Any(e => e.Status == "Unsupported"))
             throw new InvalidOperationException("Compatibility matrix must honestly report unsupported variants when present.");
@@ -300,7 +309,7 @@ public static class HindiConverterTests
         var puaBlocked = puaEngine.Convert(new ConversionRequest
         {
             InputText = "\uF064\uF06B",
-            SourceProfileId = AbbasiProfile.SymbolPuaProfileId,
+            SourceProfileId = "test_pua_unsupported",
             DestinationProfileId = UnicodeDevanagariProfile.ProfileId
         });
         if (puaBlocked.Success || !puaBlocked.Report.HasError)

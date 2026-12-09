@@ -2,7 +2,7 @@
 
 ## Project
 
-CorelMate is a Windows-first CorelDRAW productivity addon. It targets CorelDRAW Graphics Suite 2026/v27 and currently provides a verified WPF Docker, a generic Badge Generator, and a native Convert Text to Curves workflow. AI remains an abstraction-only future feature.
+CorelMate is a Windows-first CorelDRAW productivity addon targeting CorelDRAW Graphics Suite 2026/v27 (and compatible v19–v28 suites). It provides three native right-side WPF Dockers (`IDCard`, `Hindi`, `Fonts`) and native navbar modal workflows (`Curves`, `Export`, `Color`) powered by `CorelMate.gms` and `CorelMate.Dialogs.exe`.
 
 ## Source Of Truth
 
@@ -12,24 +12,23 @@ Before meaningful work, read this file and the relevant `.agent-memory` files, t
 
 ## Repository Map
 
-- `src/CorelMate.Core`: settings and host-independent core concepts.
-- `src/CorelMate.Badges`: pure placeholder, row, and badge layout logic; no CorelDRAW dependency.
-- `src/CorelMate.Curves`: future text-to-curves contract; implementation is intentionally unsupported.
-- `src/CorelMate.AI`: provider abstraction only.
-- `src/CorelMate.Infrastructure`: logging abstractions and infrastructure seams.
-- `src/CorelMate.UI`: WPF Docker control targeting .NET Framework 4.8.
-- `src/CorelMate.Host`: the only CorelDRAW/VGCore interop boundary and host adapter.
-- `tests/CorelMate.Tests`: dependency-free .NET 10 executable smoke test.
-- `scripts`: developer COM bootstrap and current-session Docker removal scripts.
+- `src/CorelMate.Core`: host-independent workspace patcher, ID Card template analyzer, ProPanel/PrintFlow/SystemOne models & URL validators, `.cdr` ZIP font inspector, Google Fonts parser, and VBA/WPF modal protocol.
+- `src/CorelMate.HindiConverter`: offline Hindi encoding converter (`Unicode`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) and `English ↔ Hindi` phonetic/Hinglish engine.
+- `src/CorelMate.UI`: right-side WPF Dockers (`IdCardDockerPanel`, `HindiDockerPanel`, `FontsDockerPanel`), late-bound COM bridge (`CorelDrawDockerBridge`), DPAPI secret store (`ApiSecretStore`), HTTP API clients, and Google Fonts installer targeting `.NET Framework 4.8`.
+- `src/CorelMate.Dialogs`: standalone WPF modal runner (`ActionModalWindow`, `ResultModalWindow`, `HindiConverterWindow`) launched by `CorelMate.gms` macros.
+- `tests/CorelMate.Tests`: dependency-free `.NET 10` executable test suite.
+- `scripts`: developer installation (`Install-Dev.ps1`), uninstallation (`Uninstall-Dev.ps1`), and optional local Decision AI runner (`Start-DecisionAI.ps1`).
 - `assets/brand`: canonical project logo and future brand assets.
+- `assets/gms` & `assets/vba`: `CorelMate.gms`, `GlobalMacros.gms`, and `CorelMate.bas` VBA workflows.
+- `docs`: API and feature documentation (`HINDI_CONVERTER.md`, `PRINTFLOW_API.md`, `PROPANEL_API.md`, `SYSTEMONE_AI.md`).
 - `.agents`: existing CorelDRAW/project documentation.
 - `.agent-memory`: persistent agent audit, decisions, risks, and task history.
 
-Important files include `CorelMate.sln`, `Directory.Build.props`, `README.md`, `src/CorelMate.Host/CorelMateAddIn.cs`, `src/CorelMate.Host/ICorelDrawHost.cs`, and `src/CorelMate.UI/CorelMatePanel.xaml`.
+Important files include `CorelMate.sln`, `Directory.Build.props`, `README.md`, `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, and `assets/vba/CorelMate.bas`.
 
 ## How It Works
 
-The developer script builds the solution, creates a CorelDRAW COM automation object, invokes `Application.FrameWork.AddDocker` with the permanent Docker GUID and WPF control class name, then shows the Docker. `CorelMate.Host` isolates CorelDRAW COM types; pure modules do not reference CorelDRAW or UI. The Docker currently reads no document data and performs no document mutation.
+`scripts/Install-Dev.ps1` builds the solution, deploys `CorelMate.gms`, `CorelMate.UI.dll`, `CorelMate.Dialogs.exe`, and `UserDraw.xslt` to CorelDRAW user AppData, patches `_default.cdws` via `CorelWorkspacePatcher`, and registers the three Dockers when CorelDRAW is running. The Dockers interact with the active CorelDRAW session via late-bound `dynamic` COM in `CorelDrawDockerBridge`, while navbar modal commands (`Curves`, `Export`, `Color`) execute through `CorelMate.gms` + `CorelMate.Dialogs.exe`.
 
 CorelDRAW 2026/v27.1 was verified to host a public parameterless WPF `UserControl`. WinForms controls failed during `ShowDocker`, so do not switch UI technology without a new real-host test and an ADR update.
 
@@ -42,22 +41,21 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Install-Dev.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\Uninstall-Dev.ps1
 ```
 
-The host project contains a machine-specific CorelDRAW SDK `HintPath`; verify the installed v27 path before building on another machine. Host integration requires CorelDRAW and cannot be replaced by a unit test.
+Host integration requires CorelDRAW and cannot be replaced by unit tests.
 
 ## Conventions
 
 - C# uses file-scoped namespaces, explicit framework imports, nullable reference types, and warnings as errors from `Directory.Build.props`.
-- Pure modules target `netstandard2.0`; host/UI target `net48` and x64 where required by the host.
-- Corel interop aliases are used when CorelDRAW and VGCore export duplicate type names.
+- Pure modules target `netstandard2.0`; UI/Dialogs target `net48`.
 - PowerShell scripts are used for developer host automation.
-- Tests are currently executable smoke tests with explicit assertions; do not claim CorelDRAW behavior from them.
-- Keep CorelDRAW object-model access in `CorelMate.Host`; expose only narrow abstractions to feature code.
+- Tests are executable smoke/unit tests with explicit assertions; do not claim CorelDRAW behavior from them.
+- Keep CorelDRAW COM access in `CorelDrawDockerBridge` / `CorelDrawTextBridge` on the UI context; pure modules (`CorelMate.Core`, `CorelMate.HindiConverter`) must not reference CorelDRAW or UI.
 - Do not add dependencies or invent formatting conventions without recording the reason.
 - Use `assets/brand/corelmate-logo.png` as the canonical logo path in repository documentation; do not duplicate or rename it casually.
 
 ## Safety And Security
 
-Never commit API keys, credentials, tokens, generated secrets, or machine-specific secret files. Do not add telemetry, network calls, automatic downloads, or background polling to the Docker. Keep CorelDRAW COM access on the host/UI context and do not move document operations to arbitrary background threads. Treat user artwork and future AI conversations as sensitive.
+Never commit API keys, credentials, tokens, generated secrets, or machine-specific secret files. Encrypt any locally persisted API keys with Windows DPAPI (`ApiSecretStore`) and enforce TLS 1.2 + HTTPS for non-loopback endpoints carrying credentials. Do not add telemetry or background polling to the Docker. Keep CorelDRAW COM access on the host/UI context and do not move document operations to arbitrary background threads. Treat user artwork and API payloads as sensitive.
 
 ## Change Workflow: Mandatory GitHub PR Rule
 
