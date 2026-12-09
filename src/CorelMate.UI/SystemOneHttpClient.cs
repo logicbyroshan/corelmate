@@ -6,12 +6,11 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using CorelMate.AI;
 using CorelMate.Core;
 
 namespace CorelMate.UI;
 
-internal sealed class SystemOneHttpClient : IDecisionModelProvider
+internal sealed class SystemOneHttpClient
 {
     private static readonly HttpClient SharedHttp = new HttpClient
     {
@@ -21,16 +20,11 @@ internal sealed class SystemOneHttpClient : IDecisionModelProvider
     private readonly string _endpointUrl;
     private readonly string _apiKey;
 
-    public string ProviderId => "systemone-http";
-
     public SystemOneHttpClient(string endpointUrl, string? apiKey = null)
     {
         _endpointUrl = (endpointUrl ?? string.Empty).Trim();
         _apiKey = (apiKey ?? string.Empty).Trim();
     }
-
-    public Task<string> SendTextAsync(string prompt, CancellationToken cancellationToken)
-        => EvaluateSystemOneAsync(prompt, cancellationToken);
 
     public async Task<string> EvaluateSystemOneAsync(string systemOneRequestJson, CancellationToken cancellationToken)
     {
@@ -39,6 +33,7 @@ internal sealed class SystemOneHttpClient : IDecisionModelProvider
         {
             Content = new StringContent(systemOneRequestJson, Encoding.UTF8, "application/json")
         };
+        req.Headers.TryAddWithoutValidation("X-CorelMate-Client", "1.18.1");
 
         if (!string.IsNullOrEmpty(_apiKey))
         {
@@ -49,7 +44,11 @@ internal sealed class SystemOneHttpClient : IDecisionModelProvider
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
         {
-            throw new HttpRequestException($"HTTP {(int)resp.StatusCode} {resp.ReasonPhrase}: {body}");
+            var snippet = PrintFlowEndpointHelper.SanitizeErrorSnippet(body);
+            throw new HttpRequestException(
+                string.IsNullOrEmpty(snippet)
+                    ? $"HTTP {(int)resp.StatusCode} ({resp.ReasonPhrase})"
+                    : $"HTTP {(int)resp.StatusCode}: {snippet}");
         }
 
         return body;
@@ -62,7 +61,8 @@ internal sealed class SystemOneHttpClient : IDecisionModelProvider
         CancellationToken cancellationToken,
         IReadOnlyList<ProPanelExpectedField>? targetFields = null)
     {
-        if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(config.EndpointUrl, out var uri, out var urlErr) || uri == null)
+        var cleanKey = (config.ApiKey ?? string.Empty).Trim();
+        if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(config.EndpointUrl, hasApiKey: cleanKey.Length > 0, out var uri, out var urlErr) || uri == null)
         {
             return new SystemOneApplyResult { Message = urlErr };
         }
@@ -70,7 +70,7 @@ internal sealed class SystemOneHttpClient : IDecisionModelProvider
         try
         {
             var payload = SystemOneSchema.BuildRequestJson(analysisInput, plan, config.ModelName, targetFields);
-            var client = new SystemOneHttpClient(uri.ToString(), config.ApiKey);
+            var client = new SystemOneHttpClient(uri.ToString(), cleanKey);
             var responseJson = await client.EvaluateSystemOneAsync(payload, cancellationToken).ConfigureAwait(false);
 
             var decisions = SystemOneSchema.ParseResponseDecisions(responseJson);
@@ -101,13 +101,22 @@ internal sealed class SystemOneHttpClient : IDecisionModelProvider
                     : $"AI ({config.ModelName}) verified all {plan.DynamicFields.Count} dynamic field(s)."
             };
         }
+        catch (TaskCanceledException)
+        {
+            return new SystemOneApplyResult
+            {
+                Success = false,
+                ModelUsed = config.ModelName,
+                Message = $"Decision AI request timed out ({uri.Host}:{uri.Port})."
+            };
+        }
         catch (Exception ex)
         {
             return new SystemOneApplyResult
             {
                 Success = false,
                 ModelUsed = config.ModelName,
-                Message = $"Decision AI offline ({uri.Host}:{uri.Port}): {ex.Message}"
+                Message = $"Decision AI error ({uri.Host}:{uri.Port}): {ex.Message}"
             };
         }
     }

@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-09: Install .NET Toolchain, Remove Unused/Stub Modules & Harden External APIs
+
+Task: Install .NET 10 SDK & .NET Framework 4.8.1 Developer Pack, remove all unused/retired/stub modules and release ZIP/precompiled extras, fix minor code/project duplicates, and harden ProPanel, PrintFlow, and Decision AI endpoints and key storage.
+
+Files/areas affected: `CorelMate.sln`, `src/CorelMate.Core/`, `src/CorelMate.UI/`, `src/CorelMate.Dialogs/`, `src/CorelMate.HindiConverter/`, `scripts/Install-Dev.ps1`, `tests/CorelMate.Tests/`, `docs/`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+1. Installed `Microsoft.DotNet.SDK.10` (`10.0.405`) and `Microsoft.DotNet.Framework.DeveloperPack_4` (`4.8.1`) via `winget`.
+2. Removed retired projects (`CorelMate.AI`, `CorelMate.Badges`, `CorelMate.Curves`, `CorelMate.Infrastructure`, `CorelMate.Host`), retired `CorelMatePanel` and unused theme/icon/settings/profile files, `scripts/Build-Release.ps1`, `scripts/Build-Gms.py`, `scripts/Show-CorelMate.ps1`, `packaging/`, and `assets/gms/ConvertAllToCurves.gms` (keeping `CorelMate.gms` + `GlobalMacros.gms` + `CorelMate.bas` for navbar macro execution).
+3. Moved `GenerateUserDrawXslt()` into `CorelWorkspacePatcher`, fixed duplicate code/references in `CorelMate.Dialogs`, added `ApiSecretStore` (Windows DPAPI `CurrentUser` encryption + plaintext migration), added `PrintFlow` API key support, and enforced TLS 1.2 + URL/HTTPS transport checks across all 3 API clients.
+
 ## 2026-12-04: Verified Live `kev-0.8b` Local Server & Hardened Hybrid Rule Protection
 
 Task: Start and verify `jaredpalmer/kev-0.8b` live on `http://127.0.0.1:8000/v1/systemone`, inspect its real predictions, protect high-confidence deterministic rules against false low-confidence AI demotions, and prepare for user's full key/value combinations list.

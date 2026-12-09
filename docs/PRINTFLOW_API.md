@@ -5,9 +5,10 @@ When the user clicks **`Send to PrintFlow`** inside the CorelMate **`IDCard`** D
 ## Request Endpoint
 
 - **Method**: `POST`
-- **Default URL**: `http://localhost:5000/api/printflow/templates/import` (configurable in the `IDCard` Docker and stored locally in `%LOCALAPPDATA%\CorelMate\printflow_endpoint.txt`)
+- **Default URL**: `http://localhost:5000/api/printflow/templates/import` (configurable in the `IDCard` Docker and stored locally in `%LOCALAPPDATA%\CorelMate\printflow_config.txt`; API keys are encrypted per-user with Windows DPAPI)
 - **Content-Type**: `multipart/form-data`
 - **Headers**:
+  - `Authorization: Bearer <apiKey>` *(optional; when configured in `Advanced -> PrintFlow API -> Key`. Sending an API key to a non-loopback host requires `https://`)*
   - `X-CorelMate-Client: 1.18.1`
   - `X-PrintFlow-AutoPrint: 1` (when **Auto-start print job on PrintFlow** is checked, otherwise `0`)
 

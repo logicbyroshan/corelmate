@@ -65,6 +65,14 @@ public static class ProPanelSchemaHelper
         string? clientId,
         out Uri? uri,
         out string errorMessage)
+        => TryBuildFetchUri(endpointTemplate, clientId, hasApiKey: false, out uri, out errorMessage);
+
+    public static bool TryBuildFetchUri(
+        string? endpointTemplate,
+        string? clientId,
+        bool hasApiKey,
+        out Uri? uri,
+        out string errorMessage)
     {
         uri = null;
         var cleanId = (clientId ?? string.Empty).Trim();
@@ -93,16 +101,7 @@ public static class ProPanelSchemaHelper
             resolvedUrl = rawTemplate.TrimEnd('/') + "/" + escapedId;
         }
 
-        if (!Uri.TryCreate(resolvedUrl, UriKind.Absolute, out var parsed) ||
-            (parsed.Scheme != Uri.UriSchemeHttp && parsed.Scheme != Uri.UriSchemeHttps))
-        {
-            errorMessage = "ProPanel URL must be a valid http:// or https:// endpoint.";
-            return false;
-        }
-
-        uri = parsed;
-        errorMessage = string.Empty;
-        return true;
+        return PrintFlowEndpointHelper.TryValidateEndpointUrl(resolvedUrl, hasApiKey, out uri, out errorMessage);
     }
 
     public static ProPanelClientProfile ParseClientFieldsResponse(string json, string? clientId = null)

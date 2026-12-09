@@ -2,12 +2,11 @@
   <PropertyGroup><TargetFramework>net48</TargetFramework><UseWPF>true</UseWPF><RootNamespace>CorelMate.UI</RootNamespace></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CorelMate.Core\CorelMate.Core.csproj" />
-    <ProjectReference Include="..\CorelMate.AI\CorelMate.AI.csproj" />
-    <ProjectReference Include="..\CorelMate.Host\CorelMate.Host.csproj" />
     <ProjectReference Include="..\CorelMate.HindiConverter\CorelMate.HindiConverter.csproj" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.Security" />
     <Reference Include="System.Windows.Forms" />
     <Resource Include="..\..\assets\brand\corelmate-logo.png">
       <Link>Assets\corelmate-logo.png</Link>

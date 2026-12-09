@@ -19,7 +19,8 @@ internal static class PrintFlowApiClient
         IdCardTemplatePlan plan,
         CancellationToken cancellationToken)
     {
-        if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(request.EndpointUrl, out var targetUri, out var urlError) || targetUri == null)
+        var cleanKey = (request.ApiKey ?? string.Empty).Trim();
+        if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(request.EndpointUrl, hasApiKey: cleanKey.Length > 0, out var targetUri, out var urlError) || targetUri == null)
         {
             return new PrintFlowUploadResult { Message = urlError };
         }
@@ -56,9 +57,14 @@ internal static class PrintFlowApiClient
             };
             msg.Headers.TryAddWithoutValidation("X-CorelMate-Client", "1.18.1");
             msg.Headers.TryAddWithoutValidation("X-PrintFlow-AutoPrint", request.AutoStartPrint ? "1" : "0");
+            if (cleanKey.Length > 0)
+            {
+                msg.Headers.Authorization = new AuthenticationHeaderValue("Bearer", cleanKey);
+            }
 
             using var resp = await SharedClient.SendAsync(msg, cancellationToken).ConfigureAwait(false);
             var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
+            var snippet = PrintFlowEndpointHelper.SanitizeErrorSnippet(body);
 
             return new PrintFlowUploadResult
             {
@@ -69,7 +75,15 @@ internal static class PrintFlowApiClient
                     ? (request.AutoStartPrint
                         ? $"Sent to PrintFlow (HTTP {(int)resp.StatusCode}) — auto-print requested."
                         : $"Template uploaded to PrintFlow (HTTP {(int)resp.StatusCode}).")
-                    : $"PrintFlow returned HTTP {(int)resp.StatusCode}: {(string.IsNullOrWhiteSpace(body) ? resp.ReasonPhrase : body)}"
+                    : $"PrintFlow returned HTTP {(int)resp.StatusCode}: {(string.IsNullOrWhiteSpace(snippet) ? resp.ReasonPhrase : snippet)}"
+            };
+        }
+        catch (TaskCanceledException)
+        {
+            return new PrintFlowUploadResult
+            {
+                Success = false,
+                Message = $"PrintFlow request timed out ({targetUri.Host}:{targetUri.Port})."
             };
         }
         catch (Exception ex)
@@ -86,7 +100,7 @@ internal static class PrintFlowApiClient
     {
         return new HttpClient
         {
-            Timeout = TimeSpan.FromSeconds(15)
+            Timeout = TimeSpan.FromSeconds(20)
         };
     }
 }

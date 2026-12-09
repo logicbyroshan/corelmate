@@ -10,7 +10,6 @@ $uiOutputDir = Join-Path $root "src\CorelMate.UI\bin\$Configuration\net48"
 $uiAssembly = Join-Path $uiOutputDir "CorelMate.UI.dll"
 $coreAssembly = Join-Path $root "src\CorelMate.Core\bin\$Configuration\netstandard2.0\CorelMate.Core.dll"
 $hindiAssembly = Join-Path $root "src\CorelMate.HindiConverter\bin\$Configuration\netstandard2.0\CorelMate.HindiConverter.dll"
-$hostAssembly = Join-Path $root "src\CorelMate.Host\bin\$Configuration\net48\CorelMate.Host.dll"
 $dialogsOutputDir = Join-Path $root "src\CorelMate.Dialogs\bin\$Configuration\net48"
 $dialogsExe = Join-Path $dialogsOutputDir "CorelMate.Dialogs.exe"
 
@@ -130,8 +129,7 @@ try {
 # 2. Deploy UserDraw.xslt Addon, WPF Dockers, and CorelMate.Dialogs modal host
 Write-Host "Deploying CorelMate native UI Addon (UserDraw.xslt), WPF Dockers, and modal UI host..." -ForegroundColor Cyan
 Add-Type -Path $coreAssembly
-Add-Type -Path $hostAssembly
-$xsltContent = [CorelMate.Host.CorelMenuIntegration]::GenerateUserDrawXslt()
+$xsltContent = [CorelMate.Core.CorelWorkspacePatcher]::GenerateUserDrawXslt()
 
 $appData = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
 $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)

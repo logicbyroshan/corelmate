@@ -608,4 +608,114 @@ public static class CorelWorkspacePatcher
                 ? Path.Combine(drawDir!, "Addons", "CorelMate", "CorelMate.UI.dll")
                 : string.Empty);
     }
+
+    public static string GenerateUserDrawXslt()
+    {
+        return @"<?xml version=""1.0""?>
+<xsl:stylesheet version=""1.0""
+    xmlns:xsl=""http://www.w3.org/1999/XSL/Transform""
+    xmlns:frmwrk=""Corel Framework Data""
+    exclude-result-prefixes=""frmwrk"">
+  <xsl:output method=""xml"" encoding=""UTF-8"" indent=""yes""/>
+
+  <frmwrk:uiconfig>
+    <frmwrk:applicationInfo name=""CorelDRAW"" framework=""CorelDRAW"" userConfiguration=""true"" />
+  </frmwrk:uiconfig>
+
+  <!-- Identity template: copy everything untouched -->
+  <xsl:template match=""node()|@*"">
+    <xsl:copy>
+      <xsl:apply-templates select=""node()|@*""/>
+    </xsl:copy>
+  </xsl:template>
+
+  <!-- Remove legacy CorelMate docker registration and superseded nested flyouts -->
+  <xsl:template match=""uiConfig/dockers/dockerData[@guid='{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}']""/>
+  <xsl:template match=""//dockerData[@guidRef='{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}']""/>
+  <xsl:template match=""//item[@guidRef='a63f9c4c-item-dock-9ac9-3a15c783d5d4']""/>
+  <xsl:template match=""//item[@guidRef='a63f9c4c-flyout-curves-3a15c783d5d1']""/>
+  <xsl:template match=""//item[@guidRef='a63f9c4c-flyout-export-3a15c783d5d2']""/>
+  <xsl:template match=""//item[@guidRef='a63f9c4c-flyout-color-3a15c783d5d3']""/>
+  <xsl:template match=""uiConfig/commandBars/commandBarData[@guid='a63f9c4c-cbar-curves-3a15c783d5d1']""/>
+  <xsl:template match=""uiConfig/commandBars/commandBarData[@guid='a63f9c4c-cbar-export-3a15c783d5d2']""/>
+  <xsl:template match=""uiConfig/commandBars/commandBarData[@guid='a63f9c4c-cbar-color-3a15c783d5d3']""/>
+
+  <!-- Register clean text-only menu commands in items -->
+  <xsl:template match=""uiConfig/items"">
+    <xsl:copy>
+      <xsl:apply-templates select=""node()|@*""/>
+
+      <!-- Master CorelMate Menu Item (text-only) -->
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-4e91-menu-9ac9-3a15c783d5d7'])"">
+        <itemData guid=""a63f9c4c-4e91-menu-9ac9-3a15c783d5d7"" flyoutBarRef=""a63f9c4c-cbef-4276-b686-adb4f77c80d6"" type=""flyout"" noBmpOnMenu=""true"" userCaption=""CorelMate"" userToolTip=""CorelMate Productivity Suite"" userCreated=""true""/>
+      </xsl:if>
+
+      <!-- Single-word text-only menu commands + native Docker toggles -->
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mcurv-3a15c783d5e1'])"">
+        <itemData guid=""a63f9c4c-cmd-mcurv-3a15c783d5e1"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenCurvesModal"" noBmpOnMenu=""true"" userCaption=""Curves"" userToolTip=""Convert text to curves (Page, All Pages, or Selection)""/>
+      </xsl:if>
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mexpo-3a15c783d5e2'])"">
+        <itemData guid=""a63f9c4c-cmd-mexpo-3a15c783d5e2"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenExportModal"" noBmpOnMenu=""true"" userCaption=""Export"" userToolTip=""Export print-ready CMYK PDF or ID Card template""/>
+      </xsl:if>
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mcolr-3a15c783d5e3'])"">
+        <itemData guid=""a63f9c4c-cmd-mcolr-3a15c783d5e3"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.OpenColorModal"" noBmpOnMenu=""true"" userCaption=""Color"" userToolTip=""Convert vector colors and bitmaps to CMYK or RGB""/>
+      </xsl:if>
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-midcd-3a15c783d5e5'])"">
+        <itemData guid=""a63f9c4c-cmd-midcd-3a15c783d5e5"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleIdCardDocker"" noBmpOnMenu=""true"" userCaption=""IDCard"" userToolTip=""Toggle ID Card Template Export Docker""/>
+      </xsl:if>
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
+        <itemData guid=""a63f9c4c-cmd-mhind-3a15c783d5e4"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleHindiDocker"" noBmpOnMenu=""true"" userCaption=""Hindi"" userToolTip=""Toggle Hindi Text Converter Docker""/>
+      </xsl:if>
+      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mfont-3a15c783d5e6'])"">
+        <itemData guid=""a63f9c4c-cmd-mfont-3a15c783d5e6"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleFontsDocker"" noBmpOnMenu=""true"" userCaption=""Fonts"" userToolTip=""Toggle Missing Google Fonts Installer &amp; Pre-Open Curve Docker""/>
+      </xsl:if>
+    </xsl:copy>
+  </xsl:template>
+
+  <!-- Append CommandBar for CorelMate with 6 single-word items -->
+  <xsl:template match=""uiConfig/commandBars"">
+    <xsl:copy>
+      <xsl:apply-templates select=""node()|@*""/>
+
+      <xsl:if test=""not(./commandBarData[@guid='a63f9c4c-cbef-4276-b686-adb4f77c80d6'])"">
+        <commandBarData guid=""a63f9c4c-cbef-4276-b686-adb4f77c80d6"" type=""menu"" nonLocalizableName=""CorelMate"" flyout=""true"">
+          <menu>
+            <item guidRef=""a63f9c4c-cmd-mcurv-3a15c783d5e1""/>
+            <item guidRef=""a63f9c4c-cmd-mexpo-3a15c783d5e2""/>
+            <item guidRef=""a63f9c4c-cmd-mcolr-3a15c783d5e3""/>
+            <item guidRef=""a63f9c4c-cmd-midcd-3a15c783d5e5""/>
+            <item guidRef=""a63f9c4c-cmd-mhind-3a15c783d5e4""/>
+            <item guidRef=""a63f9c4c-cmd-mfont-3a15c783d5e6""/>
+          </menu>
+        </commandBarData>
+      </xsl:if>
+    </xsl:copy>
+  </xsl:template>
+
+  <!-- Insert CorelMate BEFORE Help (71f8ffd6-46bd-43a3-8256-5412bc2d7741) in Menubar -->
+  <xsl:template match=""//commandBarData[@guid='f3016f3c-2847-4557-b61a-a2d05319cf18']/menubar/modeData/item[@guidRef='71f8ffd6-46bd-43a3-8256-5412bc2d7741']"">
+    <xsl:if test=""not(../item[@guidRef='a63f9c4c-4e91-menu-9ac9-3a15c783d5d7'])"">
+      <item guidRef=""a63f9c4c-4e91-menu-9ac9-3a15c783d5d7""/>
+    </xsl:if>
+    <xsl:copy-of select="".""/>
+  </xsl:template>
+
+  <!-- Append separator + IDCard + Hindi + Fonts to the bottom of the right-tray '+' Dockers list (3eaa9bbe-28fd-4672-9128-02974ee96332) -->
+  <xsl:template match=""//commandBarData[@guid='3eaa9bbe-28fd-4672-9128-02974ee96332']/menu"">
+    <xsl:copy>
+      <xsl:apply-templates select=""node()|@*""/>
+      <xsl:if test=""not(./item[@guidRef='a63f9c4c-cmd-midcd-3a15c783d5e5'])"">
+        <item guidRef=""266435b4-6e53-460f-9fa7-f45be187d400""/>
+        <item guidRef=""a63f9c4c-cmd-midcd-3a15c783d5e5""/>
+      </xsl:if>
+      <xsl:if test=""not(./item[@guidRef='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
+        <item guidRef=""a63f9c4c-cmd-mhind-3a15c783d5e4""/>
+      </xsl:if>
+      <xsl:if test=""not(./item[@guidRef='a63f9c4c-cmd-mfont-3a15c783d5e6'])"">
+        <item guidRef=""a63f9c4c-cmd-mfont-3a15c783d5e6""/>
+      </xsl:if>
+    </xsl:copy>
+  </xsl:template>
+</xsl:stylesheet>";
+    }
 }

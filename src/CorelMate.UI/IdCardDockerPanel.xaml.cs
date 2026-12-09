@@ -54,7 +54,7 @@ public partial class IdCardDockerPanel : UserControl
         ProPanelAddFieldComboBox.ItemsSource = IdCardTemplateAnalyzer.StandardTagOptions;
         OutputFolderTextBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         LoadProPanelConfigSetting();
-        LoadPrintFlowEndpointSetting();
+        LoadPrintFlowConfigSetting();
         LoadSystemOneConfigSetting();
         Loaded += (_, _) => OnDockerLoaded();
     }
@@ -1000,9 +1000,10 @@ public partial class IdCardDockerPanel : UserControl
         if (_isSendingApi) return;
 
         var endpointUrl = (PrintFlowEndpointTextBox.Text ?? string.Empty).Trim();
-        SavePrintFlowEndpointSetting(endpointUrl);
+        var printFlowKey = (PrintFlowApiKeyBox.Password ?? string.Empty).Trim();
+        SavePrintFlowConfigSetting(endpointUrl, printFlowKey);
 
-        if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(endpointUrl, out _, out var urlError))
+        if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(endpointUrl, hasApiKey: printFlowKey.Length > 0, out _, out var urlError))
         {
             SetStatus("warning", urlError);
             return;
@@ -1021,11 +1022,17 @@ public partial class IdCardDockerPanel : UserControl
 
         var needsExport = _lastExportResult == null ||
                           !_lastExportResult.Success ||
-                          (!string.IsNullOrEmpty(_lastExportResult.JsonPath) && !File.Exists(_lastExportResult.JsonPath)) ||
-                          (ExportPdfCheckBox.IsChecked == true && !string.IsNullOrEmpty(_lastExportResult.PdfPath) && !File.Exists(_lastExportResult.PdfPath));
+                          string.IsNullOrEmpty(_lastExportResult.PdfPath) ||
+                          !File.Exists(_lastExportResult.PdfPath) ||
+                          (!string.IsNullOrEmpty(_lastExportResult.JsonPath) && !File.Exists(_lastExportResult.JsonPath));
 
         if (needsExport)
         {
+            if (ExportPdfCheckBox.IsChecked != true)
+            {
+                SetStatus("warning", "Check 'PDF' under Outputs before sending to PrintFlow.");
+                return;
+            }
             if (!TryRunTemplateGeneration(out _)) return;
         }
 
@@ -1037,6 +1044,7 @@ public partial class IdCardDockerPanel : UserControl
         var req = new PrintFlowUploadRequest
         {
             EndpointUrl = endpointUrl,
+            ApiKey = printFlowKey,
             AutoStartPrint = AutoStartPrintCheckBox.IsChecked == true,
             DocumentName = _currentSnapshot.BaseName,
             TemplatePdfPath = export.PdfPath,
@@ -1132,35 +1140,35 @@ public partial class IdCardDockerPanel : UserControl
     private void LoadProPanelConfigSetting()
     {
         ProPanelEndpointTextBox.Text = ProPanelSchemaHelper.DefaultEndpointTemplate;
-        try
+        var path = GetProPanelSettingPath();
+        var map = ApiSecretStore.LoadConfigMap(path, "propanel", out var key, out var migrated);
+        if (map.TryGetValue("url", out var url) && !string.IsNullOrWhiteSpace(url))
         {
-            var path = GetProPanelSettingPath();
-            if (!File.Exists(path)) return;
-            foreach (var rawLine in File.ReadAllLines(path, Encoding.UTF8))
-            {
-                var sep = rawLine.IndexOf('=');
-                if (sep <= 0) continue;
-                var k = rawLine.Substring(0, sep).Trim();
-                var v = rawLine.Substring(sep + 1).Trim();
-                if (k == "url" && !string.IsNullOrEmpty(v)) ProPanelEndpointTextBox.Text = v;
-                else if (k == "client" && !string.IsNullOrEmpty(v)) ProPanelClientIdTextBox.Text = v;
-                else if (k == "key" && !string.IsNullOrEmpty(v)) ProPanelApiKeyBox.Password = v;
-            }
+            ProPanelEndpointTextBox.Text = url;
         }
-        catch { }
+        if (map.TryGetValue("client", out var client) && !string.IsNullOrWhiteSpace(client))
+        {
+            ProPanelClientIdTextBox.Text = client;
+        }
+        if (!string.IsNullOrEmpty(key))
+        {
+            ProPanelApiKeyBox.Password = key;
+        }
+        if (migrated)
+        {
+            SaveProPanelConfigSetting(ProPanelEndpointTextBox.Text, ProPanelClientIdTextBox.Text, key);
+        }
     }
 
     private static void SaveProPanelConfigSetting(string url, string clientId, string key)
     {
-        try
+        var cleanUrl = string.IsNullOrWhiteSpace(url) ? ProPanelSchemaHelper.DefaultEndpointTemplate : url.Trim();
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            var path = GetProPanelSettingPath();
-            var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir!);
-            var cleanUrl = string.IsNullOrWhiteSpace(url) ? ProPanelSchemaHelper.DefaultEndpointTemplate : url.Trim();
-            File.WriteAllText(path, $"url={cleanUrl}\nclient={(clientId ?? string.Empty).Trim()}\nkey={(key ?? string.Empty).Trim()}\n", new UTF8Encoding(false));
-        }
-        catch { }
+            ["url"] = cleanUrl,
+            ["client"] = (clientId ?? string.Empty).Trim()
+        };
+        ApiSecretStore.SaveConfigMap(GetProPanelSettingPath(), "propanel", values, key);
     }
 
     private static string GetProPanelSettingPath()
@@ -1182,75 +1190,100 @@ public partial class IdCardDockerPanel : UserControl
         SystemOneEndpointTextBox.Text = SystemOneConfig.DefaultEndpointUrl;
         SystemOneModelComboBox.Text = SystemOneConfig.DefaultModel;
 
-        try
+        var map = ApiSecretStore.LoadConfigMap(GetSystemOneSettingPath(), "systemone", out var key, out var migrated);
+        if (map.TryGetValue("url", out var url) && !string.IsNullOrWhiteSpace(url))
         {
-            var path = GetSystemOneSettingPath();
-            if (!File.Exists(path)) return;
-            foreach (var rawLine in File.ReadAllLines(path, Encoding.UTF8))
-            {
-                var sep = rawLine.IndexOf('=');
-                if (sep <= 0) continue;
-                var k = rawLine.Substring(0, sep).Trim();
-                var v = rawLine.Substring(sep + 1).Trim();
-                if (k == "url" && !string.IsNullOrEmpty(v)) SystemOneEndpointTextBox.Text = v;
-                else if (k == "model" && !string.IsNullOrEmpty(v)) SystemOneModelComboBox.Text = v;
-                else if (k == "key" && !string.IsNullOrEmpty(v)) SystemOneApiKeyBox.Password = v;
-            }
+            SystemOneEndpointTextBox.Text = url;
         }
-        catch { }
+        if (map.TryGetValue("model", out var model) && !string.IsNullOrWhiteSpace(model))
+        {
+            SystemOneModelComboBox.Text = model;
+        }
+        if (!string.IsNullOrEmpty(key))
+        {
+            SystemOneApiKeyBox.Password = key;
+        }
+        if (migrated)
+        {
+            SaveSystemOneConfigSetting(ReadCurrentSystemOneConfig());
+        }
     }
 
     private static void SaveSystemOneConfigSetting(SystemOneConfig cfg)
     {
-        try
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            var path = GetSystemOneSettingPath();
-            var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir!);
-            File.WriteAllText(path, $"url={cfg.EndpointUrl}\nmodel={cfg.ModelName}\nkey={cfg.ApiKey}\n", new UTF8Encoding(false));
-        }
-        catch { }
+            ["url"] = cfg.EndpointUrl,
+            ["model"] = cfg.ModelName
+        };
+        ApiSecretStore.SaveConfigMap(GetSystemOneSettingPath(), "systemone", values, cfg.ApiKey);
     }
 
     private static string GetSystemOneSettingPath()
         => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CorelMate", "systemone_config.txt");
 
-    private void PrintFlowEndpointTextBox_LostFocus(object sender, RoutedEventArgs e)
-        => SavePrintFlowEndpointSetting(PrintFlowEndpointTextBox.Text ?? string.Empty);
-
-    private void LoadPrintFlowEndpointSetting()
+    private void PrintFlowConfigChanged(object sender, RoutedEventArgs e)
     {
+        if (!IsLoaded) return;
+        SavePrintFlowConfigSetting(
+            PrintFlowEndpointTextBox.Text ?? string.Empty,
+            PrintFlowApiKeyBox.Password ?? string.Empty);
+    }
+
+    private void LoadPrintFlowConfigSetting()
+    {
+        PrintFlowEndpointTextBox.Text = PrintFlowUploadRequest.DefaultEndpointUrl;
+
+        var configPath = GetPrintFlowConfigPath();
+        if (File.Exists(configPath))
+        {
+            var map = ApiSecretStore.LoadConfigMap(configPath, "printflow", out var key, out var migrated);
+            if (map.TryGetValue("url", out var url) && !string.IsNullOrWhiteSpace(url))
+            {
+                PrintFlowEndpointTextBox.Text = url;
+            }
+            if (!string.IsNullOrEmpty(key))
+            {
+                PrintFlowApiKeyBox.Password = key;
+            }
+            if (migrated)
+            {
+                SavePrintFlowConfigSetting(PrintFlowEndpointTextBox.Text, key);
+            }
+            return;
+        }
+
+        // Migrate legacy printflow_endpoint.txt into printflow_config.txt
         try
         {
-            var path = GetEndpointSettingPath();
-            if (File.Exists(path))
+            var legacyPath = GetLegacyEndpointSettingPath();
+            if (File.Exists(legacyPath))
             {
-                var saved = File.ReadAllText(path, Encoding.UTF8).Trim();
+                var saved = File.ReadAllText(legacyPath, Encoding.UTF8).Trim();
                 if (!string.IsNullOrEmpty(saved))
                 {
                     PrintFlowEndpointTextBox.Text = saved;
-                    return;
+                    SavePrintFlowConfigSetting(saved, string.Empty);
                 }
             }
         }
         catch { }
-
-        PrintFlowEndpointTextBox.Text = PrintFlowUploadRequest.DefaultEndpointUrl;
     }
 
-    private static void SavePrintFlowEndpointSetting(string url)
+    private static void SavePrintFlowConfigSetting(string url, string apiKey)
     {
-        try
+        var cleanUrl = string.IsNullOrWhiteSpace(url) ? PrintFlowUploadRequest.DefaultEndpointUrl : url.Trim();
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            var path = GetEndpointSettingPath();
-            var dir = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir!);
-            File.WriteAllText(path, (url ?? string.Empty).Trim(), new UTF8Encoding(false));
-        }
-        catch { }
+            ["url"] = cleanUrl
+        };
+        ApiSecretStore.SaveConfigMap(GetPrintFlowConfigPath(), "printflow", values, apiKey);
     }
 
-    private static string GetEndpointSettingPath()
+    private static string GetPrintFlowConfigPath()
+        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CorelMate", "printflow_config.txt");
+
+    private static string GetLegacyEndpointSettingPath()
         => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CorelMate", "printflow_endpoint.txt");
 
     private void OpenFolderButton_Click(object sender, RoutedEventArgs e)

@@ -13,87 +13,50 @@
 	<a href="https://github.com/logicbyroshan/CorelMate/issues"><img src="https://img.shields.io/github/issues/logicbyroshan/CorelMate" alt="Open issues"></a>
 </p>
 
-CorelMate adds focused workflow tools to CorelDRAW while keeping CorelDRAW as the host application. It is built around a modular .NET architecture, a native-feeling WPF Docker, and a narrow CorelDRAW Object Model boundary.
+CorelMate adds focused workflow tools to CorelDRAW while keeping CorelDRAW as the host application. It is built around a streamlined .NET architecture, three native right-side WPF Dockers (`IDCard`, `Hindi`, `Fonts`), and native `CorelMate` navbar modal workflows (`Curves`, `Export`, `Color`).
 
 ## Current Status
 
-CorelMate is an active pre-1.0 open-source project targeting CorelDRAW Graphics Suite 2026, internal version 27.x.
+CorelMate targets CorelDRAW Graphics Suite 2026 (v27.x) and supports CorelDRAW 2017–2026+ workspace integration.
 
 Currently available:
 
-- WPF Docker hosted through CorelDRAW's `FrameWork.AddDocker` API.
-- Generic Badge Generator with `{{VARIABLE}}` placeholders, dynamic rows, quantities, millimeter layout, preview, and multi-page generation.
-- Native Convert Text to Curves workflow for selected artistic and paragraph text.
-- Local CSV and XLSX import mapped into the same normalized Badge Generator rows as manual entry.
-- Host-independent smoke tests and a reproducible release ZIP workflow.
+- **Top Navbar Menu (`CorelMate` before `Help`)**: Single-word `Curves`, `Export`, `Color`, `IDCard`, `Hindi`, and `Fonts` entries.
+- **Native Right-Side WPF Dockers (`CorelMate.UI.dll`)**:
+  - **`IDCard`**: 2-step ID Card template pipeline with ProPanel client field checklist / offline presets, smart layout & photo-slot analyzer, optional `/v1/systemone` Decision AI refinement, interactive missing-field cross-check & canvas insertion, non-destructive Clean/Tagged PDF + PrintFlow v2.0 JSON export, and PrintFlow API upload.
+  - **`Hindi`**: Offline bidirectional Hindi font & encoding converter (`Unicode Devanagari`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) plus `English ↔ Hindi` phonetic/Hinglish transliteration with word suggestions and atomic undoable CorelDRAW replacement.
+  - **`Fonts`**: Active-document font inventory, pre-open `.cdr` ZIP font scanning, keyless Google Fonts / local folder font installer, and missing-font curving.
+- **Modern Modal Workflows (`CorelMate.Dialogs.exe` + `CorelMate.gms`)**: `Curves` (Page / All Pages / Selection), `Export` (CMYK Print PDF / ID Card JSON+PDF), and `Color` (CMYK / RGB).
+- **Security**: Saved external API keys (ProPanel, PrintFlow, Decision AI) are encrypted per-user via Windows DPAPI, TLS 1.2 is enforced, and non-loopback endpoints with API keys require `https://`.
 
 Still limited or unverified:
 
-- Automatic `.addon` startup registration is not verified for .NET assemblies on v27.1.
+- Automatic `.addon` startup registration is not verified for `.NET` assemblies on v27.1 (installation patches `_default.cdws` + `UserDraw.xslt` + `CorelMate.gms`).
 - Full click-by-click Docker UI validation requires a foreground CorelDRAW session.
-- Special containers, symbols, and text-on-path behavior need further testing.
-- AI, licensing, telemetry, and installer redesign are not part of the current release.
-
-Do not use the pre-1.0 build for destructive artwork workflows without testing against a copy of the document.
-
-## Features
-
-### Badge Generator
-
-Create one master badge in CorelDRAW, select it, and generate copies from manually entered data rows. The engine is generic and does not contain school-specific fields.
-
-- Detects placeholders such as `{{TITLE}}` and `{{STANDARD}}` recursively through groups.
-- Preserves the selected master by duplicating it through CorelDRAW's object model.
-- Supports quantities, gaps, margins, page fitting, and additional pages.
-- Keeps calculations in millimeters at the application boundary.
-- Uses CorelDRAW command grouping so generation can be undone as one operation where supported.
-
-### Convert Text to Curves
-
-Preflights the current selection, reports convertible/locked/hidden text, asks for confirmation, and calls CorelDRAW's native `Shape.ConvertToCurves()` operation. Unrelated rectangles, images, and other vector objects are not flattened.
-
-### CSV / XLSX Import
-
-After capturing a master, choose **Import CSV / XLSX** in the Badge Generator. CorelMate reads the first worksheet for XLSX, detects headers case-insensitively, maps headers to detected placeholders, recognizes `QUANTITY` or `QTY`, reports unused columns, and validates the complete dataset before CorelDRAW is changed. CSV parsing supports quoted commas, escaped quotes, multiline fields, UTF-8, CRLF, and LF.
 
 ## Architecture
 
 ```text
 CorelDRAW 2026
-	|
-	v
-WPF CorelMate Docker
-	|
-	v
-CorelMate.UI -> CorelMate.Host
-					|-> CorelMate.Badges
-					|-> CorelMate.Curves
-					|-> CorelMate.Core
-					|-> CorelMate.Infrastructure
-					`-> CorelMate.AI (abstraction only)
+	|-- Navbar Macros (CorelMate.gms) --> CorelMate.Dialogs.exe --> CorelMate.Core / HindiConverter
+	`-- Right-Side Dockers (CorelMate.UI.dll) --------------------> CorelMate.Core / HindiConverter
 ```
 
 | Project | Responsibility |
 |---|---|
-| `CorelMate.Core` | Shared settings and domain concepts |
-| `CorelMate.Badges` | Pure placeholders, data rows, layout, and page planning |
-| `CorelMate.Curves` | Pure conversion summaries and Curves contracts |
-| `CorelMate.Host` | CorelDRAW/VGCore COM adapter and document mutation |
-| `CorelMate.UI` | WPF Docker and user workflows |
-| `CorelMate.Infrastructure` | Logging and infrastructure seams |
-| `CorelMate.AI` | Future provider abstraction; no network implementation |
-| `CorelMate.Tests` | Dependency-free executable smoke tests |
+| `CorelMate.Core` | Workspace patching, ID Card analyzer, ProPanel/PrintFlow/SystemOne schemas & URL validators, `.cdr` font inspector, Google Fonts parser, modal protocol |
+| `CorelMate.HindiConverter` | Offline Hindi encoding converter (`Unicode`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) and `English ↔ Hindi` phonetic engine |
+| `CorelMate.UI` | Right-side WPF Dockers (`IDCard`, `Hindi`, `Fonts`), late-bound COM bridge, DPAPI secret store, API clients, and Google Fonts installer |
+| `CorelMate.Dialogs` | Standalone WPF modal dialogs for `Curves`, `Export`, `Color`, and fallback `Hindi` |
+| `CorelMate.Tests` | Dependency-free `.NET 10` test suite |
 
 ## Requirements
 
 - Windows 10/11 x64
-- CorelDRAW Graphics Suite 2026, v27.1.0.129 tested locally
-- .NET Framework 4.8 Developer Pack
-- .NET SDK 10.0.103 or compatible SDK
+- CorelDRAW Graphics Suite 2026 (v27.1.0.129 tested locally)
+- .NET Framework 4.8.1 Developer Pack
+- .NET SDK 10.0 or compatible SDK
 - PowerShell 5.1 or later
-- CorelDRAW installed for host integration tests
-
-The host project references Corel's installed assemblies through a machine-specific SDK path. Recheck `src/CorelMate.Host/CorelMate.Host.csproj` on another machine before building.
 
 ## Build And Test
 
@@ -102,11 +65,7 @@ dotnet build .\CorelMate.sln -c Release
 dotnet run --project .\tests\CorelMate.Tests\CorelMate.Tests.csproj -c Release
 ```
 
-The smoke test covers pure placeholder, quantity, layout, and conversion-summary behavior. It does not replace a real CorelDRAW integration test.
-
-Import parsers and mapping are covered with synthetic CSV/XLSX data, including Unicode and invalid-data cases. No real personal/student datasets are stored in the repository.
-
-## Development Docker
+## Development Install / Uninstall
 
 ```powershell
 dotnet build .\CorelMate.sln -c Release
@@ -114,28 +73,16 @@ powershell -ExecutionPolicy Bypass -File .\scripts\Install-Dev.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\Uninstall-Dev.ps1
 ```
 
-These scripts use COM automation and do not modify CorelDRAW installation files. Close CorelDRAW before rebuilding if it has loaded a Docker assembly and MSBuild reports a file lock.
-
-## Release Package
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\Build-Release.ps1
-```
-
-This creates `artifacts\CorelMate-1.18.1-docker.zip`. The package contains the WPF Docker and required managed CorelMate assemblies, plus package-local session install/remove scripts and a README. It excludes source, tests, PDBs, secrets, local paths, and Corel-owned interop assemblies.
-
-Extract the ZIP and run `Install-CorelMate.ps1` or `Uninstall-CorelMate.ps1`. Automatic `.addon` startup is explicitly not claimed because the supported .NET startup mechanism is not verified for v27.1.
+Close CorelDRAW before rebuilding/installing if `CorelDRW.exe` has loaded `CorelMate.UI.dll` and locks files in AppData.
 
 ## Documentation
 
 - [Development guide and agent rules](AGENTS.md)
 - [Contribution guide](CONTRIBUTING.md)
-- [CorelDRAW integration research](.agents/CORELDRAW_INTEGRATION.md)
-- [Architecture](.agents/ARCHITECTURE.md)
-- [Testing strategy and results](.agents/TESTING.md)
-- [Roadmap](.agents/ROADMAP.md)
-- [Known limitations](.agents/KNOWN_LIMITATIONS.md)
-- [Project decisions](.agents/DECISIONS.md)
+- [Hindi converter matrix](docs/HINDI_CONVERTER.md)
+- [ProPanel API contract](docs/PROPANEL_API.md)
+- [PrintFlow API contract](docs/PRINTFLOW_API.md)
+- [Decision AI `/v1/systemone` integration](docs/SYSTEMONE_AI.md)
 - [Change history](CHANGELOG.md)
 
 Read the relevant `.agents/` and `.agent-memory/` files before making changes.

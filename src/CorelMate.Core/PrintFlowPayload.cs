@@ -1,10 +1,12 @@
 using System;
+using System.Text.RegularExpressions;
 
 namespace CorelMate.Core;
 
 public sealed class PrintFlowUploadRequest
 {
     public string EndpointUrl { get; set; } = DefaultEndpointUrl;
+    public string ApiKey { get; set; } = string.Empty;
     public string DocumentName { get; set; } = string.Empty;
     public string TemplatePdfPath { get; set; } = string.Empty;
     public string FieldsJsonPath { get; set; } = string.Empty;
@@ -25,16 +27,19 @@ public sealed class PrintFlowUploadResult
 public static class PrintFlowEndpointHelper
 {
     public static bool TryValidateEndpointUrl(string? rawUrl, out Uri? normalizedUri, out string error)
+        => TryValidateEndpointUrl(rawUrl, hasApiKey: false, out normalizedUri, out error);
+
+    public static bool TryValidateEndpointUrl(string? rawUrl, bool hasApiKey, out Uri? normalizedUri, out string error)
     {
         normalizedUri = null;
         if (string.IsNullOrWhiteSpace(rawUrl))
         {
-            error = "Enter a PrintFlow API endpoint URL.";
+            error = "Enter an API endpoint URL.";
             return false;
         }
 
         var trimmed = rawUrl!.Trim();
-        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri))
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(uri.Host))
         {
             error = "Endpoint URL is not valid.";
             return false;
@@ -47,9 +52,30 @@ public static class PrintFlowEndpointHelper
             return false;
         }
 
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            error = "Credentials inside the endpoint URL are not allowed. Use the Key field instead.";
+            return false;
+        }
+
+        if (hasApiKey &&
+            !uri.IsLoopback &&
+            string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
+        {
+            error = "Sending an API key to a non-local server requires https://.";
+            return false;
+        }
+
         normalizedUri = uri;
         error = string.Empty;
         return true;
+    }
+
+    public static string SanitizeErrorSnippet(string? text, int maxLength = 240)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+        var single = Regex.Replace(text!.Trim(), "\\s+", " ");
+        return single.Length <= maxLength ? single : single.Substring(0, maxLength - 1) + "…";
     }
 
     public static string BuildApiEnvelopeJson(PrintFlowUploadRequest request, IdCardTemplatePlan plan)

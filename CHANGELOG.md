@@ -16,6 +16,17 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 31) - Toolchain Setup, Retired Code Cleanup & External API Security Hardening
+
+- **Full Cleanup of Retired / Unused / Stub Modules**:
+  - Removed retired projects (`CorelMate.AI`, `CorelMate.Badges`, `CorelMate.Curves`, `CorelMate.Infrastructure`, `CorelMate.Host`), retired `CorelMatePanel` + legacy `Theme2017`–`Theme2026` / `CorelMateThemeManager` / `CorelMateIcons` / `CorelMateSettings` / `CorelCompatibilityRegistry` / `CorelInstallationInfo` / `DocumentInspectorModels` (including the stale `doc.ToUnits` bug in `CorelDocumentInspector` and `CorelDrawBadgeGenerator`), unregistered `AbbasiProfile` & `ChanakyaProfile`, `scripts/Build-Release.ps1`, `scripts/Build-Gms.py`, `scripts/Show-CorelMate.ps1`, `packaging/`, and `assets/gms/ConvertAllToCurves.gms`.
+  - Moved `GenerateUserDrawXslt()` into `CorelMate.Core.CorelWorkspacePatcher` and updated `scripts/Install-Dev.ps1` so installation no longer requires `CorelMate.Host` or Corel interop `HintPath` references.
+  - Fixed duplicate `hindi` mode check in `CorelMate.Dialogs/App.xaml.cs` and duplicate `Microsoft.CSharp` reference in `CorelMate.Dialogs.csproj`.
+- **External API Hardening (`ProPanel`, `PrintFlow`, `Decision AI`)**:
+  - Added `ApiSecretStore` (`CorelMate.UI`) encrypting saved ProPanel, PrintFlow, and SystemOne API keys at rest via Windows DPAPI (`ProtectedData` / `DataProtectionScope.CurrentUser`), with automatic one-way migration of any legacy plaintext `key=` entries and `printflow_endpoint.txt` to `printflow_config.txt`.
+  - Added optional `PrintFlow` Bearer API key support (`PrintFlowUploadRequest.ApiKey`, `PrintFlowApiKeyBox` in `IdCardDockerPanel`, `Authorization: Bearer ...` header).
+  - Enforced TLS 1.2 (`SecurityProtocolType.Tls12`), rejected URLs with embedded credentials (`user:pass@host`), required `https://` whenever sending an API key to a non-loopback host, truncated sanitized error snippets (`PrintFlowEndpointHelper.SanitizeErrorSnippet`), and guarded `Send to PrintFlow` when the `PDF` export checkbox is unchecked.
+
 ## CorelMate 1.18.1 (Update 30) - Ask-User Cross-Check Resolver, Manual Presets & Direct Canvas Field Insertion
 
 - **Step 1 Offline Presets (`ProPanelSchemaHelper.CreateCommonPresets`, `LoadPresetsButton`)**:
