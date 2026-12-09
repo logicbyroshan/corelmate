@@ -211,23 +211,25 @@ try {
 try {
     $app = [System.Runtime.InteropServices.Marshal]::GetActiveObject('CorelDRAW.Application')
     if ($app) {
-        $legacyDockerGuid = '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}'
-        try {
-            if ($app.FrameWork.IsDockerVisible($legacyDockerGuid)) { $app.FrameWork.HideDocker($legacyDockerGuid) }
-            $app.FrameWork.RemoveDocker($legacyDockerGuid)
-        } catch {}
+        $legacyDockerGuids = @(
+            '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}',
+            '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}'
+        )
+        foreach ($dg in $legacyDockerGuids) {
+            try {
+                if ($app.FrameWork.IsDockerVisible($dg)) { $app.FrameWork.HideDocker($dg) }
+                $app.FrameWork.RemoveDocker($dg)
+            } catch {}
+        }
 
         $hindiGuid = [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerGuid
         $idCardGuid = [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerGuid
-        $fontsGuid = [CorelMate.Core.CorelWorkspacePatcher]::FontsDockerGuid
         try { $app.FrameWork.RemoveDocker($hindiGuid) } catch {}
         try { $app.FrameWork.RemoveDocker($idCardGuid) } catch {}
-        try { $app.FrameWork.RemoveDocker($fontsGuid) } catch {}
         if (Test-Path $firstDeployedUi) {
             $app.FrameWork.AddDocker($idCardGuid, [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerClassName, $firstDeployedUi)
             $app.FrameWork.AddDocker($hindiGuid, [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerClassName, $firstDeployedUi)
-            $app.FrameWork.AddDocker($fontsGuid, [CorelMate.Core.CorelWorkspacePatcher]::FontsDockerClassName, $firstDeployedUi)
-            Write-Host "  [OK] IDCard, Hindi, and Fonts Dockers registered on active CorelDRAW instance." -ForegroundColor Green
+            Write-Host "  [OK] IDCard and Hindi Dockers registered on active CorelDRAW instance." -ForegroundColor Green
         }
     }
 } catch {
@@ -242,5 +244,4 @@ Write-Host "    -> Export  (Print CMYK PDF | ID Card modal)" -ForegroundColor Wh
 Write-Host "    -> Color   (CMYK | RGB modal)" -ForegroundColor White
 Write-Host "    -> IDCard  (Right-side native Docker drawer)" -ForegroundColor White
 Write-Host "    -> Hindi   (Right-side native Docker drawer)" -ForegroundColor White
-Write-Host "    -> Fonts   (Google Fonts auto-install + pre-open curve Docker)" -ForegroundColor White
 Write-Host "  (Restart CorelDRAW to load updated workspace Dockers & menus)`n" -ForegroundColor Gray

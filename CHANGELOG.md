@@ -16,6 +16,13 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 32) - Complete Removal of Missing Fonts Docker & Parsers
+
+- **Removed `Fonts` Right-Side Docker & Missing-Font Feature**:
+  - Deleted `FontsDockerPanel` (`.xaml`/`.xaml.cs`), `GoogleFontsInstaller.cs`, `CdrFontInspector.cs`, and `GoogleFontsCatalogParser.cs`.
+  - Removed `Fonts` Docker registration, navbar menu entry, right-tray `+` menu entry, and `UserDraw.xslt` item, while adding automatic cleanup rules in `CorelWorkspacePatcher` and `UserDraw.xslt` to strip any previously registered `Fonts` Docker/menu nodes (`{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}`) from existing workspaces.
+  - Removed `InspectActiveDocumentFonts`, `ForceCorelFontTableRefresh`, `OpenCdrDocument`, `CurveActiveDocumentFonts`, and `ReloadActiveDocument` from `CorelDrawDockerBridge.cs`, removed `ToggleFontsDocker` from `assets/vba/CorelMate.bas`, and updated `scripts/Install-Dev.ps1` and `tests/CorelMate.Tests/Program.cs`.
+
 ## CorelMate 1.18.1 (Update 31) - Toolchain Setup, Retired Code Cleanup & External API Security Hardening
 
 - **Full Cleanup of Retired / Unused / Stub Modules**:

@@ -82,15 +82,21 @@ public static class CorelWorkspacePatcher
     {
         if (xml == null) throw new ArgumentNullException(nameof(xml));
 
-        // 1. Clean up superseded combined Docker and register dedicated Hindi & IDCard Dockers
-        var legacyDockerNode = xml.SelectSingleNode($"//dockers/dockerData[@guid='{DockerGuid}']");
-        legacyDockerNode?.ParentNode?.RemoveChild(legacyDockerNode);
+        // 1. Clean up superseded combined Docker and retired Fonts Docker; register dedicated Hindi & IDCard Dockers
+        foreach (var retiredGuid in new[] { DockerGuid, FontsDockerGuid })
+        {
+            var retiredDockerNode = xml.SelectSingleNode($"//dockers/dockerData[@guid='{retiredGuid}']");
+            retiredDockerNode?.ParentNode?.RemoveChild(retiredDockerNode);
 
-        var legacyTrayDocker = xml.SelectSingleNode($"//viewHost[@guid='{RightDockTrayGuid}']/dockerData[@guidRef='{DockerGuid}']");
-        legacyTrayDocker?.ParentNode?.RemoveChild(legacyTrayDocker);
+            var retiredTrayDocker = xml.SelectSingleNode($"//viewHost[@guid='{RightDockTrayGuid}']/dockerData[@guidRef='{retiredGuid}']");
+            retiredTrayDocker?.ParentNode?.RemoveChild(retiredTrayDocker);
+        }
 
-        var winDockerItem = xml.SelectSingleNode($"//modeData[@guid='{WindowMenuModeGuid}']/item[@guidRef='{ItemShowDockerGuid}']");
-        winDockerItem?.ParentNode?.RemoveChild(winDockerItem);
+        foreach (var retiredMenuItem in new[] { ItemShowDockerGuid, CmdFontsDockerGuid })
+        {
+            var winDockerItem = xml.SelectSingleNode($"//modeData[@guid='{WindowMenuModeGuid}']/item[@guidRef='{retiredMenuItem}']");
+            winDockerItem?.ParentNode?.RemoveChild(winDockerItem);
+        }
 
         var dockersNode = xml.SelectSingleNode("//dockers") as XmlElement;
         if (dockersNode == null)
@@ -103,7 +109,6 @@ public static class CorelWorkspacePatcher
         {
             EnsureDockerData(dockersNode, IdCardDockerGuid, "IDCard", IdCardDockerHostedItemGuid);
             EnsureDockerData(dockersNode, HindiDockerGuid, "Hindi", HindiDockerHostedItemGuid);
-            EnsureDockerData(dockersNode, FontsDockerGuid, "Fonts", FontsDockerHostedItemGuid);
         }
 
         // 2. Ensure <items> exists
@@ -119,6 +124,8 @@ public static class CorelWorkspacePatcher
             // Remove all legacy docker, obsolete menu items, and superseded nested submenu items
             string[] legacyItemGuids = {
                 DockerHostedItemGuid,
+                FontsDockerHostedItemGuid,
+                CmdFontsDockerGuid,
                 ItemShowDockerGuid,
                 "a63f9c4c-item-page-9ac9-3a15c783d5d1",
                 "a63f9c4c-item-pall-9ac9-3a15c783d5d2",
@@ -155,12 +162,6 @@ public static class CorelWorkspacePatcher
                 {
                     ["type"] = "wpfhost",
                     ["hostedType"] = $"{uiAssemblyPath},{HindiDockerClassName}"
-                });
-
-                EnsureItemData(itemsNode, FontsDockerHostedItemGuid, new Dictionary<string, string>
-                {
-                    ["type"] = "wpfhost",
-                    ["hostedType"] = $"{uiAssemblyPath},{FontsDockerClassName}"
                 });
             }
 
@@ -214,14 +215,6 @@ public static class CorelWorkspacePatcher
                 ["userCaption"] = "Hindi",
                 ["userToolTip"] = "Toggle Hindi Text Converter Docker"
             });
-
-            EnsureItemData(itemsNode, CmdFontsDockerGuid, new Dictionary<string, string>
-            {
-                ["type"] = "checkButton",
-                ["check"] = $"*Docker('{FontsDockerGuid}')",
-                ["userCaption"] = "Fonts",
-                ["userToolTip"] = "Toggle Missing Google Fonts Installer & Pre-Open Curve Docker"
-            });
         }
 
         // 3. Ensure <commandBars> exists and build clean 5-item single-word CorelMate menu
@@ -242,15 +235,14 @@ public static class CorelWorkspacePatcher
                 oldCb?.ParentNode?.RemoveChild(oldCb);
             }
 
-            // Master CorelMate command bar with 6 single-word items
+            // Master CorelMate command bar with 5 single-word items
             EnsureCommandBarMenu(cbs, CorelMateCommandBarGuid, "CorelMate", new[]
             {
                 CmdCurvesModalGuid,
                 CmdExportModalGuid,
                 CmdColorModalGuid,
                 CmdIdCardDockerGuid,
-                CmdHindiConverterModalGuid,
-                CmdFontsDockerGuid
+                CmdHindiConverterModalGuid
             });
         }
 
@@ -289,13 +281,12 @@ public static class CorelWorkspacePatcher
             }
         }
 
-        // 5. Register all Dockers in Window menu and right-side Docker tray strip
+        // 5. Register active Dockers in Window menu and right-side Docker tray strip
         var winMode = xml.SelectSingleNode($"//modeData[@guid='{WindowMenuModeGuid}']") as XmlElement;
         if (winMode != null)
         {
             EnsureMenuItemRef(winMode, CmdIdCardDockerGuid);
             EnsureMenuItemRef(winMode, CmdHindiConverterModalGuid);
-            EnsureMenuItemRef(winMode, CmdFontsDockerGuid);
         }
 
         var tray = xml.SelectSingleNode($"//viewHost[@guid='{RightDockTrayGuid}']") as XmlElement;
@@ -303,14 +294,13 @@ public static class CorelWorkspacePatcher
         {
             EnsureTrayDockerRef(tray, IdCardDockerGuid);
             EnsureTrayDockerRef(tray, HindiDockerGuid);
-            EnsureTrayDockerRef(tray, FontsDockerGuid);
         }
 
-        // 6. Append a divider and our Dockers (IDCard, Hindi, Fonts) at the end of the right-tray '+' Dockers list
+        // 6. Append a divider and our Dockers (IDCard, Hindi) at the end of the right-tray '+' Dockers list
         var dockersMenu = xml.SelectSingleNode($"//commandBars/commandBarData[@guid='{DockersListCommandBarGuid}']/menu") as XmlElement;
         if (dockersMenu != null)
         {
-            AppendDockersMenuItems(dockersMenu, CmdIdCardDockerGuid, CmdHindiConverterModalGuid, CmdFontsDockerGuid);
+            AppendDockersMenuItems(dockersMenu, CmdIdCardDockerGuid, CmdHindiConverterModalGuid);
         }
     }
 
@@ -453,10 +443,11 @@ public static class CorelWorkspacePatcher
 
     private static void AppendDockersMenuItems(XmlElement dockersMenu, params string[] dockerMenuItemGuids)
     {
-        // Remove any prior insertions of our items (plus legacy docker item) so ordering stays clean at bottom
+        // Remove any prior insertions of our items (plus retired docker items) so ordering stays clean at bottom
         var removalSet = new HashSet<string>(dockerMenuItemGuids, StringComparer.OrdinalIgnoreCase)
         {
-            ItemShowDockerGuid
+            ItemShowDockerGuid,
+            CmdFontsDockerGuid
         };
         foreach (var g in removalSet)
         {
@@ -629,10 +620,15 @@ public static class CorelWorkspacePatcher
     </xsl:copy>
   </xsl:template>
 
-  <!-- Remove legacy CorelMate docker registration and superseded nested flyouts -->
+  <!-- Remove legacy CorelMate & retired Fonts docker registrations and superseded nested flyouts -->
   <xsl:template match=""uiConfig/dockers/dockerData[@guid='{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}']""/>
   <xsl:template match=""//dockerData[@guidRef='{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}']""/>
+  <xsl:template match=""uiConfig/dockers/dockerData[@guid='{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}']""/>
+  <xsl:template match=""//dockerData[@guidRef='{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}']""/>
   <xsl:template match=""//item[@guidRef='a63f9c4c-item-dock-9ac9-3a15c783d5d4']""/>
+  <xsl:template match=""//item[@guidRef='a63f9c4c-cmd-mfont-3a15c783d5e6']""/>
+  <xsl:template match=""uiConfig/items/itemData[@guid='a63f9c4c-cmd-mfont-3a15c783d5e6']""/>
+  <xsl:template match=""uiConfig/items/itemData[@guid='eaa2648a-69d1-46dd-8527-9cd9a00c4682']""/>
   <xsl:template match=""//item[@guidRef='a63f9c4c-flyout-curves-3a15c783d5d1']""/>
   <xsl:template match=""//item[@guidRef='a63f9c4c-flyout-export-3a15c783d5d2']""/>
   <xsl:template match=""//item[@guidRef='a63f9c4c-flyout-color-3a15c783d5d3']""/>
@@ -666,13 +662,10 @@ public static class CorelWorkspacePatcher
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
         <itemData guid=""a63f9c4c-cmd-mhind-3a15c783d5e4"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleHindiDocker"" noBmpOnMenu=""true"" userCaption=""Hindi"" userToolTip=""Toggle Hindi Text Converter Docker""/>
       </xsl:if>
-      <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mfont-3a15c783d5e6'])"">
-        <itemData guid=""a63f9c4c-cmd-mfont-3a15c783d5e6"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleFontsDocker"" noBmpOnMenu=""true"" userCaption=""Fonts"" userToolTip=""Toggle Missing Google Fonts Installer &amp; Pre-Open Curve Docker""/>
-      </xsl:if>
     </xsl:copy>
   </xsl:template>
 
-  <!-- Append CommandBar for CorelMate with 6 single-word items -->
+  <!-- Append CommandBar for CorelMate with 5 single-word items -->
   <xsl:template match=""uiConfig/commandBars"">
     <xsl:copy>
       <xsl:apply-templates select=""node()|@*""/>
@@ -685,7 +678,6 @@ public static class CorelWorkspacePatcher
             <item guidRef=""a63f9c4c-cmd-mcolr-3a15c783d5e3""/>
             <item guidRef=""a63f9c4c-cmd-midcd-3a15c783d5e5""/>
             <item guidRef=""a63f9c4c-cmd-mhind-3a15c783d5e4""/>
-            <item guidRef=""a63f9c4c-cmd-mfont-3a15c783d5e6""/>
           </menu>
         </commandBarData>
       </xsl:if>
@@ -700,7 +692,7 @@ public static class CorelWorkspacePatcher
     <xsl:copy-of select="".""/>
   </xsl:template>
 
-  <!-- Append separator + IDCard + Hindi + Fonts to the bottom of the right-tray '+' Dockers list (3eaa9bbe-28fd-4672-9128-02974ee96332) -->
+  <!-- Append separator + IDCard + Hindi to the bottom of the right-tray '+' Dockers list (3eaa9bbe-28fd-4672-9128-02974ee96332) -->
   <xsl:template match=""//commandBarData[@guid='3eaa9bbe-28fd-4672-9128-02974ee96332']/menu"">
     <xsl:copy>
       <xsl:apply-templates select=""node()|@*""/>
@@ -710,9 +702,6 @@ public static class CorelWorkspacePatcher
       </xsl:if>
       <xsl:if test=""not(./item[@guidRef='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
         <item guidRef=""a63f9c4c-cmd-mhind-3a15c783d5e4""/>
-      </xsl:if>
-      <xsl:if test=""not(./item[@guidRef='a63f9c4c-cmd-mfont-3a15c783d5e6'])"">
-        <item guidRef=""a63f9c4c-cmd-mfont-3a15c783d5e6""/>
       </xsl:if>
     </xsl:copy>
   </xsl:template>

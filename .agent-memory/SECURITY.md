@@ -3,7 +3,6 @@
 ## Current Model
 
 CorelMate runs locally inside CorelDRAW and communicates only on explicit user action with:
-- Windows/Google Fonts public endpoints (when requested in `Fonts` Docker)
 - ProPanel Client Fields API (`GET`, optional Bearer key)
 - PrintFlow Template Import API (`POST multipart/form-data`, optional Bearer key)
 - Decision AI `/v1/systemone` API (`POST application/json`, optional Bearer key)

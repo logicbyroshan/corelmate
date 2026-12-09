@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-09: Remove `Fonts` Docker & Missing-Font Feature
+
+Task: Completely remove the missing-font / Google Fonts Docker feature as requested by the user.
+
+Files/areas affected: Deleted `FontsDockerPanel.xaml`, `FontsDockerPanel.xaml.cs`, `GoogleFontsInstaller.cs`, `CdrFontInspector.cs`, `GoogleFontsCatalogParser.cs`; updated `CorelWorkspacePatcher.cs`, `CorelDrawDockerBridge.cs`, `assets/vba/CorelMate.bas`, `scripts/Install-Dev.ps1`, `tests/CorelMate.Tests/Program.cs`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+1. Deleted `FontsDockerPanel`, `GoogleFontsInstaller`, `CdrFontInspector`, and `GoogleFontsCatalogParser`.
+2. Removed `Fonts` Docker / menu / tray / `+` menu entries from `CorelWorkspacePatcher.cs`, `GenerateUserDrawXslt()`, `CorelMate.bas`, and `Install-Dev.ps1`, and added cleanup rules so existing `_default.cdws` workspaces drop any prior `Fonts` entries.
+3. Removed document font scanning / `.cdr` open-and-curve helpers from `CorelDrawDockerBridge.cs` and updated `CorelMate.Tests` to verify `Fonts` removal.
+
 ## 2026-12-09: Install .NET Toolchain, Remove Unused/Stub Modules & Harden External APIs
 
 Task: Install .NET 10 SDK & .NET Framework 4.8.1 Developer Pack, remove all unused/retired/stub modules and release ZIP/precompiled extras, fix minor code/project duplicates, and harden ProPanel, PrintFlow, and Decision AI endpoints and key storage.
