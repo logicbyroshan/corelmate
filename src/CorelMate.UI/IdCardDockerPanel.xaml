@@ -202,8 +202,8 @@
 
       <Border Style="{StaticResource DockerDividerStyle}" />
 
-      <!-- PrintFlow & Template Output -->
-      <TextBlock Text="PrintFlow Export" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+      <!-- Template Output -->
+      <TextBlock Text="Template Output" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
 
       <CheckBox x:Name="ExportPdfCheckBox"
                 Content="Export Editable PDF (*_Template.pdf)"
@@ -225,17 +225,12 @@
                 Style="{StaticResource DockerCheckBoxStyle}" />
 
       <CheckBox x:Name="ExportJsonCheckBox"
-                Content="Export PrintFlow JSON (*_Fields.json)"
-                IsChecked="True"
-                Style="{StaticResource DockerCheckBoxStyle}" />
-
-      <CheckBox x:Name="AutoStartPrintCheckBox"
-                Content="Auto-start PrintFlow job in background"
+                Content="Export Template JSON (*_Fields.json)"
                 IsChecked="True"
                 Style="{StaticResource DockerCheckBoxStyle}" />
 
       <CheckBox x:Name="ConfirmBeforeExportCheckBox"
-                Content="Confirm items before send/export"
+                Content="Confirm items before export"
                 IsChecked="False"
                 Style="{StaticResource DockerCheckBoxStyle}" />
 
@@ -261,7 +256,7 @@
 
       <Border Style="{StaticResource DockerDividerStyle}" />
 
-      <!-- Status & 1-Click PrintFlow Action -->
+      <!-- Status & Primary Export Action -->
       <TextBlock x:Name="StatusLineText"
                  Text="Ready."
                  FontSize="11"
@@ -272,67 +267,31 @@
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="6" />
           <ColumnDefinition Width="Auto" />
-          <ColumnDefinition Width="4" />
-          <ColumnDefinition Width="26" />
         </Grid.ColumnDefinitions>
-        <Button x:Name="SendPrintFlowButton"
-                Grid.Column="0"
-                Content="Send to PrintFlow"
-                Click="SendPrintFlowButton_Click"
-                Style="{StaticResource DockerPrimaryButtonStyle}"
-                ToolTip="Automatically export template PDF + PrintFlow JSON and send to PrintFlow in background" />
         <Button x:Name="ExportButton"
-                Grid.Column="2"
-                Content="Save Files"
-                Height="25"
+                Grid.Column="0"
+                Content="Export Template"
                 Click="ExportButton_Click"
-                Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Save PDF/JSON files locally without sending to PrintFlow" />
+                Style="{StaticResource DockerPrimaryButtonStyle}"
+                ToolTip="Export Template PDF and JSON to the selected folder" />
         <Button x:Name="OpenFolderButton"
-                Grid.Column="4"
-                Content="📁"
+                Grid.Column="2"
+                Content="Folder"
                 Height="25"
-                Padding="0"
                 Click="OpenFolderButton_Click"
                 Style="{StaticResource DockerSecondaryButtonStyle}"
                 ToolTip="Open output folder in Explorer" />
       </Grid>
 
-      <!-- Collapsed Advanced Settings (PrintFlow API & SystemOne Decision AI) -->
-      <Expander Header="Advanced (PrintFlow / AI)"
+      <!-- Collapsed Advanced Settings (SystemOne Decision AI) -->
+      <Expander Header="Advanced (Decision AI)"
                 IsExpanded="False"
                 FontSize="10.5"
                 Foreground="{StaticResource CorelDockerTextMuted}"
                 Margin="0,10,0,0">
         <StackPanel Margin="0,6,0,0">
-          <TextBlock Text="PrintFlow API" Style="{StaticResource DockerFieldLabelStyle}" FontWeight="SemiBold" Margin="0,0,0,2" />
-          <Grid Margin="0,0,0,3">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="36" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="URL" Style="{StaticResource DockerFieldLabelStyle}" />
-            <TextBox x:Name="PrintFlowEndpointTextBox"
-                     Grid.Column="1"
-                     LostFocus="PrintFlowConfigChanged"
-                     Style="{StaticResource DockerCompactTextBoxStyle}" />
-          </Grid>
-          <Grid Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="36" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Grid.Column="0" Text="Key" Style="{StaticResource DockerFieldLabelStyle}" />
-            <PasswordBox x:Name="PrintFlowApiKeyBox"
-                         Grid.Column="1"
-                         Height="23"
-                         FontSize="11"
-                         Padding="4,2"
-                         LostFocus="PrintFlowConfigChanged" />
-          </Grid>
-
           <TextBlock Text="Decision AI (/v1/systemone)" Style="{StaticResource DockerFieldLabelStyle}" FontWeight="SemiBold" Margin="0,0,0,2" />
           <Grid Margin="0,0,0,3">
             <Grid.ColumnDefinitions>

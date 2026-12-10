@@ -44,7 +44,7 @@ internal sealed class SystemOneHttpClient
         var body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
         {
-            var snippet = PrintFlowEndpointHelper.SanitizeErrorSnippet(body);
+            var snippet = EndpointSecurityHelper.SanitizeErrorSnippet(body);
             throw new HttpRequestException(
                 string.IsNullOrEmpty(snippet)
                     ? $"HTTP {(int)resp.StatusCode} ({resp.ReasonPhrase})"
@@ -61,7 +61,7 @@ internal sealed class SystemOneHttpClient
         CancellationToken cancellationToken)
     {
         var cleanKey = (config.ApiKey ?? string.Empty).Trim();
-        if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(config.EndpointUrl, hasApiKey: cleanKey.Length > 0, out var uri, out var urlErr) || uri == null)
+        if (!EndpointSecurityHelper.TryValidateEndpointUrl(config.EndpointUrl, hasApiKey: cleanKey.Length > 0, out var uri, out var urlErr) || uri == null)
         {
             return new SystemOneApplyResult { Message = urlErr };
         }

@@ -1,5 +1,15 @@
 # Task History
 
+## 2026-12-10: Export-Only IDCard Workflow (Remove PrintFlow Send)
+
+Task: Remove the 1-click PrintFlow API sender so `IDCard` Docker only exports PDF + JSON locally, and cleanly uninstall the old installation before installing the latest build on the user's PC.
+
+Files/areas affected: Deleted `src/CorelMate.UI/PrintFlowApiClient.cs`, `src/CorelMate.Core/PrintFlowPayload.cs`, `docs/PRINTFLOW_API.md`; updated `SystemOneSchema.cs`, `SystemOneHttpClient.cs`, `IdCardDockerPanel.xaml`, `IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+1. Removed `PrintFlowApiClient`, `PrintFlowUploadRequest`, `Send to PrintFlow` button, `AutoStartPrint`, and PrintFlow URL/Key settings; promoted `Export Template` + `Folder` as the primary export-only UI.
+2. Moved `TryValidateEndpointUrl` and `SanitizeErrorSnippet` to `EndpointSecurityHelper` in `SystemOneSchema.cs`.
+
 ## 2026-12-09: Remove ProPanel from CorelMate & Enable 1-Click Automated PrintFlow Send
 
 Task: Remove ProPanel client-field fetching from CorelMate (PrintFlow handles panel data and card-per-page PDF generation in the background) and make `IDCard` Docker support blank-template `@Tag`/`@Photo` setup plus 1-click automated `Send to PrintFlow`.

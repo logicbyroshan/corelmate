@@ -25,7 +25,6 @@ internal sealed class IdCardMappingRowViewModel
 public partial class IdCardDockerPanel : UserControl
 {
     private IdCardDocumentSnapshot? _currentSnapshot;
-    private IdCardExportResult? _lastExportResult;
     private string _activePageContextKey = string.Empty;
     private readonly Dictionary<string, IdCardFieldPlanItem> _manualAddedOrUpdated =
         new(StringComparer.Ordinal);
@@ -43,7 +42,6 @@ public partial class IdCardDockerPanel : UserControl
             .ToArray();
         InsertFieldComboBox.Text = "@Name";
         OutputFolderTextBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        LoadPrintFlowConfigSetting();
         LoadSystemOneConfigSetting();
         Loaded += (_, _) => RefreshDocumentState(preserveCustomFolder: false, forceResetOverrides: false);
     }
@@ -59,7 +57,6 @@ public partial class IdCardDockerPanel : UserControl
         if (forceResetOverrides || !string.Equals(_activePageContextKey, newContextKey, StringComparison.Ordinal))
         {
             _manualAddedOrUpdated.Clear();
-            _lastExportResult = null;
             _activePageContextKey = newContextKey;
         }
 
@@ -85,8 +82,8 @@ public partial class IdCardDockerPanel : UserControl
                 snapshot.Plan.IsIdCardDetected ? "success" : "warning",
                 snapshot.Plan.IsIdCardDetected
                     ? $"Page #{snapshot.Plan.PageIndex}: {dynCount} dynamic field(s)" +
-                      (snapshot.Plan.PhotoSlot.Found ? " + Photo ready for PrintFlow." : " ready for PrintFlow.")
-                    : $"Page #{snapshot.Plan.PageIndex} ({snapshot.Plan.DetectionConfidence}%): add/insert @Tag fields or click Send to PrintFlow.");
+                      (snapshot.Plan.PhotoSlot.Found ? " + Photo ready to export." : " ready to export.")
+                    : $"Page #{snapshot.Plan.PageIndex} ({snapshot.Plan.DetectionConfidence}%): add/insert @Tag fields or click Export Template.");
         }
         else
         {
@@ -105,7 +102,6 @@ public partial class IdCardDockerPanel : UserControl
     {
         var hasDoc = _currentSnapshot?.HasActiveDocument == true;
         var canAct = hasDoc && !_isSendingApi;
-        SendPrintFlowButton.IsEnabled = canAct;
         ExportButton.IsEnabled = canAct;
         AiDecideButton.IsEnabled = canAct;
         InsertTagButton.IsEnabled = canAct;
@@ -379,7 +375,6 @@ public partial class IdCardDockerPanel : UserControl
         var overrideKey = $"{_currentSnapshot.Plan.PageIndex}:{createdItem.ShapeStaticId}:{createdItem.InlineLineStart}";
         _currentSnapshot.Plan.AllItems.Add(createdItem);
         _manualAddedOrUpdated[overrideKey] = CloneItem(createdItem);
-        _lastExportResult = null;
 
         IdCardTemplateAnalyzer.RebalanceAfterOverrides(_currentSnapshot.Plan);
         UpdateDetectionSummary(_currentSnapshot.Plan);
@@ -457,7 +452,6 @@ public partial class IdCardDockerPanel : UserControl
 
         var overrideKey = $"{_currentSnapshot.Plan.PageIndex}:{item.ShapeStaticId}:{item.InlineLineStart}";
         _manualAddedOrUpdated[overrideKey] = CloneItem(item);
-        _lastExportResult = null;
 
         IdCardTemplateAnalyzer.RebalanceAfterOverrides(_currentSnapshot.Plan);
         UpdateDetectionSummary(_currentSnapshot.Plan);
@@ -496,30 +490,20 @@ public partial class IdCardDockerPanel : UserControl
     }
 
     private void ExportButton_Click(object sender, RoutedEventArgs e)
-        => TryRunTemplateGeneration(requirePdf: false, out _);
-
-    private bool TryRunTemplateGeneration(bool requirePdf, out IdCardExportResult? exportResult)
     {
-        exportResult = null;
-
         RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: false);
         if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
         {
             SetStatus("warning", "Open an ID Card document on the active page first.");
-            return false;
+            return;
         }
 
         var exportPdf = ExportPdfCheckBox.IsChecked == true;
         var exportJson = ExportJsonCheckBox.IsChecked == true;
-        if (requirePdf && !exportPdf)
-        {
-            SetStatus("warning", "Check 'Export Editable PDF' before sending to PrintFlow.");
-            return false;
-        }
         if (!exportPdf && !exportJson)
         {
             SetStatus("warning", "Select at least one output checkbox (PDF or JSON).");
-            return false;
+            return;
         }
 
         var stripInPdf = StripDynamicPdfCheckBox.IsChecked == true;
@@ -540,7 +524,7 @@ public partial class IdCardDockerPanel : UserControl
             if (confirmDialog.ShowDialog() != true)
             {
                 SetStatus("normal", "Template export cancelled.");
-                return false;
+                return;
             }
         }
 
@@ -554,15 +538,12 @@ public partial class IdCardDockerPanel : UserControl
 
         if (result.Success)
         {
-            _lastExportResult = result;
-            exportResult = result;
             var detail = $"PDF: {result.PdfPath}\nJSON: {result.JsonPath}";
             SetStatus("success", result.Message, detail);
-            return true;
+            return;
         }
 
         SetStatus("error", result.Message);
-        return false;
     }
 
     private async void AiDecideButton_Click(object sender, RoutedEventArgs e)
@@ -598,7 +579,6 @@ public partial class IdCardDockerPanel : UserControl
                     var key = $"{_currentSnapshot.Plan.PageIndex}:{item.ShapeStaticId}:{item.InlineLineStart}";
                     _manualAddedOrUpdated[key] = CloneItem(item);
                 }
-                _lastExportResult = null;
 
                 UpdateDetectionSummary(_currentSnapshot.Plan);
                 BindMappingRows();
@@ -612,65 +592,6 @@ public partial class IdCardDockerPanel : UserControl
         catch (Exception ex)
         {
             SetStatus("error", $"AI Decide failed: {ex.Message}");
-        }
-        finally
-        {
-            _isSendingApi = false;
-            UpdateActionButtonsState();
-        }
-    }
-
-    private async void SendPrintFlowButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isSendingApi) return;
-
-        var endpointUrl = (PrintFlowEndpointTextBox.Text ?? string.Empty).Trim();
-        var printFlowKey = (PrintFlowApiKeyBox.Password ?? string.Empty).Trim();
-        SavePrintFlowConfigSetting(endpointUrl, printFlowKey);
-
-        if (!PrintFlowEndpointHelper.TryValidateEndpointUrl(endpointUrl, hasApiKey: printFlowKey.Length > 0, out _, out var urlError))
-        {
-            SetStatus("warning", urlError);
-            return;
-        }
-
-        // Always export fresh PDF + PrintFlow JSON from the current active page & mapping edits before sending
-        if (!TryRunTemplateGeneration(requirePdf: true, out var export) || export == null)
-        {
-            return;
-        }
-
-        var jsonContent = !string.IsNullOrEmpty(export.JsonPath) && File.Exists(export.JsonPath)
-            ? File.ReadAllText(export.JsonPath, Encoding.UTF8)
-            : IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(_currentSnapshot!.Plan);
-
-        var req = new PrintFlowUploadRequest
-        {
-            EndpointUrl = endpointUrl,
-            ApiKey = printFlowKey,
-            AutoStartPrint = AutoStartPrintCheckBox.IsChecked == true,
-            DocumentName = _currentSnapshot!.BaseName,
-            TemplatePdfPath = export.PdfPath,
-            FieldsJsonPath = export.JsonPath,
-            TemplateJsonContent = jsonContent
-        };
-
-        _isSendingApi = true;
-        UpdateActionButtonsState();
-        SetStatus("normal", $"Sending template to PrintFlow ({endpointUrl})...");
-
-        try
-        {
-            var apiResult = await PrintFlowApiClient.SendTemplateAsync(
-                req,
-                _currentSnapshot.Plan,
-                CancellationToken.None);
-
-            SetStatus(apiResult.Success ? "success" : "warning", apiResult.Message, apiResult.ResponseBody);
-        }
-        catch (Exception ex)
-        {
-            SetStatus("error", $"PrintFlow send error: {ex.Message}");
         }
         finally
         {
@@ -776,70 +697,6 @@ public partial class IdCardDockerPanel : UserControl
 
     private static string GetSystemOneSettingPath()
         => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CorelMate", "systemone_config.txt");
-
-    private void PrintFlowConfigChanged(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded) return;
-        SavePrintFlowConfigSetting(
-            PrintFlowEndpointTextBox.Text ?? string.Empty,
-            PrintFlowApiKeyBox.Password ?? string.Empty);
-    }
-
-    private void LoadPrintFlowConfigSetting()
-    {
-        PrintFlowEndpointTextBox.Text = PrintFlowUploadRequest.DefaultEndpointUrl;
-
-        var configPath = GetPrintFlowConfigPath();
-        if (File.Exists(configPath))
-        {
-            var map = ApiSecretStore.LoadConfigMap(configPath, "printflow", out var key, out var migrated);
-            if (map.TryGetValue("url", out var url) && !string.IsNullOrWhiteSpace(url))
-            {
-                PrintFlowEndpointTextBox.Text = url;
-            }
-            if (!string.IsNullOrEmpty(key))
-            {
-                PrintFlowApiKeyBox.Password = key;
-            }
-            if (migrated)
-            {
-                SavePrintFlowConfigSetting(PrintFlowEndpointTextBox.Text, key);
-            }
-            return;
-        }
-
-        // Migrate legacy printflow_endpoint.txt into printflow_config.txt
-        try
-        {
-            var legacyPath = GetLegacyEndpointSettingPath();
-            if (File.Exists(legacyPath))
-            {
-                var saved = File.ReadAllText(legacyPath, Encoding.UTF8).Trim();
-                if (!string.IsNullOrEmpty(saved))
-                {
-                    PrintFlowEndpointTextBox.Text = saved;
-                    SavePrintFlowConfigSetting(saved, string.Empty);
-                }
-            }
-        }
-        catch { }
-    }
-
-    private static void SavePrintFlowConfigSetting(string url, string apiKey)
-    {
-        var cleanUrl = string.IsNullOrWhiteSpace(url) ? PrintFlowUploadRequest.DefaultEndpointUrl : url.Trim();
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["url"] = cleanUrl
-        };
-        ApiSecretStore.SaveConfigMap(GetPrintFlowConfigPath(), "printflow", values, apiKey);
-    }
-
-    private static string GetPrintFlowConfigPath()
-        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CorelMate", "printflow_config.txt");
-
-    private static string GetLegacyEndpointSettingPath()
-        => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CorelMate", "printflow_endpoint.txt");
 
     private void OpenFolderButton_Click(object sender, RoutedEventArgs e)
     {

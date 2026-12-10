@@ -309,25 +309,14 @@ try
 		throw new InvalidOperationException("PrintFlow v2.0 JSON output validation failed.");
 	}
 
-	// 14. PrintFlow API Payload & URL Validation Tests
-	if (!PrintFlowEndpointHelper.TryValidateEndpointUrl("http://localhost:5000/api/printflow/templates/import", out var pfUri, out _) || pfUri == null)
+	// 14. Endpoint Security Validation Tests
+	if (!EndpointSecurityHelper.TryValidateEndpointUrl("http://localhost:8000/v1/systemone", hasApiKey: false, out var pfUri, out _) || pfUri == null)
 	{
-		throw new InvalidOperationException("Valid PrintFlow endpoint URL was rejected.");
+		throw new InvalidOperationException("Valid endpoint URL was rejected.");
 	}
-	if (PrintFlowEndpointHelper.TryValidateEndpointUrl("ftp://invalid-scheme/upload", out _, out _))
+	if (EndpointSecurityHelper.TryValidateEndpointUrl("ftp://invalid-scheme/upload", hasApiKey: false, out _, out _))
 	{
-		throw new InvalidOperationException("Non-HTTP scheme should be rejected for PrintFlow API endpoint.");
-	}
-
-	var apiEnvelope = PrintFlowEndpointHelper.BuildApiEnvelopeJson(new PrintFlowUploadRequest
-	{
-		DocumentName = "InlineCompositeCard",
-		AutoStartPrint = true,
-		TemplateJsonContent = printFlowJson
-	}, compPlan);
-	if (!apiEnvelope.Contains("\"autoStartPrint\": true") || !apiEnvelope.Contains("\"template\": {"))
-	{
-		throw new InvalidOperationException("PrintFlow API envelope JSON construction failed.");
+		throw new InvalidOperationException("Non-HTTP scheme should be rejected for API endpoint.");
 	}
 
 	// 15. Regression Tests: Photo Frame inside Group (Ancestor Exclusion) + STAFF Banner Protection
@@ -596,15 +585,15 @@ try
 		throw new InvalidOperationException("CorelWorkspacePatcher.GenerateUserDrawXslt validation failed.");
 	}
 
-	if (PrintFlowEndpointHelper.TryValidateEndpointUrl("http://user:pass@localhost:5000/api", hasApiKey: false, out _, out _))
+	if (EndpointSecurityHelper.TryValidateEndpointUrl("http://user:pass@localhost:5000/api", hasApiKey: false, out _, out _))
 		throw new InvalidOperationException("URLs with embedded credentials must be rejected.");
-	if (PrintFlowEndpointHelper.TryValidateEndpointUrl("http://api.example.com/import", hasApiKey: true, out _, out _))
+	if (EndpointSecurityHelper.TryValidateEndpointUrl("http://api.example.com/import", hasApiKey: true, out _, out _))
 		throw new InvalidOperationException("Sending an API key over plain http:// to a remote host must be rejected.");
-	if (!PrintFlowEndpointHelper.TryValidateEndpointUrl("http://localhost:5000/api/printflow/templates/import", hasApiKey: true, out _, out _))
+	if (!EndpointSecurityHelper.TryValidateEndpointUrl("http://localhost:8000/v1/systemone", hasApiKey: true, out _, out _))
 		throw new InvalidOperationException("Localhost http:// with API key should remain allowed for local servers.");
-	if (!PrintFlowEndpointHelper.TryValidateEndpointUrl("https://api.example.com/import", hasApiKey: true, out _, out _))
+	if (!EndpointSecurityHelper.TryValidateEndpointUrl("https://api.example.com/import", hasApiKey: true, out _, out _))
 		throw new InvalidOperationException("HTTPS remote endpoint with API key should be allowed.");
-	if (PrintFlowEndpointHelper.SanitizeErrorSnippet("  line1\r\n  line2  ", 10) != "line1 lin…")
+	if (EndpointSecurityHelper.SanitizeErrorSnippet("  line1\r\n  line2  ", 10) != "line1 lin…")
 		throw new InvalidOperationException("SanitizeErrorSnippet normalization/truncation failed.");
 }
 finally
