@@ -16,6 +16,12 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 34) - Export-Only IDCard Workflow (Removed PrintFlow Send)
+
+- **Removed PrintFlow HTTP Upload Sender (`PrintFlowApiClient.cs`, `PrintFlowPayload.cs`, `docs/PRINTFLOW_API.md`)**:
+  - Removed the `Send to PrintFlow` button, `Auto-start PrintFlow job in background` checkbox, and `PrintFlow API` URL/Key controls from `IdCardDockerPanel`, leaving `IDCard` Docker strictly export-only (**`Export Template`** + **`Folder`**).
+  - Moved `TryValidateEndpointUrl` and `SanitizeErrorSnippet` into `EndpointSecurityHelper` (`src/CorelMate.Core/SystemOneSchema.cs`) for Decision AI `/v1/systemone` transport validation.
+
 ## CorelMate 1.18.1 (Update 33) - Remove ProPanel from CorelMate & 1-Click Automated PrintFlow Send
 
 - **Removed ProPanel Panel-Data Flow from CorelMate**:

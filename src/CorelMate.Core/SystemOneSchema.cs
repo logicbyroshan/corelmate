@@ -33,6 +33,58 @@ public sealed class SystemOneApplyResult
     public string Message { get; set; } = string.Empty;
 }
 
+public static class EndpointSecurityHelper
+{
+    public static bool TryValidateEndpointUrl(string? rawUrl, bool hasApiKey, out Uri? normalizedUri, out string error)
+    {
+        normalizedUri = null;
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            error = "Enter an API endpoint URL.";
+            return false;
+        }
+
+        var trimmed = rawUrl!.Trim();
+        if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var uri) || string.IsNullOrWhiteSpace(uri.Host))
+        {
+            error = "Endpoint URL is not valid.";
+            return false;
+        }
+
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        {
+            error = "Endpoint URL must use http:// or https://.";
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(uri.UserInfo))
+        {
+            error = "Credentials inside the endpoint URL are not allowed. Use the Key field instead.";
+            return false;
+        }
+
+        if (hasApiKey &&
+            !uri.IsLoopback &&
+            string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase))
+        {
+            error = "Sending an API key to a non-local server requires https://.";
+            return false;
+        }
+
+        normalizedUri = uri;
+        error = string.Empty;
+        return true;
+    }
+
+    public static string SanitizeErrorSnippet(string? text, int maxLength = 240)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+        var single = Regex.Replace(text!.Trim(), "\\s+", " ");
+        return single.Length <= maxLength ? single : single.Substring(0, maxLength - 1) + "…";
+    }
+}
+
 /// <summary>
 /// Pure builder and response parser for the /v1/systemone Decision Model API standard
 /// (compatible with Kev-0.8B/27B, H2O-Lightning-4B, Jev, and pplx-decider).

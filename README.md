@@ -23,10 +23,10 @@ Currently available:
 
 - **Top Navbar Menu (`CorelMate` before `Help`)**: Single-word `Curves`, `Export`, `Color`, `IDCard`, and `Hindi` entries.
 - **Native Right-Side WPF Dockers (`CorelMate.UI.dll`)**:
-  - **`IDCard`**: Automated 1-click ID Card template pipeline (`Send to PrintFlow`) with smart layout & photo-slot analyzer, blank-template `@Tag` / `@Photo` insertion, optional `/v1/systemone` Decision AI refinement, non-destructive Clean/Tagged PDF + PrintFlow v2.0 JSON export, and background PrintFlow API upload.
+  - **`IDCard`**: Export-only ID Card template pipeline (`Export Template`) with smart layout & photo-slot analyzer, blank-template `@Tag` / `@Photo` insertion, optional `/v1/systemone` Decision AI refinement, and non-destructive Clean/Tagged PDF + Template v2.0 JSON export.
   - **`Hindi`**: Offline bidirectional Hindi font & encoding converter (`Unicode Devanagari`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) plus `English ↔ Hindi` phonetic/Hinglish transliteration with word suggestions and atomic undoable CorelDRAW replacement.
 - **Modern Modal Workflows (`CorelMate.Dialogs.exe` + `CorelMate.gms`)**: `Curves` (Page / All Pages / Selection), `Export` (CMYK Print PDF / ID Card JSON+PDF), and `Color` (CMYK / RGB).
-- **Security**: Saved external API keys (PrintFlow, Decision AI) are encrypted per-user via Windows DPAPI, TLS 1.2 is enforced, and non-loopback endpoints with API keys require `https://`.
+- **Security**: Saved Decision AI API keys are encrypted per-user via Windows DPAPI, TLS 1.2 is enforced, and non-loopback endpoints with API keys require `https://`.
 
 Still limited or unverified:
 
@@ -43,7 +43,7 @@ CorelDRAW 2026
 
 | Project | Responsibility |
 |---|---|
-| `CorelMate.Core` | Workspace patching, ID Card analyzer, PrintFlow/SystemOne schemas & URL validators, modal protocol |
+| `CorelMate.Core` | Workspace patching, ID Card analyzer, SystemOne schemas & URL validators, modal protocol |
 | `CorelMate.HindiConverter` | Offline Hindi encoding converter (`Unicode`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) and `English ↔ Hindi` phonetic engine |
 | `CorelMate.UI` | Right-side WPF Dockers (`IDCard`, `Hindi`), late-bound COM bridge, DPAPI secret store, API clients |
 | `CorelMate.Dialogs` | Standalone WPF modal dialogs for `Curves`, `Export`, `Color`, and fallback `Hindi` |
@@ -79,7 +79,6 @@ Close CorelDRAW before rebuilding/installing if `CorelDRW.exe` has loaded `Corel
 - [Development guide and agent rules](AGENTS.md)
 - [Contribution guide](CONTRIBUTING.md)
 - [Hindi converter matrix](docs/HINDI_CONVERTER.md)
-- [PrintFlow API contract](docs/PRINTFLOW_API.md)
 - [Decision AI `/v1/systemone` integration](docs/SYSTEMONE_AI.md)
 - [Change history](CHANGELOG.md)
 

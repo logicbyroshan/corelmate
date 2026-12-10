@@ -125,3 +125,5 @@ Updated 2026-09-16 during bootstrap.
 - Removed ProPanel from CorelMate & Added 1-Click PrintFlow Workflow (Update 33):
   - Removed `ProPanelModels.cs`, `ProPanelApiClient.cs`, `docs/PROPANEL_API.md`, Step 1 checklist, and target-guided ProPanel cross-check from `IDCard` Docker so PrintFlow handles panel data and single-card-per-page PDF export in the background.
   - Added blank-template `+ Insert @Tag` / `+ Photo` canvas insertion (`InsertFieldOnActivePage`) and made `Send to PrintFlow` the primary 1-click action (auto-exports Clean Empty PDF + PrintFlow JSON and posts to PrintFlow with `autoStartPrint` enabled and confirmation popup off by default).
+- Export-Only `IDCard` Docker (Update 34):
+  - Removed PrintFlow HTTP upload sender (`PrintFlowApiClient.cs`, `PrintFlowPayload.cs`, `docs/PRINTFLOW_API.md`, `Send to PrintFlow` button, `AutoStartPrint`, and PrintFlow URL/Key UI) so `IDCard` Docker is strictly export-only (**`Export Template`** generating `*_Template.pdf` + `*_Fields.json` locally). Moved URL/snippet validation into `EndpointSecurityHelper` in `SystemOneSchema.cs`.
