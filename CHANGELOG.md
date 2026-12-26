@@ -16,6 +16,12 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 36) - Fix Page-Origin Shift on Split Card #2
+
+- **Fixed Off-Page Card #2 Bug in `CorelDrawDockerBridge.SplitCardsToSeparatePages`**:
+  - In CorelDRAW, `InsertPagesEx` and `Page.SetSize` shift local coordinates whenever the newly activated page differs in size from the previously active sheet page. Reading `cardRange` center *before* `InsertPagesEx` + `MoveToLayer` caused Card #2 (which transitions from sheet-sized Page 1 to card-sized Page 2) to move off the card page.
+  - Updated `MoveCardToNewPageAfter` and Card #1 handling to read `ReadCardCenterDoc(...)` only after `InsertPagesEx` / `Page.SetSize`, `MoveToLayer`, and `Activate()` on the target card page.
+
 ## CorelMate 1.18.1 (Update 35) - Multi-Card Sheet Detector & Separate Card-Sized Page Splitter
 
 - **Pure Multi-Card Sheet Detection (`CardSheetDetector` in `CorelMate.Core`)**:

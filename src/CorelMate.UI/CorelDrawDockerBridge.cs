@@ -1688,7 +1688,7 @@ internal static class CorelDrawDockerBridge
 
                 // Resize sourcePage itself to Card 1's dimensions and center Card 1 on it
                 var firstCard = cards[0];
-                dynamic? firstRange = BuildUnlockedCardRange((object)app, firstCard, shapeLookup, out var firstCxDoc, out var firstCyDoc);
+                dynamic? firstRange = BuildUnlockedCardRange((object)app, firstCard, shapeLookup);
                 if (firstRange is not null && ReadInt(() => (int)firstRange.Count) > 0)
                 {
                     ResolveTargetCardDimensionsMm(firstCard, plan, (object)sourcePage, (object)doc, options, out var wMm, out var hMm);
@@ -1704,8 +1704,12 @@ internal static class CorelDrawDockerBridge
                         }
                     }
 
+                    // Activate sourcePage after resize so shape and page centers share the same coordinate origin
+                    try { sourcePage.Activate(); } catch { }
+
                     if (options.CenterCardOnPage)
                     {
+                        ReadCardCenterDoc((object)firstRange!, firstCard, shapeLookup, out var firstCxDoc, out var firstCyDoc);
                         var dstCx = ReadDouble(() => (double)sourcePage.CenterX);
                         var dstCy = ReadDouble(() => (double)sourcePage.CenterY);
                         var dx = dstCx - firstCxDoc;
@@ -1777,7 +1781,7 @@ internal static class CorelDrawDockerBridge
         dynamic app = appObj;
         dynamic doc = docObj;
 
-        dynamic? cardRange = BuildUnlockedCardRange(appObj, card, shapeLookup, out var cardCxDoc, out var cardCyDoc);
+        dynamic? cardRange = BuildUnlockedCardRange(appObj, card, shapeLookup);
         if (cardRange is null || ReadInt(() => (int)cardRange.Count) == 0)
         {
             return false;
@@ -1792,9 +1796,12 @@ internal static class CorelDrawDockerBridge
 
         dynamic targetLayer = newPage.ActiveLayer;
         cardRange!.MoveToLayer(targetLayer);
+        try { newPage.Activate(); } catch { }
 
         if (options.CenterCardOnPage)
         {
+            // Read center AFTER InsertPagesEx + MoveToLayer because changing ActivePage size shifts CorelDRAW's local origin
+            ReadCardCenterDoc((object)cardRange, card, shapeLookup, out var cardCxDoc, out var cardCyDoc);
             var dstCx = ReadDouble(() => (double)newPage.CenterX);
             var dstCy = ReadDouble(() => (double)newPage.CenterY);
             var dx = dstCx - cardCxDoc;
@@ -1816,13 +1823,9 @@ internal static class CorelDrawDockerBridge
     private static dynamic? BuildUnlockedCardRange(
         object appObj,
         DetectedSheetCard card,
-        Dictionary<int, object> shapeLookup,
-        out double cardCxDoc,
-        out double cardCyDoc)
+        Dictionary<int, object> shapeLookup)
     {
         dynamic app = appObj;
-        cardCxDoc = 0;
-        cardCyDoc = 0;
         dynamic sr = app.CreateShapeRange();
         var added = 0;
 
@@ -1840,8 +1843,17 @@ internal static class CorelDrawDockerBridge
             added++;
         }
 
-        if (added == 0) return null;
+        return added > 0 ? sr : null;
+    }
 
+    private static void ReadCardCenterDoc(
+        object cardRangeObj,
+        DetectedSheetCard card,
+        Dictionary<int, object> shapeLookup,
+        out double cardCxDoc,
+        out double cardCyDoc)
+    {
+        dynamic sr = cardRangeObj;
         if (card.ContainerShapeStaticId > 0 &&
             shapeLookup.TryGetValue(card.ContainerShapeStaticId, out var containerObj))
         {
@@ -1854,8 +1866,6 @@ internal static class CorelDrawDockerBridge
             cardCxDoc = ReadDouble(() => (double)sr.CenterX);
             cardCyDoc = ReadDouble(() => (double)sr.CenterY);
         }
-
-        return sr;
     }
 
     private static void ResolveTargetCardDimensionsMm(
