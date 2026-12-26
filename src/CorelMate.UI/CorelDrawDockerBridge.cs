@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -64,6 +65,26 @@ internal sealed class IdCardExportResult
     public string PdfPath { get; set; } = string.Empty;
     public string JsonPath { get; set; } = string.Empty;
     public int FieldCount { get; set; }
+    public string Message { get; set; } = string.Empty;
+}
+
+internal sealed class CardSheetSnapshot
+{
+    public bool CorelConnected { get; set; }
+    public bool HasActiveDocument { get; set; }
+    public string DocumentName { get; set; } = string.Empty;
+    public int PageCount { get; set; } = 1;
+    public int ActivePageIndex { get; set; } = 1;
+    public string StatusMessage { get; set; } = string.Empty;
+    public CardSheetPlan Plan { get; set; } = new();
+}
+
+internal sealed class CardSheetSplitResult
+{
+    public bool Success { get; set; }
+    public int MovedCards { get; set; }
+    public int CreatedPages { get; set; }
+    public int FinalPageCount { get; set; }
     public string Message { get; set; } = string.Empty;
 }
 
@@ -1397,6 +1418,720 @@ internal static class CorelDrawDockerBridge
             }
             try { app.Refresh(); } catch { }
         }
+    }
+
+    public static CardSheetSnapshot InspectDocumentForCardSheet(SheetScopeMode scope)
+    {
+        var snapshot = new CardSheetSnapshot();
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            snapshot.StatusMessage = "CorelDRAW not connected.";
+            return snapshot;
+        }
+
+        snapshot.CorelConnected = true;
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                snapshot.StatusMessage = "No open document.";
+                return snapshot;
+            }
+
+            snapshot.HasActiveDocument = true;
+            snapshot.DocumentName = ReadDocumentName(doc);
+            snapshot.PageCount = Math.Max(1, ReadInt(() => (int)doc.Pages.Count, 1));
+            dynamic? activePage = doc.ActivePage;
+            snapshot.ActivePageIndex = activePage != null ? Math.Max(1, ReadInt(() => (int)activePage.Index, 1)) : 1;
+
+            var pageInputs = new List<SheetPageInput>();
+            if (scope == SheetScopeMode.Selection)
+            {
+                if (activePage == null)
+                {
+                    snapshot.StatusMessage = "No active page.";
+                    return snapshot;
+                }
+
+                dynamic? selRange = app.ActiveSelectionRange;
+                var selPageInput = BuildSheetPageInputFromSelection(doc, activePage, selRange);
+                if (selPageInput.Shapes.Count == 0)
+                {
+                    snapshot.Plan = new CardSheetPlan
+                    {
+                        Scope = scope,
+                        DocumentName = snapshot.DocumentName,
+                        TotalSourcePages = 1,
+                        StatusSummary = "Select cards or shapes on the page first."
+                    };
+                    snapshot.StatusMessage = "Select cards or shapes on the page first.";
+                    return snapshot;
+                }
+
+                pageInputs.Add(selPageInput);
+            }
+            else if (scope == SheetScopeMode.CurrentPage)
+            {
+                if (activePage == null)
+                {
+                    snapshot.StatusMessage = "No active page.";
+                    return snapshot;
+                }
+
+                pageInputs.Add(BuildSheetPageInputFromPage(doc, activePage));
+            }
+            else
+            {
+                dynamic pages = doc.Pages;
+                var total = Math.Max(1, ReadInt(() => (int)pages.Count, 1));
+                for (var i = 1; i <= total; i++)
+                {
+                    dynamic? page = null;
+                    try { page = pages.Item(i); } catch { continue; }
+                    if (page != null)
+                    {
+                        pageInputs.Add(BuildSheetPageInputFromPage(doc, page));
+                    }
+                }
+            }
+
+            snapshot.Plan = CardSheetDetector.AnalyzeDocument(snapshot.DocumentName, pageInputs, scope);
+            snapshot.StatusMessage = snapshot.Plan.StatusSummary;
+        }
+        catch (Exception ex)
+        {
+            snapshot.StatusMessage = $"Sheet detect error: {ex.Message}";
+        }
+
+        return snapshot;
+    }
+
+    public static bool SelectCardShapesOnPage(int pageIndex, IReadOnlyList<int> shapeStaticIds)
+    {
+        if (pageIndex <= 0 || shapeStaticIds == null || shapeStaticIds.Count == 0) return false;
+        var app = TryConnectRunningCorelDraw();
+        if (app == null) return false;
+
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null) return false;
+
+            dynamic pages = doc.Pages;
+            var total = ReadInt(() => (int)pages.Count, 0);
+            if (pageIndex > total) return false;
+
+            dynamic targetPage = pages.Item(pageIndex);
+            targetPage.Activate();
+
+            Dictionary<int, object> topShapes = CollectTopLevelEditableShapesById(targetPage);
+            dynamic sr = app.CreateShapeRange();
+            var added = 0;
+            foreach (var id in shapeStaticIds)
+            {
+                if (topShapes.TryGetValue(id, out var shObj))
+                {
+                    sr.Add(shObj);
+                    added++;
+                }
+            }
+
+            if (added > 0)
+            {
+                sr.CreateSelection();
+                try { app.Refresh(); } catch { }
+                return true;
+            }
+        }
+        catch
+        {
+        }
+
+        return false;
+    }
+
+    public static CardSheetSplitResult SplitCardsToSeparatePages(
+        CardSheetSnapshot snapshot,
+        CardSheetSplitOptions options)
+    {
+        var result = new CardSheetSplitResult();
+        if (snapshot == null || !snapshot.HasActiveDocument || snapshot.Plan.SplitCandidateCards <= 0)
+        {
+            result.Message = "No splittable cards detected.";
+            return result;
+        }
+
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            result.Message = "CorelDRAW is not running.";
+            return result;
+        }
+
+        dynamic? doc = null;
+        var commandGroupStarted = false;
+        var optimizationEnabled = false;
+        try
+        {
+            doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                result.Message = "No active document.";
+                return result;
+            }
+
+            var plan = snapshot.Plan;
+            var pagesToProcess = plan.PageSummaries
+                .Where(p => p.Cards.Count > 0 &&
+                            !p.AlreadySingleCardPage &&
+                            (p.Cards.Count >= 2 ||
+                             plan.Scope == SheetScopeMode.Selection ||
+                             (p.Cards.Count == 1 && options.ResizePageToCardSize)))
+                .ToList();
+
+            if (pagesToProcess.Count == 0)
+            {
+                result.Message = "All pages already contain single card-sized layouts.";
+                return result;
+            }
+
+            // Resolve live Page COM references before inserting any new pages shifts indices
+            dynamic docPages = doc.Pages;
+            var sourcePageObjects = new Dictionary<int, dynamic>();
+            foreach (var ps in pagesToProcess)
+            {
+                try
+                {
+                    dynamic? pObj = docPages.Item(ps.PageIndex);
+                    if (pObj != null) sourcePageObjects[ps.PageIndex] = pObj;
+                }
+                catch { }
+            }
+
+            if (sourcePageObjects.Count == 0)
+            {
+                result.Message = "Could not resolve source pages in CorelDRAW.";
+                return result;
+            }
+
+            doc.BeginCommandGroup("CorelMate: Split Cards to Pages");
+            commandGroupStarted = true;
+
+            try { app.Optimization = true; optimizationEnabled = true; } catch { }
+
+            var movedCards = 0;
+            var createdPages = 0;
+
+            foreach (var pageSummary in pagesToProcess)
+            {
+                if (!sourcePageObjects.TryGetValue(pageSummary.PageIndex, out var sourcePage))
+                {
+                    continue;
+                }
+
+                var cards = pageSummary.Cards;
+                if (cards.Count == 0) continue;
+
+                Dictionary<int, object> shapeLookup = CollectTopLevelEditableShapesById(sourcePage);
+                var currentAfterIdx = ReadInt(() => (int)sourcePage.Index, pageSummary.PageIndex);
+
+                if (plan.Scope == SheetScopeMode.Selection)
+                {
+                    // Selection mode: extract EVERY selected card onto a new card-sized page after sourcePage
+                    for (var cIdx = 0; cIdx < cards.Count; cIdx++)
+                    {
+                        var card = cards[cIdx];
+                        if (MoveCardToNewPageAfter(
+                                (object)app, (object)doc, ref currentAfterIdx,
+                                card, shapeLookup, plan, options,
+                                (object)sourcePage))
+                        {
+                            movedCards++;
+                            createdPages++;
+                        }
+                    }
+
+                    continue;
+                }
+
+                // Move Card 2 .. Card N onto newly inserted card-sized pages first
+                for (var cIdx = 1; cIdx < cards.Count; cIdx++)
+                {
+                    var card = cards[cIdx];
+                    if (MoveCardToNewPageAfter(
+                            (object)app, (object)doc, ref currentAfterIdx,
+                            card, shapeLookup, plan, options,
+                            (object)sourcePage))
+                    {
+                        movedCards++;
+                        createdPages++;
+                    }
+                }
+
+                // Clean up orphaned sheet-spanning borders / cutlines on multi-card source sheet
+                if (options.RemoveOrphanSheetChrome && pageSummary.OrphanSheetShapeIds.Count > 0)
+                {
+                    foreach (var orphanId in pageSummary.OrphanSheetShapeIds)
+                    {
+                        if (!shapeLookup.TryGetValue(orphanId, out var orphanObj)) continue;
+                        dynamic orphanShape = orphanObj;
+                        try
+                        {
+                            if (ReadBool(() => (bool)orphanShape.Locked)) orphanShape.Locked = false;
+                            orphanShape.Delete();
+                        }
+                        catch { }
+                    }
+                }
+
+                // Resize sourcePage itself to Card 1's dimensions and center Card 1 on it
+                var firstCard = cards[0];
+                dynamic? firstRange = BuildUnlockedCardRange((object)app, firstCard, shapeLookup, out var firstCxDoc, out var firstCyDoc);
+                if (firstRange is not null && ReadInt(() => (int)firstRange.Count) > 0)
+                {
+                    ResolveTargetCardDimensionsMm(firstCard, plan, (object)sourcePage, (object)doc, options, out var wMm, out var hMm);
+                    if (options.ResizePageToCardSize)
+                    {
+                        var wDoc = FromMillimeters(doc, wMm);
+                        var hDoc = FromMillimeters(doc, hMm);
+                        try { sourcePage.SetSize(wDoc, hDoc); }
+                        catch
+                        {
+                            sourcePage.SizeWidth = wDoc;
+                            sourcePage.SizeHeight = hDoc;
+                        }
+                    }
+
+                    if (options.CenterCardOnPage)
+                    {
+                        var dstCx = ReadDouble(() => (double)sourcePage.CenterX);
+                        var dstCy = ReadDouble(() => (double)sourcePage.CenterY);
+                        var dx = dstCx - firstCxDoc;
+                        var dy = dstCy - firstCyDoc;
+                        if (Math.Abs(dx) > 1e-6 || Math.Abs(dy) > 1e-6)
+                        {
+                            firstRange!.Move(dx, dy);
+                        }
+                    }
+
+                    if (options.GroupEachCard && ReadInt(() => (int)firstRange!.Count) > 1)
+                    {
+                        try { firstRange!.Group(); } catch { }
+                    }
+
+                    movedCards++;
+                }
+            }
+
+            try
+            {
+                dynamic firstPage = doc.Pages.Item(1);
+                firstPage.Activate();
+            }
+            catch { }
+
+            result.Success = movedCards > 0;
+            result.MovedCards = movedCards;
+            result.CreatedPages = createdPages;
+            result.FinalPageCount = ReadInt(() => (int)doc.Pages.Count, createdPages + 1);
+            var sizeNote = plan.HasMixedSizes
+                ? "card sizes"
+                : $"{plan.CanonicalCardWidthMm:0.#} × {plan.CanonicalCardHeightMm:0.#} mm";
+            result.Message = result.Success
+                ? $"Moved {movedCards} card(s) onto separate pages ({sizeNote}, {result.FinalPageCount} total page(s))."
+                : "No shapes could be moved.";
+            return result;
+        }
+        catch (Exception ex)
+        {
+            result.Success = false;
+            result.Message = $"Split failed: {ex.Message}";
+            return result;
+        }
+        finally
+        {
+            if (optimizationEnabled)
+            {
+                try { app.Optimization = false; } catch { }
+            }
+            if (commandGroupStarted && doc is not null)
+            {
+                try { doc!.EndCommandGroup(); } catch { }
+            }
+            try { app.Refresh(); } catch { }
+        }
+    }
+
+    private static bool MoveCardToNewPageAfter(
+        object appObj,
+        object docObj,
+        ref int insertAfterPageIdx,
+        DetectedSheetCard card,
+        Dictionary<int, object> shapeLookup,
+        CardSheetPlan plan,
+        CardSheetSplitOptions options,
+        object sourcePageObj)
+    {
+        dynamic app = appObj;
+        dynamic doc = docObj;
+
+        dynamic? cardRange = BuildUnlockedCardRange(appObj, card, shapeLookup, out var cardCxDoc, out var cardCyDoc);
+        if (cardRange is null || ReadInt(() => (int)cardRange.Count) == 0)
+        {
+            return false;
+        }
+
+        ResolveTargetCardDimensionsMm(card, plan, sourcePageObj, docObj, options, out var wMm, out var hMm);
+        var wDoc = FromMillimeters(doc, wMm);
+        var hDoc = FromMillimeters(doc, hMm);
+
+        dynamic newPage = doc.InsertPagesEx(1, false, insertAfterPageIdx, wDoc, hDoc);
+        insertAfterPageIdx = ReadInt(() => (int)newPage.Index, insertAfterPageIdx + 1);
+
+        dynamic targetLayer = newPage.ActiveLayer;
+        cardRange!.MoveToLayer(targetLayer);
+
+        if (options.CenterCardOnPage)
+        {
+            var dstCx = ReadDouble(() => (double)newPage.CenterX);
+            var dstCy = ReadDouble(() => (double)newPage.CenterY);
+            var dx = dstCx - cardCxDoc;
+            var dy = dstCy - cardCyDoc;
+            if (Math.Abs(dx) > 1e-6 || Math.Abs(dy) > 1e-6)
+            {
+                cardRange.Move(dx, dy);
+            }
+        }
+
+        if (options.GroupEachCard && ReadInt(() => (int)cardRange.Count) > 1)
+        {
+            try { cardRange.Group(); } catch { }
+        }
+
+        return true;
+    }
+
+    private static dynamic? BuildUnlockedCardRange(
+        object appObj,
+        DetectedSheetCard card,
+        Dictionary<int, object> shapeLookup,
+        out double cardCxDoc,
+        out double cardCyDoc)
+    {
+        dynamic app = appObj;
+        cardCxDoc = 0;
+        cardCyDoc = 0;
+        dynamic sr = app.CreateShapeRange();
+        var added = 0;
+
+        foreach (var id in card.ShapeStaticIds)
+        {
+            if (!shapeLookup.TryGetValue(id, out var shObj)) continue;
+            dynamic sh = shObj;
+            try
+            {
+                if (ReadBool(() => (bool)sh.Locked)) sh.Locked = false;
+            }
+            catch { }
+
+            sr.Add(sh);
+            added++;
+        }
+
+        if (added == 0) return null;
+
+        if (card.ContainerShapeStaticId > 0 &&
+            shapeLookup.TryGetValue(card.ContainerShapeStaticId, out var containerObj))
+        {
+            dynamic container = containerObj;
+            cardCxDoc = ReadDouble(() => (double)container.CenterX);
+            cardCyDoc = ReadDouble(() => (double)container.CenterY);
+        }
+        else
+        {
+            cardCxDoc = ReadDouble(() => (double)sr.CenterX);
+            cardCyDoc = ReadDouble(() => (double)sr.CenterY);
+        }
+
+        return sr;
+    }
+
+    private static void ResolveTargetCardDimensionsMm(
+        DetectedSheetCard card,
+        CardSheetPlan plan,
+        object sourcePageObj,
+        object docObj,
+        CardSheetSplitOptions options,
+        out double widthMm,
+        out double heightMm)
+    {
+        dynamic sourcePage = sourcePageObj;
+        dynamic doc = docObj;
+        if (!options.ResizePageToCardSize)
+        {
+            widthMm = ToMillimeters(doc, ReadDouble(() => (double)sourcePage.SizeWidth));
+            heightMm = ToMillimeters(doc, ReadDouble(() => (double)sourcePage.SizeHeight));
+            return;
+        }
+
+        if (!plan.HasMixedSizes && plan.CanonicalCardWidthMm > 0 && plan.CanonicalCardHeightMm > 0)
+        {
+            widthMm = plan.CanonicalCardWidthMm;
+            heightMm = plan.CanonicalCardHeightMm;
+        }
+        else
+        {
+            widthMm = card.WidthMm;
+            heightMm = card.HeightMm;
+        }
+    }
+
+    private static SheetPageInput BuildSheetPageInputFromPage(dynamic doc, dynamic page)
+    {
+        var pageIndex = Math.Max(1, ReadInt(() => (int)page.Index, 1));
+        var pageLeftX = ReadDouble(() => (double)page.LeftX);
+        var pageTopY = ReadDouble(() => (double)page.TopY);
+        var input = new SheetPageInput
+        {
+            PageIndex = pageIndex,
+            PageWidthMm = ToMillimeters(doc, ReadDouble(() => (double)page.SizeWidth)),
+            PageHeightMm = ToMillimeters(doc, ReadDouble(() => (double)page.SizeHeight))
+        };
+
+        var seen = new HashSet<int>();
+        dynamic? layers = null;
+        try { layers = page.Layers; } catch { }
+
+        if (layers != null)
+        {
+            var layerCount = ReadInt(() => (int)layers.Count, 0);
+            for (var li = 1; li <= layerCount; li++)
+            {
+                dynamic? layer = null;
+                try { layer = layers.Item(li); } catch { continue; }
+                if (layer == null) continue;
+
+                var isSpecial = ReadBool(() => (bool)layer.IsSpecialLayer);
+                var isMaster = ReadBool(() => (bool)layer.Master);
+                var isVisible = ReadBool(() => (bool)layer.Visible, true);
+                if (isSpecial || isMaster || !isVisible) continue;
+
+                dynamic? layerShapes = null;
+                try { layerShapes = layer.Shapes; } catch { continue; }
+                var sCount = ReadInt(() => (int)layerShapes.Count, 0);
+                for (var si = 1; si <= sCount; si++)
+                {
+                    dynamic? shape = null;
+                    try { shape = layerShapes.Item(si); } catch { continue; }
+                    AddSheetShapeInput(doc, pageIndex, pageLeftX, pageTopY, shape, seen, input.Shapes);
+                }
+            }
+        }
+        else
+        {
+            dynamic? all = null;
+            try { all = page.Shapes.All(); } catch { }
+            var sCount = all != null ? ReadInt(() => (int)all.Count, 0) : 0;
+            for (var si = 1; si <= sCount; si++)
+            {
+                dynamic? shape = null;
+                try { shape = all!.Item(si); } catch { continue; }
+                AddSheetShapeInput(doc, pageIndex, pageLeftX, pageTopY, shape, seen, input.Shapes);
+            }
+        }
+
+        return input;
+    }
+
+    private static SheetPageInput BuildSheetPageInputFromSelection(dynamic doc, dynamic page, dynamic? selRange)
+    {
+        var pageIndex = Math.Max(1, ReadInt(() => (int)page.Index, 1));
+        var pageLeftX = ReadDouble(() => (double)page.LeftX);
+        var pageTopY = ReadDouble(() => (double)page.TopY);
+        var input = new SheetPageInput
+        {
+            PageIndex = pageIndex,
+            PageWidthMm = ToMillimeters(doc, ReadDouble(() => (double)page.SizeWidth)),
+            PageHeightMm = ToMillimeters(doc, ReadDouble(() => (double)page.SizeHeight))
+        };
+
+        if (selRange == null) return input;
+        var seen = new HashSet<int>();
+        var count = ReadInt(() => (int)selRange.Count, 0);
+        for (var i = 1; i <= count; i++)
+        {
+            dynamic? shape = null;
+            try { shape = selRange.Item(i); } catch { continue; }
+            AddSheetShapeInput(doc, pageIndex, pageLeftX, pageTopY, shape, seen, input.Shapes);
+        }
+
+        return input;
+    }
+
+    private static void AddSheetShapeInput(
+        dynamic doc,
+        int pageIndex,
+        double pageLeftX,
+        double pageTopY,
+        dynamic? shape,
+        HashSet<int> seen,
+        List<SheetShapeInput> target)
+    {
+        if (shape == null) return;
+        var id = ReadInt(() => (int)shape.StaticID);
+        if (id == 0 || !seen.Add(id)) return;
+
+        var shapeTypeInt = ReadInt(() => (int)shape.Type);
+        var shapeTypeStr = shapeTypeInt == CdrGroupShape
+            ? "group"
+            : shapeTypeInt == CdrTextShape
+                ? "text"
+                : MapGraphicShapeType(shapeTypeInt);
+
+        var leftX = ReadDouble(() => (double)shape.LeftX);
+        var topY = ReadDouble(() => (double)shape.TopY);
+        var xMm = ToMillimeters(doc, leftX - pageLeftX);
+        var yMm = ToMillimeters(doc, pageTopY - topY);
+        var wMm = ToMillimeters(doc, ReadDouble(() => (double)shape.SizeWidth));
+        var hMm = ToMillimeters(doc, ReadDouble(() => (double)shape.SizeHeight));
+
+        if (shapeTypeInt == CdrRectangleShape)
+        {
+            try
+            {
+                if (ToMillimeters(doc, ReadDouble(() => (double)shape.Rectangle.RadiusUpperLeft)) > 0.1)
+                {
+                    shapeTypeStr = "roundedRectangle";
+                }
+            }
+            catch { }
+        }
+
+        var hasPowerClip = false;
+        try { hasPowerClip = shape.PowerClip != null; } catch { }
+
+        var hasOutline = false;
+        try { hasOutline = (int)shape.Outline.Type != CdrNoOutline; } catch { }
+
+        var hasFill = false;
+        try { hasFill = (int)shape.Fill.Type != CdrNoFill; } catch { }
+
+        var previewText = ExtractShortShapePreviewText(shape, shapeTypeInt, hasPowerClip);
+
+        target.Add(new SheetShapeInput
+        {
+            PageIndex = pageIndex,
+            StaticId = id,
+            ShapeType = shapeTypeStr,
+            Name = ReadString(() => (string)(shape.Name ?? string.Empty)),
+            HasPowerClip = hasPowerClip,
+            HasOutline = hasOutline,
+            HasFill = hasFill,
+            PreviewText = previewText,
+            XMm = xMm,
+            YMm = yMm,
+            WidthMm = wMm,
+            HeightMm = hMm
+        });
+    }
+
+    private static string ExtractShortShapePreviewText(dynamic shape, int shapeTypeInt, bool hasPowerClip)
+    {
+        if (shapeTypeInt == CdrTextShape)
+        {
+            var raw = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty))
+                .Replace('\u000b', ' ').Replace('\u0003', ' ').Trim();
+            return raw.Length <= 36 ? raw : raw.Substring(0, 35) + "…";
+        }
+
+        if (shapeTypeInt != CdrGroupShape && !hasPowerClip)
+        {
+            return string.Empty;
+        }
+
+        var nested = new List<dynamic>();
+        var visited = new HashSet<int>();
+        if (shapeTypeInt == CdrGroupShape)
+        {
+            try { CollectTextShapesRecursive(shape.Shapes.All(), nested, visited); } catch { }
+        }
+        if (hasPowerClip && nested.Count < 2)
+        {
+            try { CollectTextShapesRecursive(shape.PowerClip.Shapes.All(), nested, visited); } catch { }
+        }
+
+        var snippets = new List<string>();
+        foreach (var ts in nested)
+        {
+            var s = ReadString(() => (string)(ts.Text.Story.Text ?? string.Empty))
+                .Replace('\u000b', ' ').Replace('\u0003', ' ')
+                .Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ")
+                .Trim();
+            if (!string.IsNullOrWhiteSpace(s))
+            {
+                snippets.Add(s);
+                if (snippets.Count >= 2) break;
+            }
+        }
+
+        if (snippets.Count == 0) return string.Empty;
+        var joined = string.Join(" • ", snippets);
+        return joined.Length <= 36 ? joined : joined.Substring(0, 35) + "…";
+    }
+
+    private static Dictionary<int, object> CollectTopLevelEditableShapesById(dynamic page)
+    {
+        var map = new Dictionary<int, object>();
+        dynamic? layers = null;
+        try { layers = page.Layers; } catch { }
+
+        if (layers != null)
+        {
+            var layerCount = ReadInt(() => (int)layers.Count, 0);
+            for (var li = 1; li <= layerCount; li++)
+            {
+                dynamic? layer = null;
+                try { layer = layers.Item(li); } catch { continue; }
+                if (layer == null) continue;
+
+                if (ReadBool(() => (bool)layer.IsSpecialLayer) ||
+                    ReadBool(() => (bool)layer.Master) ||
+                    !ReadBool(() => (bool)layer.Visible, true))
+                {
+                    continue;
+                }
+
+                dynamic? layerShapes = null;
+                try { layerShapes = layer.Shapes; } catch { continue; }
+                var sCount = ReadInt(() => (int)layerShapes.Count, 0);
+                for (var si = 1; si <= sCount; si++)
+                {
+                    dynamic? sh = null;
+                    try { sh = layerShapes.Item(si); } catch { continue; }
+                    if (sh == null) continue;
+                    var id = ReadInt(() => (int)sh.StaticID);
+                    if (id != 0 && !map.ContainsKey(id)) map[id] = sh;
+                }
+            }
+        }
+        else
+        {
+            dynamic? all = null;
+            try { all = page.Shapes.All(); } catch { }
+            var sCount = all != null ? ReadInt(() => (int)all.Count, 0) : 0;
+            for (var si = 1; si <= sCount; si++)
+            {
+                dynamic? sh = null;
+                try { sh = all!.Item(si); } catch { continue; }
+                if (sh == null) continue;
+                var id = ReadInt(() => (int)sh.StaticID);
+                if (id != 0 && !map.ContainsKey(id)) map[id] = sh;
+            }
+        }
+
+        return map;
     }
 
     private static string ReadDocumentName(dynamic doc)

@@ -35,6 +35,32 @@
                 ToolTip="Fresh scan active page (clears prior state)" />
       </Grid>
 
+      <!-- Segmented Mode Switcher: Template | Split Cards -->
+      <Grid Margin="0,2,0,8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="4" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Button x:Name="TemplateTabButton"
+                Grid.Column="0"
+                Height="24"
+                Content="Template"
+                Click="TabButton_Click"
+                Style="{StaticResource DockerPrimaryButtonStyle}"
+                ToolTip="Map dynamic fields and export Template PDF + JSON" />
+        <Button x:Name="SplitTabButton"
+                Grid.Column="2"
+                Height="24"
+                Content="Split Cards"
+                Click="TabButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Detect repeating ID cards on sheet pages and move each to its own card-sized page" />
+      </Grid>
+
+      <!-- TAB 1: Template Mapping & Export -->
+      <StackPanel x:Name="TemplateTabPanel" Visibility="Visible">
+
       <!-- Compact Detection Banner -->
       <Border Background="{StaticResource CorelDockerSurface}"
               BorderBrush="{StaticResource CorelDockerBorder}"
@@ -342,6 +368,166 @@
                   Style="{StaticResource DockerSecondaryButtonStyle}" />
         </StackPanel>
       </Expander>
+
+      </StackPanel>
+
+      <!-- TAB 2: Multi-Card Sheet Detector & Page Splitter -->
+      <StackPanel x:Name="SplitTabPanel" Visibility="Collapsed">
+
+        <Grid Margin="0,0,0,6">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="38" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="6" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Scope" Style="{StaticResource DockerFieldLabelStyle}" />
+          <ComboBox x:Name="SheetScopeComboBox"
+                    Grid.Column="1"
+                    SelectionChanged="SheetScopeComboBox_SelectionChanged"
+                    Style="{StaticResource DockerComboBoxStyle}">
+            <ComboBoxItem Content="All Pages" Tag="AllPages" IsSelected="True" />
+            <ComboBoxItem Content="Current Page" Tag="CurrentPage" />
+            <ComboBoxItem Content="Selected Shapes" Tag="Selection" />
+          </ComboBox>
+          <Button x:Name="DetectCardsButton"
+                  Grid.Column="3"
+                  Content="Detect"
+                  Click="DetectCardsButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}"
+                  ToolTip="Scan pages for repeating ID cards, passes, or badges" />
+        </Grid>
+
+        <!-- Summary Banner -->
+        <Border Background="{StaticResource CorelDockerSurface}"
+                BorderBrush="{StaticResource CorelDockerBorder}"
+                BorderThickness="1"
+                CornerRadius="2"
+                Padding="7,5"
+                Margin="0,0,0,6">
+          <StackPanel>
+            <TextBlock x:Name="SheetBannerText"
+                       Text="Click Detect to scan sheet"
+                       FontSize="11"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource CorelDockerTextSecondary}"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="SheetCardSizeText"
+                       Text="Card Size: —"
+                       FontSize="10"
+                       Foreground="{StaticResource CorelDockerTextMuted}"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,2,0,0" />
+            <TextBlock x:Name="SheetBreakdownText"
+                       Text=""
+                       FontSize="10"
+                       Foreground="{StaticResource CorelDockerTextSecondary}"
+                       TextWrapping="Wrap"
+                       Visibility="Collapsed"
+                       Margin="0,2,0,0" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="DetectedCardsHeaderText"
+                   Text="Detected Cards (0)"
+                   Style="{StaticResource DockerSectionHeaderTextStyle}"
+                   Margin="0,0,0,4" />
+
+        <ListBox x:Name="DetectedCardsListBox"
+                 MinHeight="125"
+                 MaxHeight="220"
+                 SelectionChanged="DetectedCardsListBox_SelectionChanged"
+                 Style="{StaticResource DockerListBoxStyle}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid Margin="2,3">
+                <Grid.RowDefinitions>
+                  <RowDefinition Height="Auto" />
+                  <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid Grid.Row="0">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Grid.Column="0"
+                             Text="{Binding DisplayTitle}"
+                             FontWeight="SemiBold"
+                             FontSize="11"
+                             Foreground="{StaticResource CorelDockerTextPrimary}"
+                             TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding DetectionMethod}"
+                             FontSize="10"
+                             Foreground="{StaticResource CorelDockerAccentBg}"
+                             Margin="6,0,0,0" />
+                </Grid>
+                <TextBlock Grid.Row="1"
+                           Text="{Binding DisplayMeta}"
+                           FontSize="10"
+                           Foreground="{StaticResource CorelDockerTextSecondary}"
+                           TextTrimming="CharacterEllipsis" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Border Style="{StaticResource DockerDividerStyle}" />
+
+        <TextBlock Text="Split Options" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+
+        <CheckBox x:Name="ResizeCardPageCheckBox"
+                  Content="Resize each page to exact card size"
+                  IsChecked="True"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
+
+        <CheckBox x:Name="CenterCardPageCheckBox"
+                  Content="Center each card cleanly on page"
+                  IsChecked="True"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
+
+        <CheckBox x:Name="CleanSheetChromeCheckBox"
+                  Content="Remove outer sheet borders / cutlines"
+                  IsChecked="True"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
+
+        <CheckBox x:Name="GroupCardShapesCheckBox"
+                  Content="Group loose shapes inside each card"
+                  IsChecked="False"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
+
+        <Border Style="{StaticResource DockerDividerStyle}" />
+
+        <TextBlock x:Name="SplitStatusLineText"
+                   Text="Ready to detect cards."
+                   FontSize="11"
+                   Foreground="{StaticResource CorelDockerTextSecondary}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,6" />
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="6" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button x:Name="SplitToPagesButton"
+                  Grid.Column="0"
+                  Content="Move to Separate Pages"
+                  IsEnabled="False"
+                  Click="SplitToPagesButton_Click"
+                  Style="{StaticResource DockerPrimaryButtonStyle}"
+                  ToolTip="Move every detected card onto its own card-sized page in CorelDRAW (single-step Undo supported)" />
+          <Button x:Name="SplitUndoButton"
+                  Grid.Column="2"
+                  Content="Undo"
+                  Height="25"
+                  Click="SplitUndoButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}"
+                  ToolTip="Undo last split operation in CorelDRAW" />
+        </Grid>
+
+      </StackPanel>
 
     </StackPanel>
   </ScrollViewer>
