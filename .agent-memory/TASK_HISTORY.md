@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-26: Fix Off-Page Coordinate Origin Shift During Card Split
+
+Task: Fix the bug reported after live testing where 1 card (Page 2) was shifted off the card page after splitting a 2×6 multi-card sheet.
+
+Files/areas affected: `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `CHANGELOG.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Reproduced live in CorelDRAW: changing `ActivePage` from sheet size (`210×420 mm`) to card size (`87×57 mm`) via `InsertPagesEx` shifts CorelDRAW's local origin (`(-61.5, -181.5)`), so pre-move center coordinates became stale on Page 2.
+2. Refactored `MoveCardToNewPageAfter` and Card #1 placement in `SplitCardsToSeparatePages` to call `ReadCardCenterDoc` only after `InsertPagesEx`/`SetSize`, `MoveToLayer`, and target page activation.
+3. Verified in live CorelDRAW across isolated 12-card single-sheet (`0/12` bad pages) and 10-card multi-sheet (`0/10` bad pages) splits.
+
 ## 2026-12-26: Multi-Card Sheet Detector & Card-Sized Page Splitter
 
 Task: Add a feature inside CorelMate's `IDCard` Docker that detects how many repeating ID cards / outpasses sit across one or multiple sheet pages and, on button click, moves each detected card cleanly onto its own card-sized page, then build and install onto the current PC.
