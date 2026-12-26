@@ -16,6 +16,15 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 35) - Multi-Card Sheet Detector & Separate Card-Sized Page Splitter
+
+- **Pure Multi-Card Sheet Detection (`CardSheetDetector` in `CorelMate.Core`)**:
+  - Added two-pass sheet analyzer (`CardSheetDetector.AnalyzeDocument`) supporting `AllPages`, `CurrentPage`, and `Selection` scopes across grouped, PowerClipped, repeating outer-framed, borderless anchor-grid, and 2D whitespace-gutter layouts, ordering detected cards in reading order (Top-to-Bottom, Left-to-Right) and separating full-sheet borders/cutlines into `OrphanSheetShapeIds`.
+- **CorelDRAW Page Split Automation (`CorelDrawDockerBridge.SplitCardsToSeparatePages`)**:
+  - Added `InspectDocumentForCardSheet`, `SelectCardShapesOnPage`, and `SplitCardsToSeparatePages` using `doc.InsertPagesEx`, `Page.SetSize`, `ShapeRange.MoveToLayer`, and `ShapeRange.Move` inside an atomic `BeginCommandGroup` (`app.Optimization = true`), moving every card onto its own centered card-sized page with single-step Undo.
+- **`IDCard` Docker `Split Cards` Tab (`IdCardDockerPanel`)**:
+  - Added segmented `Template` / `Split Cards` tabs to `IdCardDockerPanel` with automatic multi-card detection highlighting, `All Pages` / `Current Page` / `Selected Shapes` scope selector, clickable card list highlighting shapes in CorelDRAW, page resize/center/chrome-cleanup/group options, and 1-click **`Move N Card(s) → Pages`** + **`Undo`**.
+
 ## CorelMate 1.18.1 (Update 34) - Export-Only IDCard Workflow (Removed PrintFlow Send)
 
 - **Removed PrintFlow HTTP Upload Sender (`PrintFlowApiClient.cs`, `PrintFlowPayload.cs`, `docs/PRINTFLOW_API.md`)**:

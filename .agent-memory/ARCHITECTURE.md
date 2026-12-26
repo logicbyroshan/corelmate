@@ -2,7 +2,7 @@
 
 ## Modules
 
-- `CorelMate.Core` (`netstandard2.0`): Workspace patching (`CorelWorkspacePatcher` + `GenerateUserDrawXslt`), ID Card template analyzer (`IdCardTemplateAnalyzer`), SystemOne models & URL validators (`EndpointSecurityHelper`), and VBA/WPF modal protocol (`ModalDialogProtocol`).
+- `CorelMate.Core` (`netstandard2.0`): Workspace patching (`CorelWorkspacePatcher` + `GenerateUserDrawXslt`), ID Card template analyzer (`IdCardTemplateAnalyzer`), multi-card sheet detector (`CardSheetDetector`), SystemOne models & URL validators (`EndpointSecurityHelper`), and VBA/WPF modal protocol (`ModalDialogProtocol`).
 - `CorelMate.HindiConverter` (`netstandard2.0`): Offline Devanagari conversion engine (`Unicode`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) plus bidirectional `English ↔ Hindi` phonetic/Hinglish transliteration.
 - `CorelMate.UI` (`net48`): Two native right-side WPF Dockers (`IdCardDockerPanel`, `HindiDockerPanel`), late-bound COM bridge (`CorelDrawDockerBridge`), DPAPI secret store (`ApiSecretStore`), and Decision AI HTTP client (`SystemOneHttpClient`).
 - `CorelMate.Dialogs` (`net48` WinExe): Standalone DPI-aware WPF modal dialogs (`ActionModalWindow`, `ResultModalWindow`, `HindiConverterWindow` fallback) launched by `CorelMate.gms` VBA macros.

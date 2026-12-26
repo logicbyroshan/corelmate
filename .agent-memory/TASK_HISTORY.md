@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-26: Multi-Card Sheet Detector & Card-Sized Page Splitter
+
+Task: Add a feature inside CorelMate's `IDCard` Docker that detects how many repeating ID cards / outpasses sit across one or multiple sheet pages and, on button click, moves each detected card cleanly onto its own card-sized page, then build and install onto the current PC.
+
+Files/areas affected: Created `src/CorelMate.Core/CardSheetDetector.cs`; updated `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
+
+What changed:
+1. Added `CardSheetDetector` in `CorelMate.Core` with two-pass size-hinted card slot detection (`group`, repeating `frame`, `repeating-anchor grid`, 2D whitespace gutter `grid`, and connected-component fallback), reading-order sorting, and sheet-chrome/cutline isolation.
+2. Added `InspectDocumentForCardSheet`, `SelectCardShapesOnPage`, and `SplitCardsToSeparatePages` in `CorelDrawDockerBridge` using `doc.InsertPagesEx`, `Page.SetSize`, `ShapeRange.MoveToLayer`, and `ShapeRange.Move` wrapped in `doc.BeginCommandGroup` and `app.Optimization`.
+3. Added a `Template` | `Split Cards` segmented switcher in `IdCardDockerPanel` that auto-highlights multi-card sheets, lets users inspect detected cards in CorelDRAW on click, and splits cards onto separate card-sized pages with 1-click Undo.
+
 ## 2026-12-10: Export-Only IDCard Workflow (Remove PrintFlow Send)
 
 Task: Remove the 1-click PrintFlow API sender so `IDCard` Docker only exports PDF + JSON locally, and cleanly uninstall the old installation before installing the latest build on the user's PC.

@@ -595,6 +595,97 @@ try
 		throw new InvalidOperationException("HTTPS remote endpoint with API key should be allowed.");
 	if (EndpointSecurityHelper.SanitizeErrorSnippet("  line1\r\n  line2  ", 10) != "line1 lin…")
 		throw new InvalidOperationException("SanitizeErrorSnippet normalization/truncation failed.");
+
+	// 23. Multi-Card Sheet Detector Tests (2x6 Outpass Sheet, Multi-page Partial Last Page, Borderless Grid, Cutlines)
+	var sheetP1 = new SheetPageInput { PageIndex = 1, PageWidthMm = 210, PageHeightMm = 297 };
+	var sid = 1000;
+	// Add a full-sheet outer margin border around everything (must be excluded into OrphanSheetShapeIds)
+	sheetP1.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = sid++, ShapeType = "rectangle", XMm = 5, YMm = 5, WidthMm = 200, HeightMm = 285, HasOutline = true });
+	for (var r = 0; r < 6; r++)
+	{
+		for (var c = 0; c < 2; c++)
+		{
+			var cx = 14.0 + c * 92.0;
+			var cy = 12.0 + r * 45.0; // wait: use 44mm height so 6 fit cleanly inside 297mm!
+			// Outer card rounded rectangle (85.6 x 42 mm)
+			sheetP1.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = sid++, ShapeType = "roundedRectangle", XMm = cx, YMm = cy, WidthMm = 85.6, HeightMm = 42.0, HasFill = true });
+			// Navy header bar inside card
+			sheetP1.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = sid++, ShapeType = "roundedRectangle", XMm = cx, YMm = cy, WidthMm = 85.6, HeightMm = 9.0, HasFill = true });
+			// Bottom bar
+			sheetP1.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = sid++, ShapeType = "rectangle", XMm = cx, YMm = cy + 38.0, WidthMm = 85.6, HeightMm = 4.0, HasFill = true });
+			// Zero-height hairline divider inside card
+			sheetP1.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = sid++, ShapeType = "curve", XMm = cx + 3.0, YMm = cy + 21.0, WidthMm = 79.6, HeightMm = 0.0, HasOutline = true });
+			// Card texts
+			sheetP1.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = sid++, ShapeType = "text", PreviewText = $"Class : {3 + r / 2} Section : {(c == 0 ? "A" : "B")}", XMm = cx + 8.0, YMm = cy + 12.0, WidthMm = 68.0, HeightMm = 4.0 });
+			sheetP1.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = sid++, ShapeType = "text", PreviewText = "BOY", XMm = cx + 35.0, YMm = cy + 24.0, WidthMm = 14.0, HeightMm = 4.0 });
+		}
+	}
+
+	// Partial last page with 1 remaining card on A4 sheet
+	var sheetP2 = new SheetPageInput { PageIndex = 2, PageWidthMm = 210, PageHeightMm = 297 };
+	sheetP2.Shapes.Add(new SheetShapeInput { PageIndex = 2, StaticId = 9001, ShapeType = "roundedRectangle", XMm = 14, YMm = 12, WidthMm = 85.6, HeightMm = 42.0, HasFill = true });
+	sheetP2.Shapes.Add(new SheetShapeInput { PageIndex = 2, StaticId = 9002, ShapeType = "text", PreviewText = "Class : 6 Section : A", XMm = 22, YMm = 24, WidthMm = 68, HeightMm = 4 });
+
+	var sheetPlan = CardSheetDetector.AnalyzeDocument("Outpass.cdr", new[] { sheetP1, sheetP2 }, SheetScopeMode.AllPages);
+	if (sheetPlan.SplitCandidateCards != 13 ||
+		sheetPlan.NeedsSplitPageCount != 2 ||
+		Math.Abs(sheetPlan.CanonicalCardWidthMm - 85.6) > 0.2 ||
+		Math.Abs(sheetPlan.CanonicalCardHeightMm - 42.0) > 0.2 ||
+		sheetPlan.PageSummaries[0].ColumnCount != 2 ||
+		sheetPlan.PageSummaries[0].RowCount != 6 ||
+		sheetPlan.PageSummaries[0].OrphanSheetShapeIds.Count != 1 ||
+		sheetPlan.Cards[0].ShapeStaticIds.Count != 6 ||
+		!sheetPlan.Cards[1].PreviewLabel.Contains("Section : B") ||
+		sheetPlan.Cards[12].SourcePageIndex != 2)
+	{
+		throw new InvalidOperationException("Multi-page 2x6 Outpass card sheet detection failed.");
+	}
+
+	// Borderless ungrouped cards (no outer rectangle; only header bar + text + footer bar + center vertical cutline)
+	var borderlessPage = new SheetPageInput { PageIndex = 1, PageWidthMm = 210, PageHeightMm = 297 };
+	borderlessPage.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = 500, ShapeType = "curve", XMm = 104.9, YMm = 5, WidthMm = 0.2, HeightMm = 285, HasOutline = true });
+	var bid = 600;
+	for (var r = 0; r < 3; r++)
+	{
+		for (var c = 0; c < 2; c++)
+		{
+			var bx = 12.0 + c * 96.0;
+			var by = 15.0 + r * 70.0;
+			borderlessPage.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = bid++, ShapeType = "rectangle", XMm = bx, YMm = by, WidthMm = 85.0, HeightMm = 10.0, HasFill = true });
+			borderlessPage.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = bid++, ShapeType = "text", PreviewText = $"Card R{r}C{c}", XMm = bx + 10.0, YMm = by + 22.0, WidthMm = 60.0, HeightMm = 5.0 });
+			borderlessPage.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = bid++, ShapeType = "rectangle", XMm = bx, YMm = by + 48.0, WidthMm = 85.0, HeightMm = 6.0, HasFill = true });
+		}
+	}
+	var borderlessPlan = CardSheetDetector.AnalyzeDocument("Borderless.cdr", new[] { borderlessPage }, SheetScopeMode.AllPages);
+	if (borderlessPlan.SplitCandidateCards != 6 ||
+		Math.Abs(borderlessPlan.CanonicalCardWidthMm - 85.0) > 1.0 ||
+		Math.Abs(borderlessPlan.CanonicalCardHeightMm - 54.0) > 1.0 ||
+		!borderlessPlan.PageSummaries[0].OrphanSheetShapeIds.Contains(500) ||
+		borderlessPlan.Cards.Exists(cd => cd.ShapeStaticIds.Count != 3))
+	{
+		throw new InvalidOperationException("Borderless whitespace-gutter card sheet detection failed.");
+	}
+
+	// Stacked duplicate borders at same slot must deduplicate into exact 2 cards
+	var dupGroupPage = new SheetPageInput { PageIndex = 1, PageWidthMm = 210, PageHeightMm = 297 };
+	dupGroupPage.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = 1, ShapeType = "rectangle", XMm = 10, YMm = 10, WidthMm = 85, HeightMm = 54, HasFill = true });
+	dupGroupPage.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = 2, ShapeType = "rectangle", XMm = 10, YMm = 10, WidthMm = 85, HeightMm = 54, HasOutline = true });
+	dupGroupPage.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = 3, ShapeType = "rectangle", XMm = 105, YMm = 10, WidthMm = 85, HeightMm = 54, HasFill = true });
+	dupGroupPage.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = 4, ShapeType = "rectangle", XMm = 105, YMm = 10, WidthMm = 85, HeightMm = 54, HasOutline = true });
+	var dupPlan = CardSheetDetector.AnalyzeDocument("StackedBorders.cdr", new[] { dupGroupPage }, SheetScopeMode.CurrentPage);
+	if (dupPlan.SplitCandidateCards != 2 || dupPlan.Cards[0].ShapeStaticIds.Count != 2 || dupPlan.Cards[1].ShapeStaticIds.Count != 2)
+	{
+		throw new InvalidOperationException("Colocated stacked card border deduplication failed.");
+	}
+
+	// Already card-sized page should not trigger split
+	var singleCardPage = new SheetPageInput { PageIndex = 1, PageWidthMm = 85.6, PageHeightMm = 54.0 };
+	singleCardPage.Shapes.Add(new SheetShapeInput { PageIndex = 1, StaticId = 10, ShapeType = "group", XMm = 0, YMm = 0, WidthMm = 85.6, HeightMm = 54.0 });
+	var singlePlan = CardSheetDetector.AnalyzeDocument("Single.cdr", new[] { singleCardPage }, SheetScopeMode.AllPages);
+	if (singlePlan.SplitCandidateCards != 0 || !singlePlan.PageSummaries[0].AlreadySingleCardPage)
+	{
+		throw new InvalidOperationException("Already card-sized single page should not be marked for splitting.");
+	}
 }
 finally
 {
