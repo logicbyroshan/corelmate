@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using CorelMate.Core;
 
 namespace CorelMate.UI;
 
@@ -13,7 +14,8 @@ public partial class ToolsDockerPanel : UserControl
     {
         Curves,
         Export,
-        Color
+        Color,
+        Copy
     }
 
     private ToolsDocumentSnapshot? _snapshot;
@@ -60,6 +62,7 @@ public partial class ToolsDockerPanel : UserControl
             {
                 "export" => ToolsTab.Export,
                 "color" => ToolsTab.Color,
+                "copy" => ToolsTab.Copy,
                 "curves" => ToolsTab.Curves,
                 _ => _activeTab
             };
@@ -76,12 +79,14 @@ public partial class ToolsDockerPanel : UserControl
         CurvesTabPanel.Visibility = tab == ToolsTab.Curves ? Visibility.Visible : Visibility.Collapsed;
         ExportTabPanel.Visibility = tab == ToolsTab.Export ? Visibility.Visible : Visibility.Collapsed;
         ColorTabPanel.Visibility = tab == ToolsTab.Color ? Visibility.Visible : Visibility.Collapsed;
+        CopyTabPanel.Visibility = tab == ToolsTab.Copy ? Visibility.Visible : Visibility.Collapsed;
 
         var primary = (Style)FindResource("DockerPrimaryButtonStyle");
         var secondary = (Style)FindResource("DockerSecondaryButtonStyle");
         CurvesTabButton.Style = tab == ToolsTab.Curves ? primary : secondary;
         ExportTabButton.Style = tab == ToolsTab.Export ? primary : secondary;
         ColorTabButton.Style = tab == ToolsTab.Color ? primary : secondary;
+        CopyTabButton.Style = tab == ToolsTab.Copy ? primary : secondary;
     }
 
     private void TabButton_Click(object sender, RoutedEventArgs e)
@@ -93,6 +98,10 @@ public partial class ToolsDockerPanel : UserControl
         else if (ReferenceEquals(sender, ColorTabButton))
         {
             ApplyActiveTab(ToolsTab.Color);
+        }
+        else if (ReferenceEquals(sender, CopyTabButton))
+        {
+            ApplyActiveTab(ToolsTab.Copy);
         }
         else
         {
@@ -133,6 +142,7 @@ public partial class ToolsDockerPanel : UserControl
             UpdateCurvesUi(snap);
             UpdateExportUi(snap);
             UpdateColorUi(snap);
+            UpdateCopyUi(snap);
         }
         else
         {
@@ -154,9 +164,15 @@ public partial class ToolsDockerPanel : UserControl
             ColorScopeSelectionRadio.IsEnabled = false;
             if (ColorScopeSelectionRadio.IsChecked == true) ColorScopePageRadio.IsChecked = true;
 
+            CopyBannerText.Text = "No active CorelDRAW document";
+            CopyBannerText.Foreground = warnBrush;
+            CopySubText.Text = snap.StatusMessage;
+            CopyToPagesButton.Content = "Copy to Pages";
+
             SetTabStatus(CurvesStatusText, "warning", snap.StatusMessage);
             SetTabStatus(ExportStatusText, "warning", snap.StatusMessage);
             SetTabStatus(ColorStatusText, "warning", snap.StatusMessage);
+            SetTabStatus(CopyStatusText, "warning", snap.StatusMessage);
         }
 
         UpdateActionButtonsState();
@@ -282,6 +298,112 @@ public partial class ToolsDockerPanel : UserControl
         ExportRunButton.IsEnabled = hasDoc;
         ConvertColorButton.IsEnabled = hasDoc;
         ColorUndoButton.IsEnabled = hasDoc;
+        CopyToPagesButton.IsEnabled = hasDoc;
+        CopyUndoButton.IsEnabled = hasDoc;
+    }
+
+    private void UpdateCopyUi(ToolsDocumentSnapshot snap)
+    {
+        var hasSel = snap.SelectionCount > 0;
+        var okBrush = (Brush)FindResource("CorelDockerSuccessFg");
+        var warnBrush = (Brush)FindResource("CorelDockerWarningFg");
+
+        CopyBannerText.Text = hasSel
+            ? $"Page {snap.ActivePageIndex}: {snap.SelectionCount} object(s) selected"
+            : $"Page {snap.ActivePageIndex} of {snap.PageCount}: Nothing selected";
+        CopyBannerText.Foreground = hasSel ? okBrush : warnBrush;
+        CopySubText.Text = snap.PageCount > 1
+            ? $"Document has {snap.PageCount} pages • Ready to copy across pages"
+            : "Add more pages to copy across pages (or uncheck Skip current page)";
+
+        CopySkipSourceCheckBox.Content = $"Skip current page (Page {snap.ActivePageIndex})";
+        UpdateCopyTargetSummary(snap);
+
+        SetTabStatus(
+            CopyStatusText,
+            hasSel ? "normal" : "warning",
+            hasSel
+                ? "Choose target pages and Back/Front order, then click Copy."
+                : "Select one or more shapes/groups in CorelDRAW, then click ↻ or Copy.");
+    }
+
+    private PageCopyTargetMode GetSelectedCopyTargetMode()
+    {
+        if (CopyOddPagesRadio.IsChecked == true) return PageCopyTargetMode.OddPages;
+        if (CopyEvenPagesRadio.IsChecked == true) return PageCopyTargetMode.EvenPages;
+        if (CopyCustomRangeRadio.IsChecked == true) return PageCopyTargetMode.CustomRange;
+        return PageCopyTargetMode.AllPages;
+    }
+
+    private void UpdateCopyTargetSummary(ToolsDocumentSnapshot? snap)
+    {
+        if (!IsLoaded) return;
+        var mode = GetSelectedCopyTargetMode();
+        CopyRangePanel.Visibility = mode == PageCopyTargetMode.CustomRange ? Visibility.Visible : Visibility.Collapsed;
+
+        if (snap == null || !snap.HasActiveDocument)
+        {
+            CopyToPagesButton.Content = "Copy to Pages";
+            return;
+        }
+
+        var skipSource = CopySkipSourceCheckBox.IsChecked == true;
+        var pages = PageRangeParser.ResolveTargetPages(
+            mode,
+            CopyRangeTextBox.Text,
+            snap.PageCount,
+            snap.ActivePageIndex,
+            skipSource,
+            out _);
+
+        CopyToPagesButton.Content = pages.Count > 0
+            ? $"Copy to {pages.Count} Page(s)"
+            : "Copy to Pages";
+    }
+
+    private void CopyTargetOption_Changed(object sender, RoutedEventArgs e) => UpdateCopyTargetSummary(_snapshot);
+
+    private void CopyRangeTextBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateCopyTargetSummary(_snapshot);
+
+    private void CopyToPagesButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshDocumentState(preserveCustomFolder: true);
+        if (_snapshot == null || !_snapshot.HasActiveDocument)
+        {
+            SetTabStatus(CopyStatusText, "warning", "Open a CorelDRAW document first.");
+            return;
+        }
+
+        var zOrder = PageCopyZOrder.FullBack;
+        if (CopyZOrderComboBox.SelectedItem is ComboBoxItem zItem &&
+            Enum.TryParse<PageCopyZOrder>(zItem.Tag?.ToString(), out var parsedZ))
+        {
+            zOrder = parsedZ;
+        }
+
+        var placement = PageCopyPlacement.KeepPosition;
+        if (CopyPlacementComboBox.SelectedItem is ComboBoxItem pItem &&
+            Enum.TryParse<PageCopyPlacement>(pItem.Tag?.ToString(), out var parsedP))
+        {
+            placement = parsedP;
+        }
+
+        var res = CorelDrawDockerBridge.CopySelectionToPages(
+            GetSelectedCopyTargetMode(),
+            CopyRangeTextBox.Text,
+            CopySkipSourceCheckBox.IsChecked == true,
+            zOrder,
+            placement);
+
+        if (res.Success)
+        {
+            RefreshDocumentState(preserveCustomFolder: true);
+            SetTabStatus(CopyStatusText, "success", res.Message);
+        }
+        else
+        {
+            SetTabStatus(CopyStatusText, res.Message.Contains("Select") || res.Message.Contains("Add more") ? "warning" : "error", res.Message);
+        }
     }
 
     private void ExportPresetRadio_Changed(object sender, RoutedEventArgs e)
@@ -466,6 +588,7 @@ public partial class ToolsDockerPanel : UserControl
         {
             ToolsTab.Export => ExportStatusText,
             ToolsTab.Color => ColorStatusText,
+            ToolsTab.Copy => CopyStatusText,
             _ => CurvesStatusText
         };
 

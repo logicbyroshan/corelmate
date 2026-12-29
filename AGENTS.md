@@ -2,7 +2,7 @@
 
 ## Project
 
-CorelMate is a Windows-first CorelDRAW productivity addon targeting CorelDRAW Graphics Suite 2026/v27 (and compatible v19–v28 suites). It provides three native right-side WPF Dockers (`Tools` with `Curves | Export | Color` tabs, `IDCard` with `Template | Split Cards` tabs, and `Hindi`), plus `CorelMate.gms` / `CorelMate.Dialogs.exe` fallback workflows.
+CorelMate is a Windows-first CorelDRAW productivity addon targeting CorelDRAW Graphics Suite 2026/v27 (and compatible v19–v28 suites). It provides three native right-side WPF Dockers (`Tools` with `Curves | Export | Color | Copy` tabs, `IDCard` with `Template | Split Cards` tabs, and `Hindi`), plus `CorelMate.gms` / `CorelMate.Dialogs.exe` fallback workflows.
 
 ## Source Of Truth
 

@@ -108,9 +108,11 @@
                 ToolTip="Refresh active document, page, and selection counts" />
       </Grid>
 
-      <!-- Segmented Tab Switcher: Curves | Export | Color -->
+      <!-- Segmented Tab Switcher: Curves | Export | Color | Copy -->
       <Grid Margin="0,2,0,8">
         <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="4" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="4" />
           <ColumnDefinition Width="*" />
@@ -120,6 +122,7 @@
         <Button x:Name="CurvesTabButton"
                 Grid.Column="0"
                 Height="24"
+                Padding="4,0"
                 Content="Curves"
                 Click="TabButton_Click"
                 Style="{StaticResource DockerPrimaryButtonStyle}"
@@ -127,6 +130,7 @@
         <Button x:Name="ExportTabButton"
                 Grid.Column="2"
                 Height="24"
+                Padding="4,0"
                 Content="Export"
                 Click="TabButton_Click"
                 Style="{StaticResource DockerSecondaryButtonStyle}"
@@ -134,10 +138,19 @@
         <Button x:Name="ColorTabButton"
                 Grid.Column="4"
                 Height="24"
+                Padding="4,0"
                 Content="Color"
                 Click="TabButton_Click"
                 Style="{StaticResource DockerSecondaryButtonStyle}"
                 ToolTip="Convert fills, outlines, and bitmaps to CMYK or RGB" />
+        <Button x:Name="CopyTabButton"
+                Grid.Column="6"
+                Height="24"
+                Padding="4,0"
+                Content="Copy"
+                Click="TabButton_Click"
+                Style="{StaticResource DockerSecondaryButtonStyle}"
+                ToolTip="Copy selected shape(s) to multiple pages with Back/Front order" />
       </Grid>
 
       <!-- TAB 1: CURVES -->
@@ -566,6 +579,161 @@
                   Click="UndoButton_Click"
                   Style="{StaticResource DockerSecondaryButtonStyle}"
                   ToolTip="Undo last operation in CorelDRAW" />
+        </Grid>
+
+      </StackPanel>
+
+      <!-- TAB 4: COPY TO PAGES -->
+      <StackPanel x:Name="CopyTabPanel" Visibility="Collapsed">
+
+        <Border Background="{StaticResource CorelDockerSurface}"
+                BorderBrush="{StaticResource CorelDockerBorder}"
+                BorderThickness="1"
+                CornerRadius="2"
+                Padding="7,5"
+                Margin="0,2,0,8">
+          <StackPanel>
+            <TextBlock x:Name="CopyBannerText"
+                       Text="No active CorelDRAW document"
+                       FontSize="11"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource CorelDockerTextSecondary}"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="CopySubText"
+                       Text="Select an object or group, then choose target pages"
+                       FontSize="10"
+                       Foreground="{StaticResource CorelDockerTextMuted}"
+                       TextTrimming="CharacterEllipsis"
+                       Margin="0,2,0,0" />
+          </StackPanel>
+        </Border>
+
+        <TextBlock Text="Target Pages" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+
+        <Grid Margin="0,0,0,2">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <RadioButton x:Name="CopyAllPagesRadio"
+                       Grid.Row="0" Grid.Column="0"
+                       GroupName="CopyPagesMode"
+                       Content="All Pages"
+                       IsChecked="True"
+                       Checked="CopyTargetOption_Changed"
+                       Style="{StaticResource DockerInlineRadioStyle}" />
+          <RadioButton x:Name="CopyOddPagesRadio"
+                       Grid.Row="0" Grid.Column="2"
+                       GroupName="CopyPagesMode"
+                       Content="Odd Pages"
+                       Checked="CopyTargetOption_Changed"
+                       Style="{StaticResource DockerInlineRadioStyle}" />
+          <RadioButton x:Name="CopyEvenPagesRadio"
+                       Grid.Row="1" Grid.Column="0"
+                       GroupName="CopyPagesMode"
+                       Content="Even Pages"
+                       Checked="CopyTargetOption_Changed"
+                       Style="{StaticResource DockerInlineRadioStyle}" />
+          <RadioButton x:Name="CopyCustomRangeRadio"
+                       Grid.Row="1" Grid.Column="2"
+                       GroupName="CopyPagesMode"
+                       Content="Page Range"
+                       Checked="CopyTargetOption_Changed"
+                       Style="{StaticResource DockerInlineRadioStyle}" />
+        </Grid>
+
+        <Grid x:Name="CopyRangePanel" Visibility="Collapsed" Margin="0,4,0,2">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="46" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Pages" Style="{StaticResource DockerFieldLabelStyle}" />
+          <TextBox x:Name="CopyRangeTextBox"
+                   Grid.Column="1"
+                   Text="2-10"
+                   TextChanged="CopyRangeTextBox_TextChanged"
+                   Style="{StaticResource DockerCompactTextBoxStyle}"
+                   ToolTip="Enter page numbers or ranges, e.g. 2-10, 12, 15-20" />
+        </Grid>
+
+        <CheckBox x:Name="CopySkipSourceCheckBox"
+                  Content="Skip current page"
+                  IsChecked="True"
+                  Checked="CopyTargetOption_Changed"
+                  Unchecked="CopyTargetOption_Changed"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
+
+        <Border Style="{StaticResource DockerDividerStyle}" />
+
+        <TextBlock Text="Order &amp; Placement" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,5" />
+
+        <Grid Margin="0,0,0,5">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="62" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Order" Style="{StaticResource DockerFieldLabelStyle}" />
+          <ComboBox x:Name="CopyZOrderComboBox"
+                    Grid.Column="1"
+                    Style="{StaticResource DockerComboBoxStyle}"
+                    ToolTip="Choose whether copied shapes go to Full Back (bottom), Full Front (top), or step order">
+            <ComboBoxItem Content="Full Back (Bottom of Page)" Tag="FullBack" IsSelected="True" />
+            <ComboBoxItem Content="Full Front (Top of Page)" Tag="FullFront" />
+            <ComboBoxItem Content="Back One Step" Tag="StepBackOne" />
+            <ComboBoxItem Content="Forward One Step" Tag="StepForwardOne" />
+            <ComboBoxItem Content="Default (Active Layer)" Tag="DefaultActiveLayer" />
+          </ComboBox>
+        </Grid>
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="62" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Position" Style="{StaticResource DockerFieldLabelStyle}" />
+          <ComboBox x:Name="CopyPlacementComboBox"
+                    Grid.Column="1"
+                    Style="{StaticResource DockerComboBoxStyle}"
+                    ToolTip="Choose how copied shapes are positioned on each target page">
+            <ComboBoxItem Content="Keep Same Position" Tag="KeepPosition" IsSelected="True" />
+            <ComboBoxItem Content="Center on Each Page" Tag="CenterOnPage" />
+            <ComboBoxItem Content="Fit to Page Size" Tag="FitToPageSize" />
+          </ComboBox>
+        </Grid>
+
+        <Border Style="{StaticResource DockerDividerStyle}" />
+
+        <TextBlock x:Name="CopyStatusText"
+                   Text="Select shape(s) in CorelDRAW, then click Copy to Pages."
+                   FontSize="11"
+                   Foreground="{StaticResource CorelDockerTextSecondary}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,7" />
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="6" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button x:Name="CopyToPagesButton"
+                  Grid.Column="0"
+                  Content="Copy to Pages"
+                  Click="CopyToPagesButton_Click"
+                  Style="{StaticResource DockerPrimaryButtonStyle}"
+                  ToolTip="Copy the active selection to all target pages in one click (single Ctrl+Z Undo)" />
+          <Button x:Name="CopyUndoButton"
+                  Grid.Column="2"
+                  Content="Undo"
+                  Height="25"
+                  Click="UndoButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}"
+                  ToolTip="Undo last copy operation in CorelDRAW" />
         </Grid>
 
       </StackPanel>
