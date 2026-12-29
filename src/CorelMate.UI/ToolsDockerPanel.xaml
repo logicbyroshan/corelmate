@@ -36,10 +36,12 @@
                 ToolTip="Refresh" />
       </Grid>
 
-      <!-- Segmented Tab Bar: Curves | Export | Color | Copy -->
+      <!-- Segmented Tab Bar: Curves | Export | Color | Copy | Images -->
       <Border Style="{StaticResource DockerTabTrackStyle}" Margin="0,0,0,10">
         <Grid>
           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="2" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="2" />
             <ColumnDefinition Width="*" />
@@ -66,6 +68,11 @@
           <Button x:Name="CopyTabButton"
                   Grid.Column="6"
                   Content="Copy"
+                  Click="TabButton_Click"
+                  Style="{StaticResource DockerTabInactiveStyle}" />
+          <Button x:Name="ImagesTabButton"
+                  Grid.Column="8"
+                  Content="Images"
                   Click="TabButton_Click"
                   Style="{StaticResource DockerTabInactiveStyle}" />
         </Grid>
@@ -242,20 +249,44 @@
         <Grid Margin="0,0,0,4">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="4" />
             <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="4" />
+            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <RadioButton x:Name="ExportCurrentPageRadio"
                        Grid.Column="0"
                        GroupName="ExportRange"
                        Content="Current Page"
                        IsChecked="True"
+                       Checked="ExportPageOption_Changed"
                        Style="{StaticResource DockerInlineRadioStyle}" />
           <RadioButton x:Name="ExportAllPagesRadio"
                        Grid.Column="2"
                        GroupName="ExportRange"
                        Content="All Pages"
+                       Checked="ExportPageOption_Changed"
                        Style="{StaticResource DockerInlineRadioStyle}" />
+          <RadioButton x:Name="ExportRangeRadio"
+                       Grid.Column="4"
+                       GroupName="ExportRange"
+                       Content="Range"
+                       Checked="ExportPageOption_Changed"
+                       Style="{StaticResource DockerInlineRadioStyle}" />
+        </Grid>
+
+        <Grid x:Name="ExportRangePanel" Visibility="Collapsed" Margin="0,2,0,4">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="48" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Pages" Style="{StaticResource DockerFieldLabelStyle}" />
+          <TextBox x:Name="ExportRangeTextBox"
+                   Grid.Column="1"
+                   Text="1-2"
+                   TextChanged="ExportRangeTextBox_TextChanged"
+                   ToolTip="Example: 1-3, 5"
+                   Style="{StaticResource DockerCompactTextBoxStyle}" />
         </Grid>
 
         <CheckBox x:Name="PrintTextAsCurvesCheckBox"
@@ -563,6 +594,168 @@
                   Style="{StaticResource DockerPrimaryButtonStyle}" />
           <Button x:Name="CopyUndoButton"
                   Grid.Column="2"
+                  Content="Undo"
+                  Height="30"
+                  Click="UndoButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
+        </Grid>
+
+      </StackPanel>
+
+      <!-- TAB 5: IMAGES -->
+      <StackPanel x:Name="ImagesTabPanel" Visibility="Collapsed">
+
+        <Border Style="{StaticResource DockerCardBorderStyle}" Margin="0,0,0,6">
+          <TextBlock x:Name="ImagesSummaryText"
+                     Text="0 images found"
+                     FontSize="11.5"
+                     FontWeight="SemiBold"
+                     Foreground="{StaticResource CorelDockerTextPrimary}"
+                     TextTrimming="CharacterEllipsis" />
+        </Border>
+
+        <Grid Margin="0,0,0,5">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="4" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="4" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <RadioButton x:Name="ImagesScopeAllPagesRadio"
+                       Grid.Column="0"
+                       GroupName="ImagesScope"
+                       Content="All Pages"
+                       IsChecked="True"
+                       Checked="ImagesScopeRadio_Changed"
+                       Style="{StaticResource DockerInlineRadioStyle}" />
+          <RadioButton x:Name="ImagesScopePageRadio"
+                       Grid.Column="2"
+                       GroupName="ImagesScope"
+                       Content="Page"
+                       Checked="ImagesScopeRadio_Changed"
+                       Style="{StaticResource DockerInlineRadioStyle}" />
+          <RadioButton x:Name="ImagesScopeSelectionRadio"
+                       Grid.Column="4"
+                       GroupName="ImagesScope"
+                       Content="Selection"
+                       Checked="ImagesScopeRadio_Changed"
+                       Style="{StaticResource DockerInlineRadioStyle}" />
+        </Grid>
+
+        <ListBox x:Name="ImagesListBox"
+                 MaxHeight="138"
+                 MinHeight="68"
+                 Margin="0,0,0,2"
+                 SelectionChanged="ImagesListBox_SelectionChanged"
+                 Style="{StaticResource DockerListBoxStyle}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid Margin="2,2">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="8" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0"
+                           Text="{Binding TitleLine}"
+                           FontSize="11"
+                           FontWeight="Medium"
+                           Foreground="{StaticResource CorelDockerTextPrimary}"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2"
+                           Text="{Binding DetailLine}"
+                           FontSize="10.5"
+                           Foreground="{StaticResource CorelDockerTextSecondary}" />
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <Border Style="{StaticResource DockerDividerStyle}" />
+
+        <Grid Margin="0,0,0,6">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="46" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="DPI" Style="{StaticResource DockerFieldLabelStyle}" />
+          <ComboBox x:Name="ImageDpiComboBox"
+                    Grid.Column="1"
+                    IsEditable="True"
+                    Text="300"
+                    Style="{StaticResource DockerComboBoxStyle}">
+            <ComboBoxItem Content="300" IsSelected="True" />
+            <ComboBoxItem Content="600" />
+            <ComboBoxItem Content="150" />
+            <ComboBoxItem Content="72" />
+            <ComboBoxItem Content="Keep" />
+          </ComboBox>
+        </Grid>
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="46" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Color" Style="{StaticResource DockerFieldLabelStyle}" />
+          <Grid Grid.Column="1">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="4" />
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="4" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <RadioButton x:Name="ImageColorCmykRadio"
+                         Grid.Column="0"
+                         GroupName="ImageTargetColor"
+                         Content="CMYK"
+                         IsChecked="True"
+                         Style="{StaticResource DockerInlineRadioStyle}" />
+            <RadioButton x:Name="ImageColorRgbRadio"
+                         Grid.Column="2"
+                         GroupName="ImageTargetColor"
+                         Content="RGB"
+                         Style="{StaticResource DockerInlineRadioStyle}" />
+            <RadioButton x:Name="ImageColorKeepRadio"
+                         Grid.Column="4"
+                         GroupName="ImageTargetColor"
+                         Content="Keep"
+                         Style="{StaticResource DockerInlineRadioStyle}" />
+          </Grid>
+        </Grid>
+
+        <Border Style="{StaticResource DockerDividerStyle}" />
+
+        <TextBlock x:Name="ImagesStatusText"
+                   Text="Ready."
+                   FontSize="11"
+                   Foreground="{StaticResource CorelDockerTextSecondary}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8" />
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="6" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="6" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button x:Name="ImagesConvertButton"
+                  Grid.Column="0"
+                  Content="Convert Images"
+                  Click="ImagesConvertButton_Click"
+                  Style="{StaticResource DockerPrimaryButtonStyle}" />
+          <Button x:Name="ImagesScanButton"
+                  Grid.Column="2"
+                  Content="Scan"
+                  Height="30"
+                  Click="ImagesScanButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
+          <Button x:Name="ImagesUndoButton"
+                  Grid.Column="4"
                   Content="Undo"
                   Height="30"
                   Click="UndoButton_Click"

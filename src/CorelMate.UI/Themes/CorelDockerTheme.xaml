@@ -147,8 +147,8 @@
 
   <Style x:Key="DockerTabActiveStyle" TargetType="Button">
     <Setter Property="Height" Value="26" />
-    <Setter Property="Padding" Value="6,0" />
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Padding" Value="2,0" />
+    <Setter Property="FontSize" Value="10.5" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontFamily" Value="Segoe UI" />
     <Setter Property="Foreground" Value="{StaticResource CorelDockerAccentBg}" />
@@ -174,8 +174,8 @@
 
   <Style x:Key="DockerTabInactiveStyle" TargetType="Button">
     <Setter Property="Height" Value="26" />
-    <Setter Property="Padding" Value="6,0" />
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Padding" Value="2,0" />
+    <Setter Property="FontSize" Value="10.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="FontFamily" Value="Segoe UI" />
     <Setter Property="Foreground" Value="{StaticResource CorelDockerTextSecondary}" />

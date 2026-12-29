@@ -749,6 +749,46 @@ try
 	{
 		throw new InvalidOperationException("PageRangeParser must reject invalid custom range strings.");
 	}
+
+	// 25. ExportPageScope + FormatPageRange Tests
+	var expRange = PageRangeParser.ResolveExportPages(ExportPageScope.Range, "1, 3-5, 7", 8, 2, out var expErr);
+	if (expRange.Count != 5 || PageRangeParser.FormatPageRange(expRange) != "1,3-5,7" || !string.IsNullOrEmpty(expErr))
+	{
+		throw new InvalidOperationException("ExportPageScope Range parsing or formatting failed.");
+	}
+
+	var expCurrent = PageRangeParser.ResolveExportPages(ExportPageScope.CurrentPage, null, 4, 3, out _);
+	if (expCurrent.Count != 1 || expCurrent[0] != 3)
+	{
+		throw new InvalidOperationException("ExportPageScope CurrentPage resolution failed.");
+	}
+
+	// 26. ImageInspectionHelper Tests
+	if (ImageInspectionHelper.GetColorModeLabel(4) != "RGB" ||
+		ImageInspectionHelper.GetColorModeLabel(5) != "CMYK" ||
+		ImageInspectionHelper.FormatDpiLabel(150, 200) != "150×200 DPI" ||
+		ImageInspectionHelper.FormatDpiLabel(300, 300) != "300 DPI")
+	{
+		throw new InvalidOperationException("ImageInspectionHelper label formatting failed.");
+	}
+
+	if (!ImageInspectionHelper.TryParseTargetDpi("300", out var parsedDpi, out var keepDpi) ||
+		parsedDpi != 300 || keepDpi ||
+		!ImageInspectionHelper.TryParseTargetDpi("Keep", out _, out var keepFlag) || !keepFlag ||
+		ImageInspectionHelper.TryParseTargetDpi("10", out _, out _))
+	{
+		throw new InvalidOperationException("ImageInspectionHelper DPI parsing failed.");
+	}
+
+	var imgSummary = ImageInspectionHelper.BuildSummaryText(new[]
+	{
+		new DockerImageItem { PageIndex = 1, StaticId = 1, Name = "Hero", ResolutionX = 72, ResolutionY = 72, ModeCode = 4, ModeLabel = "RGB" },
+		new DockerImageItem { PageIndex = 2, StaticId = 2, Name = "Logo", ResolutionX = 300, ResolutionY = 300, ModeCode = 5, ModeLabel = "CMYK" }
+	});
+	if (imgSummary != "2 img • 72–300 DPI • 1 CMYK, 1 RGB")
+	{
+		throw new InvalidOperationException($"Unexpected image summary: {imgSummary}");
+	}
 }
 finally
 {

@@ -27,8 +27,71 @@ public enum PageCopyPlacement
     FitToPageSize
 }
 
+public enum ExportPageScope
+{
+    CurrentPage,
+    AllPages,
+    Range
+}
+
 public static class PageRangeParser
 {
+    /// <summary>
+    /// Resolves 1-based target page indices for PDF export (Current Page, All Pages, or Range).
+    /// </summary>
+    public static IReadOnlyList<int> ResolveExportPages(
+        ExportPageScope scope,
+        string? rangeText,
+        int totalPages,
+        int activePageIndex,
+        out string errorMessage)
+    {
+        var copyMode = scope switch
+        {
+            ExportPageScope.AllPages => PageCopyTargetMode.AllPages,
+            ExportPageScope.Range => PageCopyTargetMode.CustomRange,
+            _ => PageCopyTargetMode.CustomRange
+        };
+
+        var effectiveText = scope == ExportPageScope.CurrentPage
+            ? Math.Max(1, Math.Min(Math.Max(1, totalPages), activePageIndex)).ToString()
+            : rangeText;
+
+        return ResolveTargetPages(copyMode, effectiveText, totalPages, activePageIndex, skipSourcePage: false, out errorMessage);
+    }
+
+    /// <summary>
+    /// Formats sorted 1-based page indices into a compact range string (e.g. "1-3,5") suitable for CorelDRAW PDFSettings.PageRange.
+    /// </summary>
+    public static string FormatPageRange(IReadOnlyList<int> sortedPages)
+    {
+        if (sortedPages == null || sortedPages.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var parts = new List<string>();
+        var start = sortedPages[0];
+        var prev = sortedPages[0];
+
+        for (var i = 1; i < sortedPages.Count; i++)
+        {
+            var cur = sortedPages[i];
+            if (cur == prev) continue;
+            if (cur == prev + 1)
+            {
+                prev = cur;
+                continue;
+            }
+
+            parts.Add(start == prev ? $"{start}" : $"{start}-{prev}");
+            start = cur;
+            prev = cur;
+        }
+
+        parts.Add(start == prev ? $"{start}" : $"{start}-{prev}");
+        return string.Join(",", parts);
+    }
     /// <summary>
     /// Resolves 1-based target page indices for multi-page object copying.
     /// </summary>
