@@ -538,6 +538,50 @@ public static class CorelWorkspacePatcher
         }
     }
 
+    public static bool IsDrawWorkspacePath(string cdwsPath)
+    {
+        if (string.IsNullOrWhiteSpace(cdwsPath)) return false;
+        var wsDir = Path.GetDirectoryName(cdwsPath);
+        if (string.IsNullOrWhiteSpace(wsDir)) return false;
+        var parentName = Path.GetFileName(wsDir);
+        var grandParentDir = Path.GetDirectoryName(wsDir);
+        var grandParentName = grandParentDir != null ? Path.GetFileName(grandParentDir) : string.Empty;
+
+        return string.Equals(parentName, "Workspace", StringComparison.OrdinalIgnoreCase) &&
+               string.Equals(grandParentName, "Draw", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static string InspectWorkspaceArchive(string cdwsPath)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(cdwsPath) || !File.Exists(cdwsPath))
+            {
+                return "missing";
+            }
+
+            var xml = new XmlDocument();
+            using (var zip = ZipFile.OpenRead(cdwsPath))
+            {
+                var entry = zip.GetEntry("content/workspace.xml");
+                if (entry == null) return "no-workspace-xml";
+                using var stream = entry.Open();
+                xml.Load(stream);
+            }
+
+            var hasMenuBar = xml.SelectSingleNode($"//commandBarData[@guid='{MenuBarGuid}']/menubar") != null;
+            var hasCorelMate = xml.SelectSingleNode($"//items/itemData[@guid='{CorelMateMenuFlyoutGuid}']") != null;
+            var hasTools = xml.SelectSingleNode($"//dockers/dockerData[@guid='{ToolsDockerGuid}']") != null;
+            var hasIdCard = xml.SelectSingleNode($"//dockers/dockerData[@guid='{IdCardDockerGuid}']") != null;
+            var hasHindi = xml.SelectSingleNode($"//dockers/dockerData[@guid='{HindiDockerGuid}']") != null;
+            return $"menubar={hasMenuBar}, menu={hasCorelMate}, tools={hasTools}, idcard={hasIdCard}, hindi={hasHindi}";
+        }
+        catch (Exception ex)
+        {
+            return $"error: {ex.Message}";
+        }
+    }
+
     public static bool PatchAllUserWorkspaces(string uiAssemblyPath, out string message)
     {
         try
@@ -554,9 +598,7 @@ public static class CorelWorkspacePatcher
             var targetFiles = new List<string>();
             foreach (var file in allCdwsFiles)
             {
-                var parentDir = Path.GetFileName(Path.GetDirectoryName(file) ?? string.Empty);
-                if (string.Equals(parentDir, "Workspace", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(Path.GetFileName(file), "_default.cdws", StringComparison.OrdinalIgnoreCase))
+                if (IsDrawWorkspacePath(file))
                 {
                     targetFiles.Add(file);
                 }
@@ -564,7 +606,7 @@ public static class CorelWorkspacePatcher
 
             if (targetFiles.Count == 0)
             {
-                message = "No active .cdws workspace files found in Corel AppData.";
+                message = "No active Draw .cdws workspace files found in Corel AppData.";
                 return false;
             }
 

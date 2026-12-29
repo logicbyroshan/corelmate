@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-29: Harden v19 Installer & Draw-Only Workspace Patching
+
+Task: Fix v19 installation failure when CorelDRAW is already running (overwriting `_default.cdws` on exit and failing ROT `CorelDRAW.Application` lookup) and stop patching `PHOTO-PAINT\Workspace\*.cdws`.
+
+Files/areas affected: `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `packaging/Install-CorelMate.ps1`, `packaging/SetupStub.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Added `IsDrawWorkspacePath` and `InspectWorkspaceArchive` in `CorelWorkspacePatcher` so only `Draw\Workspace\*.cdws` files are patched and verified.
+2. Updated `Install-CorelMate.ps1` and `SetupStub.cs` to offer/perform graceful CorelDRAW shutdown (`CloseMainWindow`) before patching, seed `_default.cdws` if missing, print `InspectWorkspaceArchive` diagnostics, and fall back to `CorelDRAW.Application.<major>` live COM registration.
+3. Rebuilt `CorelMate-1.18.1-Setup.exe` & `CorelMate-1.18.1-v19-v28.zip` and verified tests + local install.
+
 ## 2026-12-26: Unified `Tools` Right-Side Docker (`Curves` | `Export` | `Color`)
 
 Task: Merge `Curves`, `Export`, and `Color` together as segmented tabs inside a dedicated right-side Docker drawer (`Tools`) matching `IDCard` and `Hindi`.

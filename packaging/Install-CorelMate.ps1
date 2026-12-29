@@ -1,6 +1,7 @@
 param(
     [string]$TargetVersion = '',
-    [switch]$Silent
+    [switch]$Silent,
+    [switch]$CloseCorel
 )
 
 $ErrorActionPreference = 'Stop'
@@ -54,10 +55,12 @@ function Add-CorelCandidate {
 
     if ($major -gt 0) {
         $arch = if ($cleanDir -like '*Programs64*') { '64-bit' } else { '32-bit/Default' }
+        $suiteRoot = Split-Path $cleanDir -Parent
         $script:installations += [PSCustomObject]@{
             Major = $major
             Version = if ($verString) { $verString } else { "$major.0" }
             ProgramsDir = $cleanDir
+            SuiteRoot = $suiteRoot
             Executable = $exePath
             Arch = $arch
             Source = $Source
@@ -124,13 +127,44 @@ foreach ($inst in $supportedInstalls) {
     Write-Host ("  [Found] CorelDRAW v{0} ({1}) at '{2}'" -f $inst.Major, $inst.Arch, $inst.ProgramsDir) -ForegroundColor Green
 }
 
-$runningCorel = Get-Process -Name 'CorelDRW' -ErrorAction SilentlyContinue
-if ($runningCorel) {
+# 2. Ensure CorelDRAW is closed before patching .cdws (otherwise CorelDRAW overwrites _default.cdws on exit!)
+$runningCorel = @(Get-Process -Name 'CorelDRW' -ErrorAction SilentlyContinue)
+if ($runningCorel.Count -gt 0) {
     $pids = ($runningCorel | Select-Object -ExpandProperty Id) -join ', '
-    Write-Warning "CorelDRAW is currently running (PIDs: $pids). Close CorelDRAW before/after install so workspace patches are not overwritten on exit and updated DLLs are not locked."
+    $shouldClose = $CloseCorel.IsPresent
+    if (-not $Silent -and -not $shouldClose) {
+        Write-Host ''
+        Write-Host "CorelDRAW is currently running (PIDs: $pids)." -ForegroundColor Yellow
+        Write-Host 'CorelDRAW MUST be closed before installing, otherwise it will overwrite the CorelMate menu when it exits.' -ForegroundColor Yellow
+        $ans = Read-Host 'Close CorelDRAW cleanly now? [Y/n]'
+        $shouldClose = ([string]::IsNullOrWhiteSpace($ans) -or $ans.Trim().ToLowerInvariant().StartsWith('y'))
+    }
+
+    if ($shouldClose) {
+        Write-Host 'Closing CorelDRAW cleanly...' -ForegroundColor Cyan
+        foreach ($p in $runningCorel) {
+            try { [void]$p.CloseMainWindow() } catch {}
+        }
+        $deadline = (Get-Date).AddSeconds(20)
+        while ((Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 400
+            $still = @(Get-Process -Name 'CorelDRW' -ErrorAction SilentlyContinue)
+            if ($still.Count -eq 0) { break }
+        }
+        $runningCorel = @(Get-Process -Name 'CorelDRW' -ErrorAction SilentlyContinue)
+        if ($runningCorel.Count -eq 0) {
+            Write-Host '  [OK] CorelDRAW closed cleanly.' -ForegroundColor Green
+        } else {
+            Write-Warning 'CorelDRAW is still open (save any open work and close CorelDRAW).'
+            if (-not $Silent) {
+                Read-Host 'Press Enter once CorelDRAW has closed (or Ctrl+C to cancel)' | Out-Null
+                $runningCorel = @(Get-Process -Name 'CorelDRW' -ErrorAction SilentlyContinue)
+            }
+        }
+    }
 }
 
-# 2. Load CorelWorkspacePatcher and stage runtime paths
+# 3. Load CorelWorkspacePatcher and stage runtime paths
 $coreDll = Join-Path $rootPath 'CorelMate.Core.dll'
 $uiDll = Join-Path $rootPath 'CorelMate.UI.dll'
 $hindiDll = Join-Path $rootPath 'CorelMate.HindiConverter.dll'
@@ -144,7 +178,6 @@ if (-not (Test-Path $coreDll) -or -not (Test-Path $uiDll)) {
 }
 
 Add-Type -Path $coreDll
-
 $runtimePayload = @($uiDll, $coreDll, $hindiDll, $dialogsExe) | Where-Object { Test-Path $_ }
 
 function Deploy-CorelMateToAddonDir {
@@ -161,7 +194,7 @@ function Deploy-CorelMateToAddonDir {
     }
 }
 
-# 3. Deploy to User AppData Draw roots (covers v19 / 2017 through v28 / 2026+)
+# 4. Deploy to User AppData Draw roots (covers v19 / 2017 through v28 / 2026+)
 $firstDeployedUi = $uiDll
 foreach ($dRoot in $existingDrawRoots) {
     try {
@@ -181,13 +214,28 @@ foreach ($dRoot in $existingDrawRoots) {
         $deployedUi = Join-Path $uAddon 'CorelMate.UI.dll'
         Deploy-CorelMateToAddonDir -AddonDir $uAddon -UiDllTargetPath $deployedUi
         if (Test-Path $deployedUi) { $firstDeployedUi = $deployedUi }
+
+        # Ensure _default.cdws exists if user has not customized workspace yet
+        $wsFolder = Join-Path $dRoot.FullName 'Workspace'
+        if (-not (Test-Path $wsFolder)) { New-Item -ItemType Directory -Path $wsFolder -Force | Out-Null }
+        $defaultCdws = Join-Path $wsFolder '_default.cdws'
+        if (-not (Test-Path $defaultCdws)) {
+            foreach ($inst in $supportedInstalls) {
+                $seedCdws = Join-Path $inst.SuiteRoot 'Draw\Workspace\Default(TM).cdws'
+                if (Test-Path $seedCdws) {
+                    Copy-Item -Path $seedCdws -Destination $defaultCdws -Force
+                    break
+                }
+            }
+        }
+
         Write-Host "  [OK] Deployed User Addon + GMS to: $($dRoot.FullName)" -ForegroundColor Green
     } catch {
         Write-Warning "Failed to update '$($dRoot.FullName)': $($_.Exception.Message)"
     }
 }
 
-# 4. Deploy to Programs\Addons\CorelMate (if writable) so fresh v19-v28 profiles also receive UserDraw.xslt
+# 5. Deploy to Programs\Addons\CorelMate (if writable) so fresh v19-v28 profiles also receive UserDraw.xslt
 foreach ($inst in $supportedInstalls) {
     $progAddonDir = Join-Path $inst.ProgramsDir 'Addons\CorelMate'
     $progUi = Join-Path $progAddonDir 'CorelMate.UI.dll'
@@ -199,7 +247,7 @@ foreach ($inst in $supportedInstalls) {
     }
 }
 
-# 5. Deploy fallback runtime + uninstaller to LocalAppData\CorelMate
+# 6. Deploy fallback runtime + uninstaller to LocalAppData\CorelMate
 $localModalDir = Join-Path $localAppData 'CorelMate'
 if (-not (Test-Path $localModalDir)) { New-Item -ItemType Directory -Path $localModalDir -Force | Out-Null }
 foreach ($f in $runtimePayload) {
@@ -226,63 +274,90 @@ try {
     Set-ItemProperty -Path $uninstRegPath -Name 'NoRepair' -Value 1 -Type DWord
 } catch {}
 
-# 6. Patch all active user .cdws workspaces (v19 - v28)
-Write-Host 'Patching CorelDRAW workspaces (.cdws) with Tools, IDCard & Hindi Dockers...' -ForegroundColor Cyan
+# 7. Patch all active Draw .cdws workspaces (v19 - v28) and verify
+Write-Host 'Patching CorelDRAW Draw workspaces (.cdws) with Tools, IDCard & Hindi Dockers...' -ForegroundColor Cyan
 $patchMsg = ''
 [bool]$patched = [CorelMate.Core.CorelWorkspacePatcher]::PatchAllUserWorkspaces('', [ref]$patchMsg)
 Write-Host "  $patchMsg" -ForegroundColor $(if ($patched) { 'Green' } else { 'Yellow' })
 
-# 7. If CorelDRAW is running right now, register Dockers & import VBA live
-try {
-    $app = [System.Runtime.InteropServices.Marshal]::GetActiveObject('CorelDRAW.Application')
-    if ($app) {
-        if (Test-Path $srcBas) {
+foreach ($dRoot in $existingDrawRoots) {
+    $defCdws = Join-Path $dRoot.FullName 'Workspace\_default.cdws'
+    if (Test-Path $defCdws) {
+        $verify = [CorelMate.Core.CorelWorkspacePatcher]::InspectWorkspaceArchive($defCdws)
+        Write-Host "  [Verify] $($dRoot.Parent.Name): $verify" -ForegroundColor Cyan
+    }
+}
+
+# 8. If CorelDRAW is STILL running, try version-specific live COM Docker registration + warn user
+$stillRunning = @(Get-Process -Name 'CorelDRW' -ErrorAction SilentlyContinue)
+if ($stillRunning.Count -gt 0) {
+    $liveRegistered = $false
+    $progIds = @()
+    try {
+        $maj = [int]$stillRunning[0].MainModule.FileVersionInfo.ProductMajorPart
+        if ($maj -ge 19) { $progIds += "CorelDRAW.Application.$maj" }
+    } catch {}
+    $progIds += 'CorelDRAW.Application'
+
+    $app = $null
+    foreach ($pidName in $progIds) {
+        try {
+            $app = [System.Runtime.InteropServices.Marshal]::GetActiveObject($pidName)
+            if ($app) { break }
+        } catch {}
+    }
+    if (-not $app) {
+        foreach ($pidName in $progIds) {
             try {
-                $app.InitializeVBA()
-                foreach ($vp in $app.VBE.VBProjects) {
-                    if ($vp.Name -eq 'GlobalMacros' -or $vp.Name -eq 'CorelMate') {
-                        foreach ($c in $vp.VBComponents) {
-                            if ($c.Name -eq 'CorelMate' -or $c.Name -eq 'Workflows') {
-                                $vp.VBComponents.Remove($c)
-                                break
-                            }
-                        }
-                        $vp.VBComponents.Import($srcBas) | Out-Null
-                    }
+                $comType = [Type]::GetTypeFromProgID($pidName)
+                if ($comType) {
+                    $app = [Activator]::CreateInstance($comType)
+                    if ($app) { break }
                 }
             } catch {}
         }
+    }
 
-        $legacyGuids = @(
-            '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}',
-            '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}'
-        )
-        foreach ($dg in $legacyGuids) {
-            try {
-                if ($app.FrameWork.IsDockerVisible($dg)) { $app.FrameWork.HideDocker($dg) }
-                $app.FrameWork.RemoveDocker($dg)
-            } catch {}
-        }
+    if ($app) {
+        try {
+            $legacyGuids = @(
+                '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}',
+                '{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}'
+            )
+            foreach ($dg in $legacyGuids) {
+                try {
+                    if ($app.FrameWork.IsDockerVisible($dg)) { $app.FrameWork.HideDocker($dg) }
+                    $app.FrameWork.RemoveDocker($dg)
+                } catch {}
+            }
 
-        $toolsGuid = [CorelMate.Core.CorelWorkspacePatcher]::ToolsDockerGuid
-        $idCardGuid = [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerGuid
-        $hindiGuid = [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerGuid
-        foreach ($dg in @($toolsGuid, $idCardGuid, $hindiGuid)) {
-            try { $app.FrameWork.RemoveDocker($dg) } catch {}
-        }
+            $toolsGuid = [CorelMate.Core.CorelWorkspacePatcher]::ToolsDockerGuid
+            $idCardGuid = [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerGuid
+            $hindiGuid = [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerGuid
+            foreach ($dg in @($toolsGuid, $idCardGuid, $hindiGuid)) {
+                try { $app.FrameWork.RemoveDocker($dg) } catch {}
+            }
 
-        if (Test-Path $firstDeployedUi) {
-            $app.FrameWork.AddDocker($toolsGuid, [CorelMate.Core.CorelWorkspacePatcher]::ToolsDockerClassName, $firstDeployedUi)
-            $app.FrameWork.AddDocker($idCardGuid, [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerClassName, $firstDeployedUi)
-            $app.FrameWork.AddDocker($hindiGuid, [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerClassName, $firstDeployedUi)
-            Write-Host '  [OK] Tools, IDCard, and Hindi Dockers registered on active CorelDRAW instance.' -ForegroundColor Green
+            if (Test-Path $firstDeployedUi) {
+                $app.FrameWork.AddDocker($toolsGuid, [CorelMate.Core.CorelWorkspacePatcher]::ToolsDockerClassName, $firstDeployedUi)
+                $app.FrameWork.AddDocker($idCardGuid, [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerClassName, $firstDeployedUi)
+                $app.FrameWork.AddDocker($hindiGuid, [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerClassName, $firstDeployedUi)
+                $liveRegistered = $true
+                Write-Host '  [OK] Tools, IDCard, and Hindi Dockers registered on active CorelDRAW instance.' -ForegroundColor Green
+            }
+        } catch {
+            Write-Warning "Live CorelDRAW Docker registration failed: $($_.Exception.Message)"
         }
     }
-} catch {}
+
+    if (-not $liveRegistered) {
+        Write-Warning 'IMPORTANT: CorelDRAW remained open during setup. Close CorelDRAW completely and re-run this installer once so your workspace saves CorelMate.'
+    }
+}
 
 Write-Host "`n=== CorelMate Installation Complete! ===" -ForegroundColor Green
 Write-Host 'CorelMate Navbar menu (before Help) + right-side Dockers:' -ForegroundColor Cyan
 Write-Host '  CorelMate -> Tools  (Curves | Export | Color)' -ForegroundColor White
 Write-Host '  CorelMate -> IDCard (Template | Split Cards)' -ForegroundColor White
 Write-Host '  CorelMate -> Hindi  (Font Map | English <-> Hindi)' -ForegroundColor White
-Write-Host 'Restart CorelDRAW if it was open to load all updated menus and Dockers.' -ForegroundColor Gray
+Write-Host 'Open CorelDRAW now (or look under Window -> Dockers -> Tools / IDCard / Hindi).' -ForegroundColor Gray

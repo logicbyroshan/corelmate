@@ -16,6 +16,13 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 38) - Harden v19 Installer & Draw-Only Workspace Patching
+
+- **Draw-Only `.cdws` Filter & Verification (`CorelWorkspacePatcher`)**:
+  - Filtered `PatchAllUserWorkspaces` with `IsDrawWorkspacePath` so only `Draw\Workspace\*.cdws` files are patched (skipping `PHOTO-PAINT\Workspace\*.cdws`), and added `InspectWorkspaceArchive` to verify patched `menubar`, `CorelMate` menu, and `Tools`/`IDCard`/`Hindi` Docker entries.
+- **Close Running CorelDRAW Before Patching (`Install-CorelMate.ps1`, `SetupStub.cs`)**:
+  - Prompt to gracefully close running `CorelDRW.exe` instances (`CloseMainWindow()` + wait for exit, or `/closecorel` / `-CloseCorel`) before patching `.cdws` so CorelDRAW does not overwrite patched workspaces on exit, seed `_default.cdws` from `Default(TM).cdws` if missing, and fall back to version-specific `CorelDRAW.Application.<major>` (`v19`–`v28`) live COM registration if CorelDRAW stays open.
+
 ## CorelMate 1.18.1 (Update 37) - Unified `Tools` Right-Side Docker (`Curves` | `Export` | `Color`)
 
 - **Merged `Curves`, `Export`, and `Color` into a Tabbed Right-Side Docker (`ToolsDockerPanel`)**:
