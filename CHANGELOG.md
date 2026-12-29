@@ -16,6 +16,14 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 41) - `PRINT PDF` / `Preview PDF` (300 DPI Image) & Clean Drawer UI
+
+- **`Export` Tab Simplified (`ToolsDockerPanel`, `CorelDrawDockerBridge`)**:
+  - Removed ID Card Template export from the `Tools` -> `Export` tab (kept in the dedicated `IDCard` Docker).
+  - Replaced with two clean presets: **`PRINT PDF`** (600 DPI CMYK lossless) and **`Preview PDF`** (`ExportPreviewCompressedPdf`, flattening every page into a 300 DPI JPEG-compressed image inside the PDF inside an undoable temporary command group so nothing breaks or shifts).
+- **Clean Drawer UI (`CorelDockerTheme.xaml`, `ToolsDockerPanel`, `IdCardDockerPanel`, `HindiDockerPanel`)**:
+  - Refined shared theme (`4px` corners, `30px` primary buttons, `26px` secondary/tab controls, unified segmented tab bars) and removed verbose explanatory text across all 3 right-side Drawers.
+
 ## CorelMate 1.18.1 (Update 40) - Fix `Tools` Docker Opening & Purge Stale `%TEMP%` `wpfhost` Paths
 
 - **Root Cause Fix (`CorelWorkspacePatcher`, `Install-CorelMate.ps1`)**:

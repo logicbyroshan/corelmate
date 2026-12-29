@@ -151,9 +151,12 @@ internal static class CorelDrawDockerBridge
     private const int CdrColorSpot = 25;
     private const int CdrImageRgb = 4;
     private const int CdrImageCmyk = 5;
+    private const int CdrNormalAntiAliasing = 1;
     private const int PdfWholeDocument = 0;
     private const int PdfCurrentPage = 1;
     private const int PdfBitmapCompressionNone = 0;
+    private const int PdfBitmapCompressionJpeg = 2;
+    private const int PdfColorRgb = 0;
     private const int PdfColorCmyk = 1;
     private const int PdfColorNative = 3;
 
@@ -2428,16 +2431,255 @@ internal static class CorelDrawDockerBridge
             result.PdfPath = pdfPath;
             result.FileName = pdfName;
             var scopeNote = exportAllPages ? $"All {pageCount} page(s)" : $"Page {pageIndex}";
-            var curveNote = textAsCurves ? "Text as Curves" : "Embedded Fonts";
-            result.Message = $"Exported {pdfName} ({scopeNote}, CMYK, {curveNote}, {safeDpi} DPI).";
+            var curveNote = textAsCurves ? "Curved" : "Fonts";
+            result.Message = $"Saved {pdfName} ({scopeNote}, {curveNote}).";
             return result;
         }
         catch (Exception ex)
         {
             result.Success = false;
-            result.Message = $"Print PDF export failed: {ex.Message}";
+            result.Message = $"PRINT PDF failed: {ex.Message}";
             return result;
         }
+    }
+
+    public static ToolsExportResult ExportPreviewCompressedPdf(
+        string outputDirectory,
+        bool exportAllPages,
+        int resolutionDpi = 300,
+        int jpegQuality = 75)
+    {
+        var result = new ToolsExportResult();
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            result.Message = "CorelDRAW is not running.";
+            return result;
+        }
+
+        dynamic? doc = null;
+        var commandGroupStarted = false;
+        var optimizationEnabled = false;
+        var anyFlattened = false;
+        var wasDirty = true;
+
+        try
+        {
+            doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                result.Message = "No active CorelDRAW document.";
+                return result;
+            }
+
+            wasDirty = ReadBool(() => (bool)doc.Dirty, true);
+            dynamic? activePage = doc.ActivePage;
+            var pageIndex = activePage != null ? Math.Max(1, ReadInt(() => (int)activePage.Index, 1)) : 1;
+            var pageCount = Math.Max(1, ReadInt(() => (int)doc.Pages.Count, 1));
+
+            var outDir = string.IsNullOrWhiteSpace(outputDirectory)
+                ? ReadDefaultOutputDir(doc)
+                : outputDirectory.Trim();
+            Directory.CreateDirectory(outDir);
+
+            var baseName = ReadDocumentBaseName(doc, "Untitled");
+            var pdfName = $"{baseName}_Preview.pdf";
+            var pdfPath = Path.Combine(outDir, pdfName);
+            var safeDpi = Math.Max(150, Math.Min(600, resolutionDpi));
+            var safeQuality = Math.Max(30, Math.Min(95, jpegQuality));
+
+            var targetPages = new List<dynamic>();
+            if (exportAllPages)
+            {
+                dynamic pages = doc.Pages;
+                for (var i = 1; i <= pageCount; i++)
+                {
+                    try
+                    {
+                        dynamic? p = pages.Item(i);
+                        if (p != null) targetPages.Add(p);
+                    }
+                    catch { }
+                }
+            }
+            else if (activePage != null)
+            {
+                targetPages.Add(activePage);
+            }
+
+            doc.BeginCommandGroup("CorelMate: Temporary Preview PDF Rasterize");
+            commandGroupStarted = true;
+            try { app.Optimization = true; optimizationEnabled = true; } catch { }
+
+            foreach (dynamic page in targetPages)
+            {
+                try
+                {
+                    object? rangeObj = BuildPrintableLocalShapeRange((object)app, (object)page);
+                    if (rangeObj == null) continue;
+                    dynamic range = rangeObj;
+                    if (ReadInt(() => (int)range.Count, 0) == 0)
+                    {
+                        continue;
+                    }
+
+                    page.Activate();
+                    range.ConvertToBitmapEx(
+                        CdrImageRgb,
+                        false,
+                        false,
+                        safeDpi,
+                        CdrNormalAntiAliasing,
+                        true,
+                        false,
+                        95);
+                    anyFlattened = true;
+                }
+                catch
+                {
+                }
+            }
+
+            if (activePage != null)
+            {
+                try { activePage.Activate(); } catch { }
+            }
+
+            doc.EndCommandGroup();
+            commandGroupStarted = false;
+
+            dynamic pdf = doc.PDFSettings;
+            pdf.Reset();
+            pdf.PublishRange = exportAllPages ? PdfWholeDocument : PdfCurrentPage;
+            if (!exportAllPages)
+            {
+                pdf.PageRange = pageIndex.ToString(CultureInfo.InvariantCulture);
+            }
+            pdf.ColorMode = PdfColorRgb;
+            pdf.TextAsCurves = true;
+            pdf.BitmapCompression = PdfBitmapCompressionJpeg;
+            pdf.JPEGQualityFactor = safeQuality;
+            pdf.DownsampleColor = true;
+            pdf.DownsampleGray = true;
+            pdf.DownsampleMono = true;
+            pdf.ColorResolution = safeDpi;
+            pdf.GrayResolution = safeDpi;
+            pdf.MonoResolution = safeDpi;
+            pdf.Linearize = false;
+
+            doc.PublishToPDF(pdfPath);
+
+            result.Success = true;
+            result.PdfPath = pdfPath;
+            result.FileName = pdfName;
+            var scopeNote = exportAllPages ? $"All {pageCount} page(s)" : $"Page {pageIndex}";
+            result.Message = $"Saved {pdfName} ({scopeNote}, {safeDpi} DPI image).";
+            return result;
+        }
+        catch (Exception ex)
+        {
+            result.Success = false;
+            result.Message = $"Preview PDF failed: {ex.Message}";
+            return result;
+        }
+        finally
+        {
+            if (commandGroupStarted && doc is not null)
+            {
+                try { doc!.EndCommandGroup(); } catch { }
+            }
+            if (anyFlattened && doc is not null)
+            {
+                try { doc!.Undo(); } catch { }
+                if (!wasDirty)
+                {
+                    try { doc!.Dirty = false; } catch { }
+                }
+            }
+            if (optimizationEnabled)
+            {
+                try { app.Optimization = false; } catch { }
+            }
+            try { app.Refresh(); } catch { }
+        }
+    }
+
+    private static dynamic? BuildPrintableLocalShapeRange(object appObj, object pageObj)
+    {
+        dynamic app = appObj;
+        dynamic page = pageObj;
+        dynamic sr = app.CreateShapeRange();
+        var added = 0;
+
+        object? layersObj = null;
+        try { layersObj = page.Layers; } catch { }
+
+        if (layersObj != null)
+        {
+            dynamic layers = layersObj;
+            var layerCount = ReadInt(() => (int)layers.Count, 0);
+            for (var li = 1; li <= layerCount; li++)
+            {
+                object? layerObj = null;
+                try { layerObj = layers.Item(li); } catch { continue; }
+                if (layerObj == null) continue;
+                dynamic layer = layerObj;
+
+                if (ReadBool(() => (bool)layer.IsSpecialLayer) ||
+                    ReadBool(() => (bool)layer.Master) ||
+                    !ReadBool(() => (bool)layer.Visible, true) ||
+                    !ReadBool(() => (bool)layer.Printable, true))
+                {
+                    continue;
+                }
+
+                object? shapesObj = null;
+                try { shapesObj = layer.Shapes; } catch { continue; }
+                if (shapesObj == null) continue;
+                dynamic layerShapes = shapesObj;
+                var sCount = ReadInt(() => (int)layerShapes.Count, 0);
+                for (var si = 1; si <= sCount; si++)
+                {
+                    object? shObj = null;
+                    try { shObj = layerShapes.Item(si); } catch { continue; }
+                    if (shObj == null) continue;
+                    dynamic sh = shObj;
+                    try
+                    {
+                        if (ReadBool(() => (bool)sh.Locked)) sh.Locked = false;
+                    }
+                    catch { }
+                    sr.Add(sh);
+                    added++;
+                }
+            }
+        }
+        else
+        {
+            object? allObj = null;
+            try { allObj = page.Shapes.All(); } catch { }
+            if (allObj != null)
+            {
+                dynamic all = allObj;
+                var sCount = ReadInt(() => (int)all.Count, 0);
+                for (var si = 1; si <= sCount; si++)
+                {
+                    object? shObj = null;
+                    try { shObj = all.Item(si); } catch { continue; }
+                    if (shObj == null) continue;
+                    dynamic sh = shObj;
+                    try
+                    {
+                        if (ReadBool(() => (bool)sh.Locked)) sh.Locked = false;
+                    }
+                    catch { }
+                    sr.Add(sh);
+                    added++;
+                }
+            }
+        }
+
+        return added > 0 ? sr : null;
     }
 
     public static ToolsOperationResult ConvertColors(

@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-29: `PRINT PDF` / 300 DPI `Preview PDF` & Clean Drawer UI
+
+Task: Remove ID Card Template from `Tools` -> `Export`, add `PRINT PDF` and compressed 300 DPI image-flattened `Preview PDF`, and simplify/polish all 3 Docker drawers with concise text and cleaner buttons.
+
+Files/areas affected: `src/CorelMate.UI/Themes/CorelDockerTheme.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `src/CorelMate.UI/HindiDockerPanel.xaml`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `README.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Added `CorelDrawDockerBridge.ExportPreviewCompressedPdf` using `ConvertToBitmapEx` (300 DPI RGB) + `PDFSettings` (`pdfJPEG`, quality 75, 300 DPI) inside an undo-restored command group so all elements export as compressed images.
+2. Removed ID Card Template from `Tools` -> `Export` and renamed options to **`PRINT PDF`** and **`Preview PDF`**.
+3. Updated `CorelDockerTheme.xaml` (`30px` primary buttons, `26px` secondary/tab buttons, `4px` corners, `DockerTabTrackStyle`) and tightened copy/labels across `ToolsDockerPanel`, `IdCardDockerPanel`, and `HindiDockerPanel`.
+
 ## 2026-12-29: Fix `Tools` Docker Opening & Live-Verify on CorelDRAW 2026
 
 Task: Diagnose and fix why `Tools` Docker failed to open, install cleanly on the current PC, and verify it live in CorelDRAW.
