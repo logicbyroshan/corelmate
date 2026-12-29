@@ -159,6 +159,21 @@ public static class CorelWorkspacePatcher
                 oldNode?.ParentNode?.RemoveChild(oldNode);
             }
 
+            // Purge any auto-generated or temp-path wpfhost entries for CorelMate.UI.* before writing canonical items
+            var staleWpfNodes = itemsNode.SelectNodes("itemData[@type='wpfhost']");
+            if (staleWpfNodes != null)
+            {
+                foreach (XmlNode node in staleWpfNodes)
+                {
+                    if (node is not XmlElement el) continue;
+                    var ht = el.GetAttribute("hostedType");
+                    if (ht.IndexOf(",CorelMate.UI.", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        el.ParentNode?.RemoveChild(el);
+                    }
+                }
+            }
+
             if (!string.IsNullOrWhiteSpace(uiAssemblyPath))
             {
                 EnsureItemData(itemsNode, ToolsDockerHostedItemGuid, new Dictionary<string, string>
@@ -776,13 +791,13 @@ public static class CorelWorkspacePatcher
 
       <!-- Single-word text-only native Docker toggles -->
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mtool-3a15c783d5e7'])"">
-        <itemData guid=""a63f9c4c-cmd-mtool-3a15c783d5e7"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleToolsDocker"" noBmpOnMenu=""true"" userCaption=""Tools"" userToolTip=""Toggle Curves, Export &amp; Color Tools Docker""/>
+        <itemData guid=""a63f9c4c-cmd-mtool-3a15c783d5e7"" type=""checkButton"" check=""*Docker('{ToolsDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""Tools"" userToolTip=""Toggle Curves, Export, Color &amp; Copy Tools Docker""/>
       </xsl:if>
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-midcd-3a15c783d5e5'])"">
-        <itemData guid=""a63f9c4c-cmd-midcd-3a15c783d5e5"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleIdCardDocker"" noBmpOnMenu=""true"" userCaption=""IDCard"" userToolTip=""Toggle ID Card Template Export Docker""/>
+        <itemData guid=""a63f9c4c-cmd-midcd-3a15c783d5e5"" type=""checkButton"" check=""*Docker('{IdCardDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""IDCard"" userToolTip=""Toggle ID Card Template Export Docker""/>
       </xsl:if>
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
-        <itemData guid=""a63f9c4c-cmd-mhind-3a15c783d5e4"" dynamicCategory=""2cc24a3e-fe24-4708-9a74-9c75406eebcd"" dynamicCommand=""CorelMate.Workflows.ToggleHindiDocker"" noBmpOnMenu=""true"" userCaption=""Hindi"" userToolTip=""Toggle Hindi Text Converter Docker""/>
+        <itemData guid=""a63f9c4c-cmd-mhind-3a15c783d5e4"" type=""checkButton"" check=""*Docker('{HindiDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""Hindi"" userToolTip=""Toggle Hindi Text Converter Docker""/>
       </xsl:if>
     </xsl:copy>
   </xsl:template>

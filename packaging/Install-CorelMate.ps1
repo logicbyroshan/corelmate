@@ -195,7 +195,8 @@ function Deploy-CorelMateToAddonDir {
 }
 
 # 4. Deploy to User AppData Draw roots (covers v19 / 2017 through v28 / 2026+)
-$firstDeployedUi = $uiDll
+$firstDeployedUi = ''
+$hadLockedFiles = $false
 foreach ($dRoot in $existingDrawRoots) {
     try {
         $gmsFolder = Join-Path $dRoot.FullName 'GMS'
@@ -231,6 +232,7 @@ foreach ($dRoot in $existingDrawRoots) {
 
         Write-Host "  [OK] Deployed User Addon + GMS to: $($dRoot.FullName)" -ForegroundColor Green
     } catch {
+        $hadLockedFiles = $true
         Write-Warning "Failed to update '$($dRoot.FullName)': $($_.Exception.Message)"
     }
 }
@@ -252,6 +254,10 @@ $localModalDir = Join-Path $localAppData 'CorelMate'
 if (-not (Test-Path $localModalDir)) { New-Item -ItemType Directory -Path $localModalDir -Force | Out-Null }
 foreach ($f in $runtimePayload) {
     Copy-Item -Path $f -Destination (Join-Path $localModalDir (Split-Path $f -Leaf)) -Force
+}
+if (-not $firstDeployedUi) {
+    $permanentFallbackUi = Join-Path $localModalDir 'CorelMate.UI.dll'
+    if (Test-Path $permanentFallbackUi) { $firstDeployedUi = $permanentFallbackUi }
 }
 foreach ($uninstName in @('Uninstall-CorelMate.ps1', 'Uninstall-CorelMate.bat')) {
     $uninstSrc = Join-Path $rootPath $uninstName
@@ -338,12 +344,14 @@ if ($stillRunning.Count -gt 0) {
                 try { $app.FrameWork.RemoveDocker($dg) } catch {}
             }
 
-            if (Test-Path $firstDeployedUi) {
+            if (-not $hadLockedFiles -and $firstDeployedUi -and (Test-Path $firstDeployedUi)) {
                 $app.FrameWork.AddDocker($toolsGuid, [CorelMate.Core.CorelWorkspacePatcher]::ToolsDockerClassName, $firstDeployedUi)
                 $app.FrameWork.AddDocker($idCardGuid, [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerClassName, $firstDeployedUi)
                 $app.FrameWork.AddDocker($hindiGuid, [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerClassName, $firstDeployedUi)
                 $liveRegistered = $true
                 Write-Host '  [OK] Tools, IDCard, and Hindi Dockers registered on active CorelDRAW instance.' -ForegroundColor Green
+            } elseif ($hadLockedFiles) {
+                Write-Warning 'Skipped live AddDocker because old CorelMate.UI.dll is still locked in memory. Close CorelDRAW and re-run installer.'
             }
         } catch {
             Write-Warning "Live CorelDRAW Docker registration failed: $($_.Exception.Message)"

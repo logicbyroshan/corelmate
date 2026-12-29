@@ -16,6 +16,13 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 40) - Fix `Tools` Docker Opening & Purge Stale `%TEMP%` `wpfhost` Paths
+
+- **Root Cause Fix (`CorelWorkspacePatcher`, `Install-CorelMate.ps1`)**:
+  - When the installer previously ran while CorelDRAW had `Addons\CorelMate\CorelMate.UI.dll` locked, `$firstDeployedUi` fell back to `%TEMP%\CorelMate-Setup-...\CorelMate.UI.dll`, causing `AddDocker` to save a deleted Temp path into `_default.cdws`. Fixed `Install-CorelMate.ps1` so it never passes a `%TEMP%` path to `AddDocker`, skips live `AddDocker` if old DLLs are locked, and falls back only to `%LOCALAPPDATA%\CorelMate\CorelMate.UI.dll`.
+  - Updated `CorelWorkspacePatcher.PatchWorkspaceXml` to purge any auto-generated or stale `itemData[@type='wpfhost']` entries referencing `,CorelMate.UI.` before writing canonical `Addons\CorelMate\CorelMate.UI.dll` items.
+  - Updated `CorelWorkspacePatcher.GenerateUserDrawXslt` to bind `Tools`, `IDCard`, and `Hindi` menu items directly to native `*Docker('{GUID}')` `checkButton` commands instead of missing GMS `Toggle*Docker` macro names.
+
 ## CorelMate 1.18.1 (Update 39) - Copy Selection to Pages with Back/Front Z-Order (`Tools` -> `Copy` Tab)
 
 - **Multi-Page Object Copy Engine (`PageRangeParser`, `CorelDrawDockerBridge.CopySelectionToPages`)**:

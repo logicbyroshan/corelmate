@@ -2394,7 +2394,7 @@ internal static class CorelDrawDockerBridge
                 : outputDirectory.Trim();
             Directory.CreateDirectory(outDir);
 
-            var baseName = ReadDocumentBaseName(doc, "Untitled_Print");
+            var baseName = ReadDocumentBaseName(doc, "Untitled");
             var pdfName = $"{baseName}_Print_CMYK.pdf";
             var pdfPath = Path.Combine(outDir, pdfName);
             var safeDpi = Math.Max(150, Math.Min(2400, resolutionDpi));

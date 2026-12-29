@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-29: Fix `Tools` Docker Opening & Live-Verify on CorelDRAW 2026
+
+Task: Diagnose and fix why `Tools` Docker failed to open, install cleanly on the current PC, and verify it live in CorelDRAW.
+
+Files/areas affected: `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Diagnosed `_default.cdws` containing a deleted `%TEMP%\CorelMate-Setup-...\CorelMate.UI.dll` path (from running `AddDocker` when `Addons\CorelMate\CorelMate.UI.dll` was locked) and `UserDraw.xslt` referencing non-compiled `ToggleToolsDocker` GMS commands.
+2. Purged stale `,CorelMate.UI.` `wpfhost` items in `CorelWorkspacePatcher.PatchWorkspaceXml`, switched `GenerateUserDrawXslt` menu items to native `*Docker('{GUID}')` `checkButton` bindings, and prevented `Install-CorelMate.ps1` from ever passing a `%TEMP%` path to `AddDocker`.
+3. Built installer, installed cleanly on this PC, and verified live CorelDRAW `ShowDocker` / `IsDockerVisible` + multi-page `CopySelectionToPages` / `Curves` / `Color` / `Export` execution.
+
 ## 2026-12-29: Copy Selection to Pages (`Tools` -> `Copy` Tab)
 
 Task: Add a 1-click feature to copy any selected object/shape to multiple pages in the active file and set its Z-order (full back of page, full front/top, or step order).

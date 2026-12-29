@@ -25,7 +25,7 @@ try
 	<commandBars><modeData guid=""6c91d5ab-d648-4364-96fb-3e71bcfaf70d""><item guidRef=""existing-win"" /></modeData></commandBars>
 	<layout><dockHost><viewHost guid=""bf2668a0-d25d-4eb8-97c6-c0f9fe6e7516"" category=""view+docker"" /></dockHost></layout>
 	<dockers><dockerData guid=""{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}"" userCaption=""CorelMate.UI.CorelMatePanel"" dock=""fill"" /><dockerData guid=""{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E6}"" userCaption=""Fonts"" dock=""fill"" /></dockers>
-	<items><itemData guid=""eaa2648a-69d1-46dd-8527-9cd9a00c467f"" type=""wpfhost"" /><itemData guid=""eaa2648a-69d1-46dd-8527-9cd9a00c4682"" type=""wpfhost"" /><itemData guid=""a63f9c4c-cmd-mcurv-3a15c783d5e1"" dynamicCommand=""CorelMate.Workflows.OpenCurvesModal"" /></items>
+	<items><itemData guid=""eaa2648a-69d1-46dd-8527-9cd9a00c467f"" type=""wpfhost"" /><itemData guid=""eaa2648a-69d1-46dd-8527-9cd9a00c4682"" type=""wpfhost"" /><itemData guid=""f7e39e56-4755-4b52-92c0-22dc29749568"" type=""wpfhost"" hostedType=""C:\Users\demo\AppData\Local\Temp\CorelMate-Setup-123\CorelMate.UI.dll,CorelMate.UI.ToolsDockerPanel"" /><itemData guid=""a63f9c4c-cmd-mcurv-3a15c783d5e1"" dynamicCommand=""CorelMate.Workflows.OpenCurvesModal"" /></items>
 </uiConfig>";
 	var wsXmlDoc = new System.Xml.XmlDocument();
 	wsXmlDoc.LoadXml(rawWsXml);
@@ -571,13 +571,19 @@ try
 		throw new InvalidOperationException("Left-icon field detection or centered Name->Class->Designation stack failed.");
 	}
 
+	// Verify stale temp-path wpfhost items were purged
+	if (wsXmlDoc.SelectSingleNode("//items/itemData[@guid='f7e39e56-4755-4b52-92c0-22dc29749568']") != null)
+	{
+		throw new InvalidOperationException("Stale temp-path wpfhost itemData must be purged.");
+	}
+
 	// 22. UserDraw.xslt Generation & Endpoint Security Validation Tests
 	var xslt = CorelWorkspacePatcher.GenerateUserDrawXslt();
 	var xsltXml = new System.Xml.XmlDocument();
 	xsltXml.LoadXml(xslt);
-	if (!xslt.Contains("CorelMate.Workflows.ToggleToolsDocker") ||
-		!xslt.Contains("CorelMate.Workflows.ToggleIdCardDocker") ||
-		!xslt.Contains("CorelMate.Workflows.ToggleHindiDocker") ||
+	if (!xslt.Contains("*Docker('{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E7}')") ||
+		!xslt.Contains("*Docker('{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E5}')") ||
+		!xslt.Contains("*Docker('{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E4}')") ||
 		!xslt.Contains(CorelWorkspacePatcher.CmdToolsDockerGuid) ||
 		xslt.Contains("CorelMate.Workflows.OpenCurvesModal") ||
 		xslt.Contains("CorelMate.Workflows.OpenExportModal") ||
