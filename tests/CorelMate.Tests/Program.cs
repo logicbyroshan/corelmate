@@ -597,6 +597,20 @@ try
 		throw new InvalidOperationException("CorelWorkspacePatcher.GenerateUserDrawXslt(uiAssemblyPath) validation failed.");
 	}
 
+	if (!CorelWorkspacePatcher.IsDrawWorkspacePath(@"C:\Users\demo\AppData\Roaming\Corel\CorelDRAW Graphics Suite 2017\Draw\Workspace\_default.cdws") ||
+		CorelWorkspacePatcher.IsDrawWorkspacePath(@"C:\Users\demo\AppData\Roaming\Corel\CorelDRAW Graphics Suite 2017\PHOTO-PAINT\Workspace\_default.cdws"))
+	{
+		throw new InvalidOperationException("IsDrawWorkspacePath must accept Draw\\Workspace and skip PHOTO-PAINT\\Workspace.");
+	}
+
+	var inspectSummary = CorelWorkspacePatcher.InspectWorkspaceArchive(syntheticCdws);
+	if (!inspectSummary.Contains("menubar=True") || !inspectSummary.Contains("menu=True") ||
+		!inspectSummary.Contains("tools=True") || !inspectSummary.Contains("idcard=True") ||
+		!inspectSummary.Contains("hindi=True"))
+	{
+		throw new InvalidOperationException($"InspectWorkspaceArchive returned unexpected summary: {inspectSummary}");
+	}
+
 	if (EndpointSecurityHelper.TryValidateEndpointUrl("http://user:pass@localhost:5000/api", hasApiKey: false, out _, out _))
 		throw new InvalidOperationException("URLs with embedded credentials must be rejected.");
 	if (EndpointSecurityHelper.TryValidateEndpointUrl("http://api.example.com/import", hasApiKey: true, out _, out _))

@@ -15,6 +15,7 @@ namespace CorelMate.Setup
         {
             var quiet = false;
             var uninstall = false;
+            var closeCorel = false;
             var targetVersion = string.Empty;
 
             for (var i = 0; i < args.Length; i++)
@@ -30,6 +31,11 @@ namespace CorelMate.Setup
                          string.Equals(arg, "--uninstall", StringComparison.OrdinalIgnoreCase))
                 {
                     uninstall = true;
+                }
+                else if (string.Equals(arg, "/closecorel", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(arg, "-CloseCorel", StringComparison.OrdinalIgnoreCase))
+                {
+                    closeCorel = true;
                 }
                 else if ((string.Equals(arg, "/version", StringComparison.OrdinalIgnoreCase) ||
                           string.Equals(arg, "-TargetVersion", StringComparison.OrdinalIgnoreCase)) &&
@@ -75,6 +81,10 @@ namespace CorelMate.Setup
                 if (!uninstall && !string.IsNullOrWhiteSpace(targetVersion))
                 {
                     psArgs += " -TargetVersion \"" + targetVersion + "\"";
+                }
+                if (!uninstall && closeCorel)
+                {
+                    psArgs += " -CloseCorel";
                 }
                 if (quiet)
                 {
