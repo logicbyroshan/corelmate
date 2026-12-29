@@ -139,8 +139,10 @@ foreach ($dRoot in $userAddonRoots) {
     try {
         $uAddon = Join-Path $dRoot.FullName "Addons\CorelMate"
         if (-not (Test-Path $uAddon)) { New-Item -ItemType Directory -Path $uAddon -Force | Out-Null }
+        $deployedUi = Join-Path $uAddon "CorelMate.UI.dll"
+        $userXslt = [CorelMate.Core.CorelWorkspacePatcher]::GenerateUserDrawXslt($deployedUi)
         [System.IO.File]::WriteAllBytes((Join-Path $uAddon "Coreldrw.addon"), @())
-        [System.IO.File]::WriteAllText((Join-Path $uAddon "UserDraw.xslt"), $xsltContent, [System.Text.Encoding]::UTF8)
+        [System.IO.File]::WriteAllText((Join-Path $uAddon "UserDraw.xslt"), $userXslt, [System.Text.Encoding]::UTF8)
         if (Test-Path $srcCorelMateGms) {
             Copy-Item -Path $srcCorelMateGms -Destination (Join-Path $uAddon "CorelMate.gms") -Force
         }
@@ -186,12 +188,12 @@ try {
     Write-Host "  [OK] CorelMate runtime deployed to: $localModalDir" -ForegroundColor Green
 } catch {}
 
-# 3. Patch active user workspaces (.cdws) with single-word Navbar menu + Hindi & IDCard Dockers
+# 3. Patch active user workspaces (.cdws) with single-word Navbar menu + Tools, IDCard & Hindi Dockers
 $runningCorel = Get-Process -Name "CorelDRW" -ErrorAction SilentlyContinue
 if ($runningCorel) {
     Write-Warning "CorelDRAW is currently running! Close CorelDRAW BEFORE patching if workspace changes are not persisted on exit."
 }
-Write-Host "Patching CorelDRAW workspaces (single-word menus, Hindi & IDCard Dockers)..." -ForegroundColor Cyan
+Write-Host "Patching CorelDRAW workspaces (single-word menus, Tools, IDCard & Hindi Dockers)..." -ForegroundColor Cyan
 $patchMsg = ""
 [bool]$patched = [CorelMate.Core.CorelWorkspacePatcher]::PatchAllUserWorkspaces("", [ref]$patchMsg)
 Write-Host "  $patchMsg" -ForegroundColor $(if ($patched) { "Green" } else { "Yellow" })
@@ -202,8 +204,9 @@ try {
     if (-not (Test-Path $addonDir)) { New-Item -ItemType Directory -Path $addonDir -Force | Out-Null }
     $marker = Join-Path $addonDir "Coreldrw.addon"
     if (-not (Test-Path $marker)) { [System.IO.File]::WriteAllBytes($marker, @()) }
+    $progXslt = [CorelMate.Core.CorelWorkspacePatcher]::GenerateUserDrawXslt((Join-Path $addonDir "CorelMate.UI.dll"))
     $xslt = Join-Path $addonDir "UserDraw.xslt"
-    [System.IO.File]::WriteAllText($xslt, $xsltContent, [System.Text.Encoding]::UTF8)
+    [System.IO.File]::WriteAllText($xslt, $progXslt, [System.Text.Encoding]::UTF8)
     Write-Host "  [OK] CorelMate Addon deployed to Programs: $addonDir" -ForegroundColor Green
 } catch {}
 
@@ -222,14 +225,17 @@ try {
             } catch {}
         }
 
+        $toolsGuid = [CorelMate.Core.CorelWorkspacePatcher]::ToolsDockerGuid
         $hindiGuid = [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerGuid
         $idCardGuid = [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerGuid
+        try { $app.FrameWork.RemoveDocker($toolsGuid) } catch {}
         try { $app.FrameWork.RemoveDocker($hindiGuid) } catch {}
         try { $app.FrameWork.RemoveDocker($idCardGuid) } catch {}
         if (Test-Path $firstDeployedUi) {
+            $app.FrameWork.AddDocker($toolsGuid, [CorelMate.Core.CorelWorkspacePatcher]::ToolsDockerClassName, $firstDeployedUi)
             $app.FrameWork.AddDocker($idCardGuid, [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerClassName, $firstDeployedUi)
             $app.FrameWork.AddDocker($hindiGuid, [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerClassName, $firstDeployedUi)
-            Write-Host "  [OK] IDCard and Hindi Dockers registered on active CorelDRAW instance." -ForegroundColor Green
+            Write-Host "  [OK] Tools, IDCard, and Hindi Dockers registered on active CorelDRAW instance." -ForegroundColor Green
         }
     }
 } catch {
@@ -239,9 +245,7 @@ try {
 Write-Host "`n=== Installation Complete! ===" -ForegroundColor Green
 Write-Host "CorelMate single-word Navbar menu + right-side Dockers installed:" -ForegroundColor Cyan
 Write-Host "  CorelMate (Navbar before Help, text-only)" -ForegroundColor White
-Write-Host "    -> Curves  (Page | All Pages | Selection modal)" -ForegroundColor White
-Write-Host "    -> Export  (Print CMYK PDF | ID Card modal)" -ForegroundColor White
-Write-Host "    -> Color   (CMYK | RGB modal)" -ForegroundColor White
-Write-Host "    -> IDCard  (Right-side native Docker drawer)" -ForegroundColor White
-Write-Host "    -> Hindi   (Right-side native Docker drawer)" -ForegroundColor White
+Write-Host "    -> Tools   (Right-side native Docker: Curves | Export | Color)" -ForegroundColor White
+Write-Host "    -> IDCard  (Right-side native Docker: Template | Split Cards)" -ForegroundColor White
+Write-Host "    -> Hindi   (Right-side native Docker: Font Map | English <-> Hindi)" -ForegroundColor White
 Write-Host "  (Restart CorelDRAW to load updated workspace Dockers & menus)`n" -ForegroundColor Gray

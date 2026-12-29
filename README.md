@@ -13,7 +13,7 @@
 	<a href="https://github.com/logicbyroshan/CorelMate/issues"><img src="https://img.shields.io/github/issues/logicbyroshan/CorelMate" alt="Open issues"></a>
 </p>
 
-CorelMate adds focused workflow tools to CorelDRAW while keeping CorelDRAW as the host application. It is built around a streamlined .NET architecture, two native right-side WPF Dockers (`IDCard`, `Hindi`), and native `CorelMate` navbar modal workflows (`Curves`, `Export`, `Color`).
+CorelMate adds focused workflow tools to CorelDRAW while keeping CorelDRAW as the host application. It is built around a streamlined .NET architecture and three native right-side WPF Dockers (`Tools`, `IDCard`, `Hindi`).
 
 ## Current Status
 
@@ -21,11 +21,12 @@ CorelMate targets CorelDRAW Graphics Suite 2026 (v27.x) and supports CorelDRAW 2
 
 Currently available:
 
-- **Top Navbar Menu (`CorelMate` before `Help`)**: Single-word `Curves`, `Export`, `Color`, `IDCard`, and `Hindi` entries.
+- **Top Navbar Menu (`CorelMate` before `Help`)**: Single-word `Tools`, `IDCard`, and `Hindi` Docker toggles (also available in `Window` menu and the right-tray `+` Dockers list).
 - **Native Right-Side WPF Dockers (`CorelMate.UI.dll`)**:
-  - **`IDCard`**: Export-only ID Card template pipeline (`Export Template`) with smart layout & photo-slot analyzer, blank-template `@Tag` / `@Photo` insertion, optional `/v1/systemone` Decision AI refinement, and non-destructive Clean/Tagged PDF + Template v2.0 JSON export.
+  - **`Tools`**: Merged 3-tab Docker (`Curves` | `Export` | `Color`) for text-to-curves conversion (Current Page / All Pages / Selection with Group & PowerClip support), Print Ready 600 DPI CMYK PDF or ID Card Template export, and CMYK/RGB conversion (fills, gradients, outlines, bitmaps) with single-step Undo.
+  - **`IDCard`**: Export-only ID Card template pipeline (`Template` tab) + multi-card sheet page splitter (`Split Cards` tab) with smart layout & photo-slot analyzer, blank-template `@Tag` / `@Photo` insertion, optional `/v1/systemone` Decision AI refinement, and non-destructive Clean/Tagged PDF + Template v2.0 JSON export.
   - **`Hindi`**: Offline bidirectional Hindi font & encoding converter (`Unicode Devanagari`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) plus `English ↔ Hindi` phonetic/Hinglish transliteration with word suggestions and atomic undoable CorelDRAW replacement.
-- **Modern Modal Workflows (`CorelMate.Dialogs.exe` + `CorelMate.gms`)**: `Curves` (Page / All Pages / Selection), `Export` (CMYK Print PDF / ID Card JSON+PDF), and `Color` (CMYK / RGB).
+- **Fallback Modal Workflows (`CorelMate.Dialogs.exe` + `CorelMate.gms`)**: Retained for environments without `CorelMate.UI.dll` loaded.
 - **Security**: Saved Decision AI API keys are encrypted per-user via Windows DPAPI, TLS 1.2 is enforced, and non-loopback endpoints with API keys require `https://`.
 
 Still limited or unverified:
@@ -45,7 +46,7 @@ CorelDRAW 2026
 |---|---|
 | `CorelMate.Core` | Workspace patching, ID Card analyzer, SystemOne schemas & URL validators, modal protocol |
 | `CorelMate.HindiConverter` | Offline Hindi encoding converter (`Unicode`, `DevLys 010`, `Shree Dev 0714`, `Shree Lipi`, `Kruti Dev 010`) and `English ↔ Hindi` phonetic engine |
-| `CorelMate.UI` | Right-side WPF Dockers (`IDCard`, `Hindi`), late-bound COM bridge, DPAPI secret store, API clients |
+| `CorelMate.UI` | Right-side WPF Dockers (`Tools`, `IDCard`, `Hindi`), late-bound COM bridge, DPAPI secret store, API clients |
 | `CorelMate.Dialogs` | Standalone WPF modal dialogs for `Curves`, `Export`, `Color`, and fallback `Hindi` |
 | `CorelMate.Tests` | Dependency-free `.NET 10` test suite |
 
@@ -71,6 +72,14 @@ dotnet build .\CorelMate.sln -c Release
 powershell -ExecutionPolicy Bypass -File .\scripts\Install-Dev.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\Uninstall-Dev.ps1
 ```
+
+## Build Standalone Installer (CorelDRAW v19 / 2017 – v28 / 2026+)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\Build-Installer.ps1
+```
+
+This creates `artifacts\CorelMate-1.18.1-Setup.exe` and `artifacts\CorelMate-1.18.1-v19-v28.zip` supporting both 32-bit and 64-bit CorelDRAW installations from v19 (2017) through v28 (2026+).
 
 Close CorelDRAW before rebuilding/installing if `CorelDRW.exe` has loaded `CorelMate.UI.dll` and locks files in AppData.
 

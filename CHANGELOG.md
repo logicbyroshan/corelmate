@@ -16,6 +16,17 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 37) - Unified `Tools` Right-Side Docker (`Curves` | `Export` | `Color`)
+
+- **Merged `Curves`, `Export`, and `Color` into a Tabbed Right-Side Docker (`ToolsDockerPanel`)**:
+  - Created `CorelMate.UI.ToolsDockerPanel` (`{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E7}`, caption `Tools`) matching `IdCardDockerPanel`'s segmented tab pattern with **`Curves`**, **`Export`**, and **`Color`** tabs inside `CorelDockerTheme.xaml`.
+  - **Live Document Bridge (`CorelDrawDockerBridge`)**: Added `InspectActiveDocumentForTools`, `ConvertTextToCurves` (with Group + PowerClip `EnterEditMode`/`LeaveEditMode` recursion and lock handling), `ExportPrintCmykPdf` (fixed `IPDFVBASettings` properties: `ColorMode = 1` CMYK, `ColorResolution`/`GrayResolution` 600 DPI, lossless compression), and `ConvertColors` (uniform fills, fountain gradients, outlines, bitmaps, and Spot/Pantone -> CMYK/RGB inside single-step `BeginCommandGroup` Undo).
+- **Workspace, Menu, VBA & Installer Integration**:
+  - Updated `CorelWorkspacePatcher.PatchWorkspaceXml` and `GenerateUserDrawXslt(uiAssemblyPath)` to register `Tools` alongside `IDCard` and `Hindi` in `<dockers>`, `CorelMate` navbar menu (across all menubar `<modeData>` elements), `Window` menu, `RightDockTrayGuid`, and the right-tray `+` Dockers list, while removing superseded standalone `Curves`/`Export`/`Color` navbar modal items and patching all user `.cdws` workspace files.
+  - Updated `CorelDrawDockerBridge` and `CorelDrawTextBridge` to detect the running `CorelDRW.exe` major product version (`v19`–`v28`) and bind to `CorelDRAW.Application.<major>` first before falling back to `CorelDRAW.Application`.
+  - Updated `assets/vba/CorelMate.bas` (`ToggleToolsDocker`, `TryOpenToolsDockerTab`, and `IPDFVBASettings` Print PDF fix), `scripts/Install-Dev.ps1`, `scripts/Uninstall-Dev.ps1`, and `tests/CorelMate.Tests/Program.cs`.
+  - Added `packaging/` (`Install-CorelMate.ps1`, `Install-CorelMate.bat`, `Uninstall-CorelMate.ps1`, `Uninstall-CorelMate.bat`, `SetupStub.cs`) and `scripts/Build-Installer.ps1` to generate a standalone `CorelMate-1.18.1-Setup.exe` and `CorelMate-1.18.1-v19-v28.zip` installer compatible with CorelDRAW 2017 (v19) through 2026+ (v28) (32-bit and 64-bit).
+
 ## CorelMate 1.18.1 (Update 36) - Fix Page-Origin Shift on Split Card #2
 
 - **Fixed Off-Page Card #2 Bug in `CorelDrawDockerBridge.SplitCardsToSeparatePages`**:

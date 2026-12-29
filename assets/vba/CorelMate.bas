@@ -12,11 +12,15 @@ Private Const HINDI_DOCKER_GUID As String = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5
 Private Const HINDI_DOCKER_CLASS As String = "CorelMate.UI.HindiDockerPanel"
 Private Const IDCARD_DOCKER_GUID As String = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E5}"
 Private Const IDCARD_DOCKER_CLASS As String = "CorelMate.UI.IdCardDockerPanel"
+Private Const TOOLS_DOCKER_GUID As String = "{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E7}"
+Private Const TOOLS_DOCKER_CLASS As String = "CorelMate.UI.ToolsDockerPanel"
 
 ' -------------------------------------------------------------------------
 ' MODERN MODAL & DOCKER ENTRYPOINTS (Bound to CorelMate Navbar Menu)
 ' -------------------------------------------------------------------------
 Public Sub OpenCurvesModal()
+    If TryOpenToolsDockerTab("curves") Then Exit Sub
+
     If ActiveDocument Is Nothing Then
         ShowResultModal "warning", "No Document Open", "CorelMate Curves", _
             "Please open or create a CorelDRAW document before converting text to curves.", "", "", "", "", ""
@@ -43,6 +47,8 @@ Public Sub OpenCurvesModal()
 End Sub
 
 Public Sub OpenExportModal()
+    If TryOpenToolsDockerTab("export") Then Exit Sub
+
     If ActiveDocument Is Nothing Then
         ShowResultModal "warning", "No Document Open", "CorelMate Export", _
             "Please open or create a CorelDRAW document before exporting.", "", "", "", "", ""
@@ -66,6 +72,8 @@ Public Sub OpenExportModal()
 End Sub
 
 Public Sub OpenColorModal()
+    If TryOpenToolsDockerTab("color") Then Exit Sub
+
     If ActiveDocument Is Nothing Then
         ShowResultModal "warning", "No Document Open", "CorelMate Color", _
             "Please open or create a CorelDRAW document before converting colors.", "", "", "", "", ""
@@ -91,12 +99,55 @@ Public Sub OpenColorModal()
     End Select
 End Sub
 
+Public Sub ToggleToolsDocker()
+    ToggleNativeDocker TOOLS_DOCKER_GUID, TOOLS_DOCKER_CLASS, "Tools"
+End Sub
+
 Public Sub ToggleHindiDocker()
     ToggleNativeDocker HINDI_DOCKER_GUID, HINDI_DOCKER_CLASS, "Hindi"
 End Sub
 
 Public Sub ToggleIdCardDocker()
     ToggleNativeDocker IDCARD_DOCKER_GUID, IDCARD_DOCKER_CLASS, "IDCard"
+End Sub
+
+Private Function TryOpenToolsDockerTab(tabKey As String) As Boolean
+    Dim uiPath As String
+    uiPath = FindAddonFile("CorelMate.UI.dll")
+    If Len(uiPath) = 0 Then
+        TryOpenToolsDockerTab = False
+        Exit Function
+    End If
+
+    On Error Resume Next
+    Dim fso As Object, localDir As String
+    Set fso = CreateObject("Scripting.FileSystemObject")
+    localDir = Environ$("LOCALAPPDATA") & "\CorelMate"
+    If Not fso.FolderExists(localDir) Then fso.CreateFolder localDir
+    WriteTextFile fso, localDir & "\tools_requested_tab.txt", tabKey
+    On Error GoTo 0
+
+    ShowNativeDocker TOOLS_DOCKER_GUID, TOOLS_DOCKER_CLASS, "Tools"
+    TryOpenToolsDockerTab = True
+End Function
+
+Private Sub ShowNativeDocker(dockerGuid As String, className As String, dockerTitle As String)
+    On Error GoTo Docker_Show_Err
+    On Error Resume Next
+    FrameWork.ShowDocker dockerGuid
+    If Err.Number <> 0 Or Not FrameWork.IsDockerVisible(dockerGuid) Then
+        Err.Clear
+        Dim uiPath As String
+        uiPath = FindAddonFile("CorelMate.UI.dll")
+        If Len(uiPath) > 0 Then
+            FrameWork.AddDocker dockerGuid, className, uiPath
+            FrameWork.ShowDocker dockerGuid
+        End If
+    End If
+    Exit Sub
+
+Docker_Show_Err:
+    MsgBox "Could not open CorelMate " & dockerTitle & " Docker: " & Err.Description, vbExclamation, "CorelMate"
 End Sub
 
 Public Sub OpenHindiConverterModal()
@@ -480,9 +531,10 @@ Private Sub ExecuteExportPrint(customOutDir As String, useModernResult As Boolea
         .DownsampleColor = False
         .DownsampleGray = False
         .DownsampleMono = False
-        .CompressColor = False
+        .ColorResolution = 600
+        .GrayResolution = 600
+        .MonoResolution = 1200
         .Linearize = False
-        .VectorResolution = 600
     End With
     ActiveDocument.PublishToPDF pdfPath
 
