@@ -383,27 +383,55 @@ internal static class CorelDrawTextBridge
     private static dynamic? TryConnectRunningCorelDraw()
     {
         // Never spawn a headless CorelDRW process if CorelDRAW is not currently running
-        if (Process.GetProcessesByName("CorelDRW").Length == 0)
+        var procs = Process.GetProcessesByName("CorelDRW");
+        if (procs.Length == 0)
         {
             return null;
         }
 
+        var progIds = new List<string>();
         try
         {
-            return Marshal.GetActiveObject("CorelDRAW.Application");
+            var major = procs[0].MainModule?.FileVersionInfo.ProductMajorPart ?? 0;
+            if (major >= 19)
+            {
+                progIds.Add($"CorelDRAW.Application.{major}");
+            }
         }
         catch
         {
-            // CorelDRAW does not always register in ROT; single-instance Activator connects to the running instance (ADR-011)
+        }
+        progIds.Add("CorelDRAW.Application");
+
+        foreach (var progId in progIds)
+        {
             try
             {
-                var comType = Type.GetTypeFromProgID("CorelDRAW.Application");
-                return comType != null ? Activator.CreateInstance(comType) : null;
+                var active = Marshal.GetActiveObject(progId);
+                if (active != null) return active;
             }
             catch
             {
-                return null;
             }
         }
+
+        // CorelDRAW does not always register in ROT; single-instance Activator connects to the running instance (ADR-011)
+        foreach (var progId in progIds)
+        {
+            try
+            {
+                var comType = Type.GetTypeFromProgID(progId);
+                if (comType != null)
+                {
+                    var inst = Activator.CreateInstance(comType);
+                    if (inst != null) return inst;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        return null;
     }
 }

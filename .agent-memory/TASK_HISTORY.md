@@ -1,5 +1,18 @@
 # Task History
 
+## 2026-12-26: Unified `Tools` Right-Side Docker (`Curves` | `Export` | `Color`)
+
+Task: Merge `Curves`, `Export`, and `Color` together as segmented tabs inside a dedicated right-side Docker drawer (`Tools`) matching `IDCard` and `Hindi`.
+
+Files/areas affected: Created `src/CorelMate.UI/ToolsDockerPanel.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml.cs`, `packaging/Install-CorelMate.ps1`, `packaging/Install-CorelMate.bat`, `packaging/Uninstall-CorelMate.ps1`, `packaging/Uninstall-CorelMate.bat`, `packaging/SetupStub.cs`, `scripts/Build-Installer.ps1`; updated `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.Dialogs/CorelDrawTextBridge.cs`, `assets/vba/CorelMate.bas`, `scripts/Install-Dev.ps1`, `scripts/Uninstall-Dev.ps1`, `tests/CorelMate.Tests/Program.cs`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Built `ToolsDockerPanel` with 3 segmented tabs (`Curves`, `Export`, `Color`), live CorelDRAW document/page/selection/text counts, contextual options, folder picker, and 1-click Undo.
+2. Added `InspectActiveDocumentForTools`, `ConvertTextToCurves`, `ExportPrintCmykPdf` (using verified `IPDFVBASettings` properties), and `ConvertColors` in `CorelDrawDockerBridge`, plus version-specific `CorelDRAW.Application.<major>` resolution for v19–v28.
+3. Registered `Tools` Docker (`{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E7}`) alongside `IDCard` and `Hindi` in `CorelWorkspacePatcher` (patching all menubar modes, all user `.cdws` files, and `UserDraw.xslt`), `CorelMate.bas`, `Install-Dev.ps1`, and `Uninstall-Dev.ps1`.
+4. Added standalone installer pipeline (`scripts/Build-Installer.ps1` + `packaging/*`) building `CorelMate-1.18.1-Setup.exe` and `CorelMate-1.18.1-v19-v28.zip` supporting CorelDRAW v19 (2017) through v28 (2026+) 32-bit/64-bit.
+5. Verified Release build (0 warnings, 0 errors), `CorelMate.Tests` + `HindiConverterTests`, STA WPF checks, and installer package creation.
+
 ## 2026-12-26: Fix Off-Page Coordinate Origin Shift During Card Split
 
 Task: Fix the bug reported after live testing where 1 card (Page 2) was shifted off the card page after splitting a 2×6 multi-card sheet.

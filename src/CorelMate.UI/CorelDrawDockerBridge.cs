@@ -88,6 +88,45 @@ internal sealed class CardSheetSplitResult
     public string Message { get; set; } = string.Empty;
 }
 
+internal enum ToolsScope
+{
+    CurrentPage,
+    AllPages,
+    Selection
+}
+
+internal sealed class ToolsDocumentSnapshot
+{
+    public bool CorelConnected { get; set; }
+    public bool HasActiveDocument { get; set; }
+    public string DocumentName { get; set; } = string.Empty;
+    public string BaseName { get; set; } = "Untitled";
+    public string DefaultOutputDir { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    public int ActivePageIndex { get; set; } = 1;
+    public int PageCount { get; set; } = 1;
+    public int SelectionCount { get; set; }
+    public int CurrentPageTextCount { get; set; }
+    public int SelectionTextCount { get; set; }
+    public string StatusMessage { get; set; } = string.Empty;
+}
+
+internal sealed class ToolsOperationResult
+{
+    public bool Success { get; set; }
+    public int ProcessedCount { get; set; }
+    public int SkippedCount { get; set; }
+    public string Message { get; set; } = string.Empty;
+}
+
+internal sealed class ToolsExportResult
+{
+    public bool Success { get; set; }
+    public string PdfPath { get; set; } = string.Empty;
+    public string JsonPath { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public string Message { get; set; } = string.Empty;
+}
+
 /// <summary>
 /// Safe late-bound COM bridge used by CorelDRAW right-side WPF Dockers.
 /// Never launches a new CorelDRW process if CorelDRAW is not currently running.
@@ -104,9 +143,18 @@ internal static class CorelDrawDockerBridge
     private const int CdrGroupShape = 7;
     private const int CdrNoFill = 0;
     private const int CdrUniformFill = 1;
+    private const int CdrFountainFill = 2;
     private const int CdrNoOutline = 0;
+    private const int CdrColorPantone = 1;
+    private const int CdrColorCmyk = 2;
+    private const int CdrColorRgb = 5;
+    private const int CdrColorSpot = 25;
+    private const int CdrImageRgb = 4;
+    private const int CdrImageCmyk = 5;
     private const int PdfWholeDocument = 0;
     private const int PdfCurrentPage = 1;
+    private const int PdfBitmapCompressionNone = 0;
+    private const int PdfColorCmyk = 1;
     private const int PdfColorNative = 3;
 
     public static DockerSelectionSnapshot ReadSelectedTextObjects()
@@ -2144,6 +2192,653 @@ internal static class CorelDrawDockerBridge
         return map;
     }
 
+    public static ToolsDocumentSnapshot InspectActiveDocumentForTools()
+    {
+        var snapshot = new ToolsDocumentSnapshot();
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            snapshot.StatusMessage = "CorelDRAW not connected.";
+            return snapshot;
+        }
+
+        snapshot.CorelConnected = true;
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                snapshot.StatusMessage = "No open CorelDRAW document.";
+                return snapshot;
+            }
+
+            snapshot.HasActiveDocument = true;
+            snapshot.DocumentName = ReadDocumentName(doc);
+            snapshot.BaseName = ReadDocumentBaseName(doc, "Untitled");
+            snapshot.DefaultOutputDir = ReadDefaultOutputDir(doc);
+            snapshot.PageCount = Math.Max(1, ReadInt(() => (int)doc.Pages.Count, 1));
+
+            dynamic? activePage = doc.ActivePage;
+            snapshot.ActivePageIndex = activePage != null ? Math.Max(1, ReadInt(() => (int)activePage.Index, 1)) : 1;
+
+            dynamic? selRange = null;
+            try { selRange = app.ActiveSelectionRange; } catch { }
+            snapshot.SelectionCount = selRange != null ? ReadInt(() => (int)selRange.Count, 0) : 0;
+
+            if (activePage != null)
+            {
+                var pageTexts = new List<dynamic>();
+                CollectTextShapesRecursive(activePage.Shapes.All(), pageTexts, new HashSet<int>());
+                snapshot.CurrentPageTextCount = pageTexts.Count;
+            }
+
+            if (selRange != null && snapshot.SelectionCount > 0)
+            {
+                var selTexts = new List<dynamic>();
+                CollectTextShapesRecursive(selRange, selTexts, new HashSet<int>());
+                snapshot.SelectionTextCount = selTexts.Count;
+            }
+
+            snapshot.StatusMessage = snapshot.SelectionCount > 0
+                ? $"{snapshot.DocumentName} • Page {snapshot.ActivePageIndex}/{snapshot.PageCount} • {snapshot.SelectionCount} selected"
+                : $"{snapshot.DocumentName} • Page {snapshot.ActivePageIndex}/{snapshot.PageCount}";
+        }
+        catch (Exception ex)
+        {
+            snapshot.StatusMessage = $"Document read error: {ex.Message}";
+        }
+
+        return snapshot;
+    }
+
+    public static ToolsOperationResult ConvertTextToCurves(ToolsScope scope, bool unlockLockedShapes)
+    {
+        var result = new ToolsOperationResult();
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            result.Message = "CorelDRAW is not running.";
+            return result;
+        }
+
+        dynamic? doc = null;
+        var commandGroupStarted = false;
+        var optimizationEnabled = false;
+        try
+        {
+            doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                result.Message = "No active CorelDRAW document.";
+                return result;
+            }
+
+            var scopeLabel = scope switch
+            {
+                ToolsScope.AllPages => "All Pages",
+                ToolsScope.Selection => "Selection",
+                _ => "Current Page"
+            };
+
+            if (scope == ToolsScope.Selection)
+            {
+                dynamic? selRange = app.ActiveSelectionRange;
+                if (selRange == null || ReadInt(() => (int)selRange!.Count, 0) == 0)
+                {
+                    result.Message = "Please select one or more objects in CorelDRAW first.";
+                    return result;
+                }
+            }
+
+            doc.BeginCommandGroup($"CorelMate: Curve {scopeLabel}");
+            commandGroupStarted = true;
+            try { app.Optimization = true; optimizationEnabled = true; } catch { }
+
+            var converted = 0;
+            var skipped = 0;
+
+            if (scope == ToolsScope.Selection)
+            {
+                dynamic selRange = app.ActiveSelectionRange;
+                ConvertTextInRangeRecursive(selRange, unlockLockedShapes, ref converted, ref skipped, new HashSet<int>());
+            }
+            else if (scope == ToolsScope.AllPages)
+            {
+                dynamic pages = doc.Pages;
+                var total = Math.Max(1, ReadInt(() => (int)pages.Count, 1));
+                for (var i = 1; i <= total; i++)
+                {
+                    dynamic? page = null;
+                    try { page = pages.Item(i); } catch { continue; }
+                    if (page == null) continue;
+                    ConvertTextInRangeRecursive(page.Shapes.All(), unlockLockedShapes, ref converted, ref skipped, new HashSet<int>());
+                }
+            }
+            else
+            {
+                dynamic? activePage = doc.ActivePage;
+                if (activePage == null)
+                {
+                    result.Message = "No active page in CorelDRAW.";
+                    return result;
+                }
+                ConvertTextInRangeRecursive(activePage.Shapes.All(), unlockLockedShapes, ref converted, ref skipped, new HashSet<int>());
+            }
+
+            result.Success = true;
+            result.ProcessedCount = converted;
+            result.SkippedCount = skipped;
+            if (converted > 0)
+            {
+                result.Message = skipped > 0
+                    ? $"Converted {converted} text object(s) to curves on {scopeLabel} ({skipped} locked skipped)."
+                    : $"Converted {converted} text object(s) to curves on {scopeLabel}.";
+            }
+            else
+            {
+                result.Message = skipped > 0
+                    ? $"No text converted on {scopeLabel} ({skipped} locked text object(s) skipped)."
+                    : $"No editable text objects found on {scopeLabel}.";
+            }
+            return result;
+        }
+        catch (Exception ex)
+        {
+            result.Success = false;
+            result.Message = $"Curves conversion failed: {ex.Message}";
+            return result;
+        }
+        finally
+        {
+            if (optimizationEnabled)
+            {
+                try { app.Optimization = false; } catch { }
+            }
+            if (commandGroupStarted && doc is not null)
+            {
+                try { doc!.EndCommandGroup(); } catch { }
+            }
+            try { app.Refresh(); } catch { }
+        }
+    }
+
+    public static ToolsExportResult ExportPrintCmykPdf(
+        string outputDirectory,
+        bool exportAllPages,
+        bool textAsCurves,
+        int resolutionDpi = 600)
+    {
+        var result = new ToolsExportResult();
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            result.Message = "CorelDRAW is not running.";
+            return result;
+        }
+
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                result.Message = "No active CorelDRAW document.";
+                return result;
+            }
+
+            dynamic? activePage = doc.ActivePage;
+            var pageIndex = activePage != null ? Math.Max(1, ReadInt(() => (int)activePage.Index, 1)) : 1;
+            var pageCount = Math.Max(1, ReadInt(() => (int)doc.Pages.Count, 1));
+
+            var outDir = string.IsNullOrWhiteSpace(outputDirectory)
+                ? ReadDefaultOutputDir(doc)
+                : outputDirectory.Trim();
+            Directory.CreateDirectory(outDir);
+
+            var baseName = ReadDocumentBaseName(doc, "Untitled_Print");
+            var pdfName = $"{baseName}_Print_CMYK.pdf";
+            var pdfPath = Path.Combine(outDir, pdfName);
+            var safeDpi = Math.Max(150, Math.Min(2400, resolutionDpi));
+
+            dynamic pdf = doc.PDFSettings;
+            pdf.Reset();
+            pdf.PublishRange = exportAllPages ? PdfWholeDocument : PdfCurrentPage;
+            if (!exportAllPages)
+            {
+                pdf.PageRange = pageIndex.ToString(CultureInfo.InvariantCulture);
+            }
+            pdf.ColorMode = PdfColorCmyk;
+            pdf.TextAsCurves = textAsCurves;
+            pdf.BitmapCompression = PdfBitmapCompressionNone;
+            pdf.DownsampleColor = false;
+            pdf.DownsampleGray = false;
+            pdf.DownsampleMono = false;
+            pdf.ColorResolution = safeDpi;
+            pdf.GrayResolution = safeDpi;
+            pdf.MonoResolution = Math.Max(1200, safeDpi);
+            pdf.Linearize = false;
+            if (!textAsCurves)
+            {
+                pdf.EmbedBaseFonts = true;
+                pdf.EmbedFonts = true;
+            }
+
+            doc.PublishToPDF(pdfPath);
+
+            result.Success = true;
+            result.PdfPath = pdfPath;
+            result.FileName = pdfName;
+            var scopeNote = exportAllPages ? $"All {pageCount} page(s)" : $"Page {pageIndex}";
+            var curveNote = textAsCurves ? "Text as Curves" : "Embedded Fonts";
+            result.Message = $"Exported {pdfName} ({scopeNote}, CMYK, {curveNote}, {safeDpi} DPI).";
+            return result;
+        }
+        catch (Exception ex)
+        {
+            result.Success = false;
+            result.Message = $"Print PDF export failed: {ex.Message}";
+            return result;
+        }
+    }
+
+    public static ToolsOperationResult ConvertColors(
+        ToolsScope scope,
+        bool targetCmyk,
+        bool convertFillsAndGradients,
+        bool convertOutlines,
+        bool convertBitmaps)
+    {
+        var result = new ToolsOperationResult();
+        if (!convertFillsAndGradients && !convertOutlines && !convertBitmaps)
+        {
+            result.Message = "Select at least one element type (Fills, Outlines, or Bitmaps).";
+            return result;
+        }
+
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            result.Message = "CorelDRAW is not running.";
+            return result;
+        }
+
+        dynamic? doc = null;
+        var commandGroupStarted = false;
+        var optimizationEnabled = false;
+        var targetLabel = targetCmyk ? "CMYK" : "RGB";
+        var targetColorType = targetCmyk ? CdrColorCmyk : CdrColorRgb;
+        var targetImageType = targetCmyk ? CdrImageCmyk : CdrImageRgb;
+
+        try
+        {
+            doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                result.Message = "No active CorelDRAW document.";
+                return result;
+            }
+
+            if (scope == ToolsScope.Selection)
+            {
+                dynamic? selRange = app.ActiveSelectionRange;
+                if (selRange == null || ReadInt(() => (int)selRange!.Count, 0) == 0)
+                {
+                    result.Message = "Please select one or more objects in CorelDRAW first.";
+                    return result;
+                }
+            }
+
+            var scopeLabel = scope switch
+            {
+                ToolsScope.AllPages => "All Pages",
+                ToolsScope.Selection => "Selection",
+                _ => "Current Page"
+            };
+
+            doc.BeginCommandGroup($"CorelMate: Convert to {targetLabel}");
+            commandGroupStarted = true;
+            try { app.Optimization = true; optimizationEnabled = true; } catch { }
+
+            var processed = 0;
+            var skipped = 0;
+
+            if (scope == ToolsScope.Selection)
+            {
+                ConvertColorsInRangeRecursive(
+                    app.ActiveSelectionRange, targetColorType, targetImageType,
+                    convertFillsAndGradients, convertOutlines, convertBitmaps,
+                    ref processed, ref skipped, new HashSet<int>());
+            }
+            else if (scope == ToolsScope.AllPages)
+            {
+                dynamic pages = doc.Pages;
+                var total = Math.Max(1, ReadInt(() => (int)pages.Count, 1));
+                for (var i = 1; i <= total; i++)
+                {
+                    dynamic? page = null;
+                    try { page = pages.Item(i); } catch { continue; }
+                    if (page == null) continue;
+                    ConvertColorsInRangeRecursive(
+                        page.Shapes.All(), targetColorType, targetImageType,
+                        convertFillsAndGradients, convertOutlines, convertBitmaps,
+                        ref processed, ref skipped, new HashSet<int>());
+                }
+            }
+            else
+            {
+                dynamic? activePage = doc.ActivePage;
+                if (activePage == null)
+                {
+                    result.Message = "No active page in CorelDRAW.";
+                    return result;
+                }
+                ConvertColorsInRangeRecursive(
+                    activePage.Shapes.All(), targetColorType, targetImageType,
+                    convertFillsAndGradients, convertOutlines, convertBitmaps,
+                    ref processed, ref skipped, new HashSet<int>());
+            }
+
+            result.Success = true;
+            result.ProcessedCount = processed;
+            result.SkippedCount = skipped;
+            result.Message = processed > 0
+                ? $"Converted {processed} object(s) to {targetLabel} ({scopeLabel})."
+                : $"No convertible objects found in {scopeLabel}.";
+            return result;
+        }
+        catch (Exception ex)
+        {
+            result.Success = false;
+            result.Message = $"Color conversion failed: {ex.Message}";
+            return result;
+        }
+        finally
+        {
+            if (optimizationEnabled)
+            {
+                try { app.Optimization = false; } catch { }
+            }
+            if (commandGroupStarted && doc is not null)
+            {
+                try { doc!.EndCommandGroup(); } catch { }
+            }
+            try { app.Refresh(); } catch { }
+        }
+    }
+
+    private static void ConvertTextInRangeRecursive(
+        dynamic? range,
+        bool unlockLockedShapes,
+        ref int converted,
+        ref int skipped,
+        HashSet<int> visited)
+    {
+        if (range == null) return;
+        int count;
+        try { count = (int)range.Count; } catch { return; }
+
+        // Snapshot shape references first so converting text inside the collection never shifts iteration indices
+        var shapes = new List<dynamic>(count);
+        for (var i = 1; i <= count; i++)
+        {
+            try
+            {
+                dynamic? sh = range.Item(i);
+                if (sh != null) shapes.Add(sh);
+            }
+            catch { }
+        }
+
+        for (var i = shapes.Count - 1; i >= 0; i--)
+        {
+            dynamic shape = shapes[i];
+            var id = ReadInt(() => (int)shape.StaticID);
+            if (id != 0 && !visited.Add(id)) continue;
+
+            var type = ReadInt(() => (int)shape.Type);
+
+            try
+            {
+                dynamic? pc = shape.PowerClip;
+                if (pc != null)
+                {
+                    dynamic pcObj = pc;
+                    if (RangeContainsTextRecursive(pcObj.Shapes.All(), new HashSet<int>()))
+                    {
+                        if (ReadBool(() => (bool)shape.Locked) && unlockLockedShapes)
+                        {
+                            try { shape.Locked = false; } catch { }
+                        }
+
+                        pcObj.EnterEditMode();
+                        try
+                        {
+                            ConvertTextInRangeRecursive(pcObj.Shapes.All(), unlockLockedShapes, ref converted, ref skipped, visited);
+                        }
+                        finally
+                        {
+                            try { pcObj.LeaveEditMode(); } catch { }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            if (type == CdrGroupShape)
+            {
+                try { ConvertTextInRangeRecursive(shape.Shapes.All(), unlockLockedShapes, ref converted, ref skipped, visited); } catch { }
+            }
+            else if (type == CdrTextShape)
+            {
+                var isLocked = ReadBool(() => (bool)shape.Locked);
+                if (isLocked)
+                {
+                    if (!unlockLockedShapes)
+                    {
+                        skipped++;
+                        continue;
+                    }
+                    try { shape.Locked = false; } catch { }
+                }
+
+                try
+                {
+                    shape.ConvertToCurves();
+                    converted++;
+                }
+                catch
+                {
+                    skipped++;
+                }
+            }
+        }
+    }
+
+    private static bool RangeContainsTextRecursive(dynamic? range, HashSet<int> visited)
+    {
+        if (range == null) return false;
+        int count;
+        try { count = (int)range.Count; } catch { return false; }
+
+        for (var i = 1; i <= count; i++)
+        {
+            dynamic? sh = null;
+            try { sh = range.Item(i); } catch { continue; }
+            if (sh == null) continue;
+
+            var id = ReadInt(() => (int)sh.StaticID);
+            if (id != 0 && !visited.Add(id)) continue;
+
+            var type = ReadInt(() => (int)sh.Type);
+            if (type == CdrTextShape) return true;
+            if (type == CdrGroupShape)
+            {
+                try { if (RangeContainsTextRecursive(sh.Shapes.All(), visited)) return true; } catch { }
+            }
+            try
+            {
+                dynamic? pc = sh.PowerClip;
+                if (pc != null && RangeContainsTextRecursive(pc!.Shapes.All(), visited)) return true;
+            }
+            catch { }
+        }
+
+        return false;
+    }
+
+    private static void ConvertColorsInRangeRecursive(
+        dynamic? range,
+        int targetColorType,
+        int targetImageType,
+        bool convertFillsAndGradients,
+        bool convertOutlines,
+        bool convertBitmaps,
+        ref int processed,
+        ref int skipped,
+        HashSet<int> visited)
+    {
+        if (range == null) return;
+        int count;
+        try { count = (int)range.Count; } catch { return; }
+
+        var shapes = new List<dynamic>(count);
+        for (var i = 1; i <= count; i++)
+        {
+            try
+            {
+                dynamic? sh = range.Item(i);
+                if (sh != null) shapes.Add(sh);
+            }
+            catch { }
+        }
+
+        foreach (dynamic shape in shapes)
+        {
+            var id = ReadInt(() => (int)shape.StaticID);
+            if (id != 0 && !visited.Add(id)) continue;
+
+            var type = ReadInt(() => (int)shape.Type);
+
+            try
+            {
+                dynamic? pc = shape.PowerClip;
+                if (pc != null)
+                {
+                    dynamic pcObj = pc;
+                    if (ReadInt(() => (int)pcObj.Shapes.Count, 0) > 0)
+                    {
+                        pcObj.EnterEditMode();
+                        try
+                        {
+                            ConvertColorsInRangeRecursive(
+                                pcObj.Shapes.All(), targetColorType, targetImageType,
+                                convertFillsAndGradients, convertOutlines, convertBitmaps,
+                                ref processed, ref skipped, visited);
+                        }
+                        finally
+                        {
+                            try { pcObj.LeaveEditMode(); } catch { }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            if (type == CdrGroupShape)
+            {
+                try
+                {
+                    ConvertColorsInRangeRecursive(
+                        shape.Shapes.All(), targetColorType, targetImageType,
+                        convertFillsAndGradients, convertOutlines, convertBitmaps,
+                        ref processed, ref skipped, visited);
+                }
+                catch { }
+                continue;
+            }
+
+            if (type == CdrBitmapShape)
+            {
+                if (!convertBitmaps) continue;
+                try
+                {
+                    if (ReadInt(() => (int)shape.Bitmap.Mode, -1) != targetImageType)
+                    {
+                        shape.Bitmap.ConvertTo(targetImageType);
+                    }
+                    processed++;
+                }
+                catch
+                {
+                    skipped++;
+                }
+                continue;
+            }
+
+            var touched = false;
+            if (convertFillsAndGradients && ReadBool(() => (bool)shape.CanHaveFill))
+            {
+                try
+                {
+                    var fillType = ReadInt(() => (int)shape.Fill.Type, CdrNoFill);
+                    if (fillType == CdrUniformFill)
+                    {
+                        ConvertComColor(shape.Fill.UniformColor, targetColorType);
+                        touched = true;
+                    }
+                    else if (fillType == CdrFountainFill)
+                    {
+                        foreach (dynamic fc in shape.Fill.Fountain.Colors)
+                        {
+                            ConvertComColor(fc.Color, targetColorType);
+                        }
+                        touched = true;
+                    }
+                }
+                catch { }
+            }
+
+            if (convertOutlines && ReadBool(() => (bool)shape.CanHaveOutline))
+            {
+                try
+                {
+                    if (ReadInt(() => (int)shape.Outline.Type, CdrNoOutline) != CdrNoOutline)
+                    {
+                        ConvertComColor(shape.Outline.Color, targetColorType);
+                        touched = true;
+                    }
+                }
+                catch { }
+            }
+
+            if (touched) processed++;
+        }
+    }
+
+    private static void ConvertComColor(dynamic color, int targetColorType)
+    {
+        try
+        {
+            var currentType = ReadInt(() => (int)color.Type, -1);
+            if (currentType == targetColorType) return;
+
+            if (targetColorType == CdrColorRgb)
+            {
+                color.ConvertToRGB();
+            }
+            else if (targetColorType == CdrColorCmyk)
+            {
+                if (currentType == CdrColorPantone || currentType == CdrColorSpot)
+                {
+                    color.ConvertToRGB();
+                }
+                color.ConvertToCMYK();
+            }
+        }
+        catch
+        {
+        }
+    }
+
     private static string ReadDocumentName(dynamic doc)
     {
         var fileName = ReadString(() => (string)(doc.FileName ?? string.Empty));
@@ -2182,27 +2877,59 @@ internal static class CorelDrawDockerBridge
 
     private static dynamic? TryConnectRunningCorelDraw()
     {
-        if (Process.GetProcessesByName("CorelDRW").Length == 0)
+        var procs = Process.GetProcessesByName("CorelDRW");
+        if (procs.Length == 0)
         {
             return null;
         }
 
+        var progIds = new List<string>();
         try
         {
-            return Marshal.GetActiveObject("CorelDRAW.Application");
+            var current = Process.GetCurrentProcess();
+            var targetProc = string.Equals(current.ProcessName, "CorelDRW", StringComparison.OrdinalIgnoreCase)
+                ? current
+                : procs[0];
+            var major = targetProc.MainModule?.FileVersionInfo.ProductMajorPart ?? 0;
+            if (major >= 19)
+            {
+                progIds.Add($"CorelDRAW.Application.{major}");
+            }
         }
         catch
         {
+        }
+        progIds.Add("CorelDRAW.Application");
+
+        foreach (var progId in progIds)
+        {
             try
             {
-                var comType = Type.GetTypeFromProgID("CorelDRAW.Application");
-                return comType != null ? Activator.CreateInstance(comType) : null;
+                var active = Marshal.GetActiveObject(progId);
+                if (active != null) return active;
             }
             catch
             {
-                return null;
             }
         }
+
+        foreach (var progId in progIds)
+        {
+            try
+            {
+                var comType = Type.GetTypeFromProgID(progId);
+                if (comType != null)
+                {
+                    var inst = Activator.CreateInstance(comType);
+                    if (inst != null) return inst;
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        return null;
     }
 
     private static int ReadInt(Func<int> getter, int fallback = 0)
