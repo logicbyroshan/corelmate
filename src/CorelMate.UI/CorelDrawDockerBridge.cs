@@ -2565,6 +2565,303 @@ internal static class CorelDrawDockerBridge
         }
     }
 
+    public static ToolsOperationResult CopySelectionToPages(
+        PageCopyTargetMode targetMode,
+        string? customRangeText,
+        bool skipSourcePage,
+        PageCopyZOrder zOrder,
+        PageCopyPlacement placement)
+    {
+        var result = new ToolsOperationResult();
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            result.Message = "CorelDRAW is not running.";
+            return result;
+        }
+
+        dynamic? doc = null;
+        var commandGroupStarted = false;
+        var optimizationEnabled = false;
+        try
+        {
+            doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                result.Message = "No active CorelDRAW document.";
+                return result;
+            }
+
+            dynamic? sourcePage = doc.ActivePage;
+            if (sourcePage == null)
+            {
+                result.Message = "No active page in CorelDRAW.";
+                return result;
+            }
+
+            dynamic? selRangeObj = null;
+            try { selRangeObj = app.ActiveSelectionRange; } catch { }
+            if (selRangeObj == null)
+            {
+                result.Message = "Select one or more objects in CorelDRAW first.";
+                return result;
+            }
+            dynamic selRange = selRangeObj;
+            var selCount = ReadInt(() => (int)selRange.Count, 0);
+            if (selCount == 0)
+            {
+                result.Message = "Select one or more objects in CorelDRAW first.";
+                return result;
+            }
+
+            var sourcePageIndex = Math.Max(1, ReadInt(() => (int)sourcePage.Index, 1));
+            var totalPages = Math.Max(1, ReadInt(() => (int)doc.Pages.Count, 1));
+            var targetPages = PageRangeParser.ResolveTargetPages(
+                targetMode, customRangeText, totalPages, sourcePageIndex, skipSourcePage, out var rangeErr);
+
+            if (targetPages.Count == 0)
+            {
+                result.Message = rangeErr;
+                return result;
+            }
+
+            // Capture relative offset on source page BEFORE switching pages
+            var srcPageLeftX = ReadDouble(() => (double)sourcePage.LeftX);
+            var srcPageTopY = ReadDouble(() => (double)sourcePage.TopY);
+            var relLeft = ReadDouble(() => (double)selRange.LeftX) - srcPageLeftX;
+            var relTop = srcPageTopY - ReadDouble(() => (double)selRange.TopY);
+
+            // Snapshot individual source shape IDs so we can restore selection on sourcePage
+            var sourceShapes = new List<dynamic>(selCount);
+            for (var i = 1; i <= selCount; i++)
+            {
+                try
+                {
+                    dynamic? sh = selRange.Item(i);
+                    if (sh != null) sourceShapes.Add(sh);
+                }
+                catch { }
+            }
+
+            dynamic docPages = doc.Pages;
+            var pageObjects = new Dictionary<int, dynamic>(targetPages.Count);
+            foreach (var pIdx in targetPages)
+            {
+                try
+                {
+                    dynamic? pObj = docPages.Item(pIdx);
+                    if (pObj != null) pageObjects[pIdx] = pObj;
+                }
+                catch { }
+            }
+
+            if (pageObjects.Count == 0)
+            {
+                result.Message = "Could not resolve any target pages in CorelDRAW.";
+                return result;
+            }
+
+            var zLabel = zOrder switch
+            {
+                PageCopyZOrder.FullBack => "Full Back",
+                PageCopyZOrder.FullFront => "Full Front",
+                PageCopyZOrder.StepBackOne => "Back One",
+                PageCopyZOrder.StepForwardOne => "Forward One",
+                _ => "Active Layer"
+            };
+
+            doc.BeginCommandGroup($"CorelMate: Copy to {targetPages.Count} Page(s) ({zLabel})");
+            commandGroupStarted = true;
+            try { app.Optimization = true; optimizationEnabled = true; } catch { }
+
+            var copiedPages = 0;
+            var skippedPages = 0;
+
+            foreach (var pIdx in targetPages)
+            {
+                if (!pageObjects.TryGetValue(pIdx, out var targetPage))
+                {
+                    skippedPages++;
+                    continue;
+                }
+
+                try
+                {
+                    dynamic? targetLayer = ResolveTargetLayerForCopy(targetPage, zOrder);
+                    if (targetLayer == null)
+                    {
+                        skippedPages++;
+                        continue;
+                    }
+
+                    dynamic? copiedRangeObj = null;
+                    if (pIdx == sourcePageIndex)
+                    {
+                        copiedRangeObj = selRange.Duplicate(0.0, 0.0);
+                        if (copiedRangeObj != null)
+                        {
+                            dynamic dupRange = copiedRangeObj;
+                            try { dupRange.MoveToLayer(targetLayer); } catch { }
+                        }
+                    }
+                    else
+                    {
+                        copiedRangeObj = selRange.CopyToLayer(targetLayer);
+                    }
+
+                    if (copiedRangeObj == null)
+                    {
+                        skippedPages++;
+                        continue;
+                    }
+                    dynamic copiedRange = copiedRangeObj;
+                    if (ReadInt(() => (int)copiedRange.Count, 0) == 0)
+                    {
+                        skippedPages++;
+                        continue;
+                    }
+
+                    // Activate targetPage so local coordinates match targetPage size/origin
+                    try { targetPage.Activate(); } catch { }
+
+                    if (placement == PageCopyPlacement.FitToPageSize)
+                    {
+                        var pageW = ReadDouble(() => (double)targetPage.SizeWidth);
+                        var pageH = ReadDouble(() => (double)targetPage.SizeHeight);
+                        if (pageW > 0 && pageH > 0)
+                        {
+                            try { copiedRange.SetSize(pageW, pageH); } catch { }
+                        }
+                        var dstCx = ReadDouble(() => (double)targetPage.CenterX);
+                        var dstCy = ReadDouble(() => (double)targetPage.CenterY);
+                        var curCx = ReadDouble(() => (double)copiedRange.CenterX);
+                        var curCy = ReadDouble(() => (double)copiedRange.CenterY);
+                        copiedRange.Move(dstCx - curCx, dstCy - curCy);
+                    }
+                    else if (placement == PageCopyPlacement.CenterOnPage)
+                    {
+                        var dstCx = ReadDouble(() => (double)targetPage.CenterX);
+                        var dstCy = ReadDouble(() => (double)targetPage.CenterY);
+                        var curCx = ReadDouble(() => (double)copiedRange.CenterX);
+                        var curCy = ReadDouble(() => (double)copiedRange.CenterY);
+                        copiedRange.Move(dstCx - curCx, dstCy - curCy);
+                    }
+                    else
+                    {
+                        var dstLeftX = ReadDouble(() => (double)targetPage.LeftX) + relLeft;
+                        var dstTopY = ReadDouble(() => (double)targetPage.TopY) - relTop;
+                        var curLeftX = ReadDouble(() => (double)copiedRange.LeftX);
+                        var curTopY = ReadDouble(() => (double)copiedRange.TopY);
+                        var dx = dstLeftX - curLeftX;
+                        var dy = dstTopY - curTopY;
+                        if (Math.Abs(dx) > 1e-6 || Math.Abs(dy) > 1e-6)
+                        {
+                            copiedRange.Move(dx, dy);
+                        }
+                    }
+
+                    switch (zOrder)
+                    {
+                        case PageCopyZOrder.FullBack:
+                            try { copiedRange.OrderToBack(); } catch { }
+                            break;
+                        case PageCopyZOrder.FullFront:
+                            try { copiedRange.OrderToFront(); } catch { }
+                            break;
+                        case PageCopyZOrder.StepBackOne:
+                            try { copiedRange.OrderBackOne(); } catch { }
+                            break;
+                        case PageCopyZOrder.StepForwardOne:
+                            try { copiedRange.OrderForwardOne(); } catch { }
+                            break;
+                    }
+
+                    copiedPages++;
+                }
+                catch
+                {
+                    skippedPages++;
+                }
+            }
+
+            // Restore original active page & selection
+            try { sourcePage.Activate(); } catch { }
+            try
+            {
+                if (sourceShapes.Count > 0)
+                {
+                    dynamic restoreRange = app.CreateShapeRange();
+                    foreach (var sh in sourceShapes) restoreRange.Add(sh);
+                    restoreRange.CreateSelection();
+                }
+            }
+            catch { }
+
+            result.Success = copiedPages > 0;
+            result.ProcessedCount = copiedPages;
+            result.SkippedCount = skippedPages;
+            result.Message = copiedPages > 0
+                ? $"Copied {selCount} object(s) to {copiedPages} page(s) ({zLabel})" +
+                  (skippedPages > 0 ? $" ({skippedPages} skipped)." : ".")
+                : "Could not copy selection to target pages.";
+            return result;
+        }
+        catch (Exception ex)
+        {
+            result.Success = false;
+            result.Message = $"Copy to pages failed: {ex.Message}";
+            return result;
+        }
+        finally
+        {
+            if (optimizationEnabled)
+            {
+                try { app.Optimization = false; } catch { }
+            }
+            if (commandGroupStarted && doc is not null)
+            {
+                try { doc!.EndCommandGroup(); } catch { }
+            }
+            try { app.Refresh(); } catch { }
+        }
+    }
+
+    private static dynamic? ResolveTargetLayerForCopy(dynamic targetPage, PageCopyZOrder zOrder)
+    {
+        if (zOrder == PageCopyZOrder.FullBack || zOrder == PageCopyZOrder.FullFront)
+        {
+            try
+            {
+                object? layersObj = targetPage.Layers;
+                if (layersObj != null)
+                {
+                    dynamic layers = layersObj;
+                    var fromBottom = zOrder == PageCopyZOrder.FullBack;
+                    object? cursorObj = fromBottom ? layers.Bottom : layers.Top;
+                    var guard = 0;
+                    while (cursorObj != null && guard++ < 64)
+                    {
+                        dynamic cursor = cursorObj;
+                        var isSpecial = ReadBool(() => (bool)cursor.IsSpecialLayer);
+                        var isMaster = ReadBool(() => (bool)cursor.Master);
+                        var isVisible = ReadBool(() => (bool)cursor.Visible, true);
+                        var isEditable = ReadBool(() => (bool)cursor.Editable, true);
+                        if (!isSpecial && !isMaster && isVisible && isEditable)
+                        {
+                            return cursor;
+                        }
+                        cursorObj = fromBottom ? cursor.Above : cursor.Below;
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        try { return targetPage.ActiveLayer; } catch { return null; }
+    }
+
     private static void ConvertTextInRangeRecursive(
         dynamic? range,
         bool unlockLockedShapes,

@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-29: Copy Selection to Pages (`Tools` -> `Copy` Tab)
+
+Task: Add a 1-click feature to copy any selected object/shape to multiple pages in the active file and set its Z-order (full back of page, full front/top, or step order).
+
+Files/areas affected: Created `src/CorelMate.Core/PageRangeParser.cs`; updated `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/ToolsDockerPanel.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Added `PageRangeParser` supporting `AllPages`, `OddPages`, `EvenPages`, and `CustomRange` (`2-10, 12`) with source-page skip and unit tests.
+2. Added `CorelDrawDockerBridge.CopySelectionToPages` using `CopyToLayer` (clipboard-safe) + `ResolveTargetLayerForCopy` + `OrderToBack`/`OrderToFront`/`OrderBackOne`/`OrderForwardOne` + `KeepPosition`/`CenterOnPage`/`FitToPageSize` inside a single `BeginCommandGroup`.
+3. Added the **`Copy`** tab to `ToolsDockerPanel` (`Curves | Export | Color | Copy`), rebuilt the v19–v28 installer, and verified build, tests, and STA WPF checks.
+
 ## 2026-12-29: Harden v19 Installer & Draw-Only Workspace Patching
 
 Task: Fix v19 installation failure when CorelDRAW is already running (overwriting `_default.cdws` on exit and failing ROT `CorelDRAW.Application` lookup) and stop patching `PHOTO-PAINT\Workspace\*.cdws`.

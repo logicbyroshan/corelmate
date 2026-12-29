@@ -712,6 +712,37 @@ try
 	{
 		throw new InvalidOperationException("Already card-sized single page should not be marked for splitting.");
 	}
+
+	// 24. PageRangeParser Tests (Copy Selection to Pages)
+	var allPages = PageRangeParser.ResolveTargetPages(PageCopyTargetMode.AllPages, null, 5, 1, skipSourcePage: true, out var rErr1);
+	if (allPages.Count != 4 || allPages[0] != 2 || allPages[3] != 5 || !string.IsNullOrEmpty(rErr1))
+	{
+		throw new InvalidOperationException("PageRangeParser AllPages skipping source failed.");
+	}
+
+	var oddPages = PageRangeParser.ResolveTargetPages(PageCopyTargetMode.OddPages, null, 6, 1, skipSourcePage: true, out _);
+	if (oddPages.Count != 2 || oddPages[0] != 3 || oddPages[1] != 5)
+	{
+		throw new InvalidOperationException("PageRangeParser OddPages failed.");
+	}
+
+	var evenPages = PageRangeParser.ResolveTargetPages(PageCopyTargetMode.EvenPages, null, 6, 1, skipSourcePage: true, out _);
+	if (evenPages.Count != 3 || evenPages[0] != 2 || evenPages[1] != 4 || evenPages[2] != 6)
+	{
+		throw new InvalidOperationException("PageRangeParser EvenPages failed.");
+	}
+
+	var customPages = PageRangeParser.ResolveTargetPages(PageCopyTargetMode.CustomRange, "2-4, 7, 10-8", 10, 3, skipSourcePage: true, out _);
+	if (customPages.Count != 6 || string.Join(",", customPages) != "2,4,7,8,9,10")
+	{
+		throw new InvalidOperationException("PageRangeParser CustomRange failed.");
+	}
+
+	var badRange = PageRangeParser.ResolveTargetPages(PageCopyTargetMode.CustomRange, "2-abc", 10, 1, skipSourcePage: true, out var badErr);
+	if (badRange.Count != 0 || string.IsNullOrWhiteSpace(badErr))
+	{
+		throw new InvalidOperationException("PageRangeParser must reject invalid custom range strings.");
+	}
 }
 finally
 {

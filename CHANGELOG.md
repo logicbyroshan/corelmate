@@ -16,6 +16,14 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 39) - Copy Selection to Pages with Back/Front Z-Order (`Tools` -> `Copy` Tab)
+
+- **Multi-Page Object Copy Engine (`PageRangeParser`, `CorelDrawDockerBridge.CopySelectionToPages`)**:
+  - Added pure `PageRangeParser` in `CorelMate.Core` supporting `AllPages`, `OddPages`, `EvenPages`, and `CustomRange` (`2-10, 12, 15-20`) with optional source-page skipping.
+  - Added `CorelDrawDockerBridge.CopySelectionToPages` using clipboard-safe `ShapeRange.CopyToLayer` (and `Duplicate` when targeting the source page) inside a single-step `BeginCommandGroup` Undo, resolving bottom-most/top-most editable user layers for **Full Back (Bottom of Page)** (`OrderToBack`), **Full Front (Top of Page)** (`OrderToFront`), **Back One Step**, **Forward One Step**, or **Default (Active Layer)**, plus **Keep Same Position**, **Center on Each Page**, or **Fit to Page Size**.
+- **4th Tab in `Tools` Docker (`ToolsDockerPanel`)**:
+  - Added **`Copy`** tab alongside `Curves | Export | Color` showing live selection & page count, target page selector, Z-order selector, placement selector, 1-click **`Copy to N Page(s)`**, and **`Undo`**.
+
 ## CorelMate 1.18.1 (Update 38) - Harden v19 Installer & Draw-Only Workspace Patching
 
 - **Draw-Only `.cdws` Filter & Verification (`CorelWorkspacePatcher`)**:
