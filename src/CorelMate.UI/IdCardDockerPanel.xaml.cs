@@ -741,10 +741,10 @@ public partial class IdCardDockerPanel : UserControl
         TemplateTabPanel.Visibility = showSplitTab ? Visibility.Collapsed : Visibility.Visible;
         SplitTabPanel.Visibility = showSplitTab ? Visibility.Visible : Visibility.Collapsed;
 
-        var primaryStyle = (Style)FindResource("DockerPrimaryButtonStyle");
-        var secondaryStyle = (Style)FindResource("DockerSecondaryButtonStyle");
-        TemplateTabButton.Style = showSplitTab ? secondaryStyle : primaryStyle;
-        SplitTabButton.Style = showSplitTab ? primaryStyle : secondaryStyle;
+        var activeStyle = (Style)FindResource("DockerTabActiveStyle");
+        var inactiveStyle = (Style)FindResource("DockerTabInactiveStyle");
+        TemplateTabButton.Style = showSplitTab ? inactiveStyle : activeStyle;
+        SplitTabButton.Style = showSplitTab ? activeStyle : inactiveStyle;
     }
 
     private SheetScopeMode GetSelectedSheetScope()

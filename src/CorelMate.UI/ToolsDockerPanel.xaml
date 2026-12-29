@@ -3,89 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Style="{DynamicResource DockerRootStyle}"
              MinWidth="240"
-             MinHeight="380">
+             MinHeight="340">
   <UserControl.Resources>
-    <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="/CorelMate.UI;component/Themes/CorelDockerTheme.xaml" />
-      </ResourceDictionary.MergedDictionaries>
-
-      <Style x:Key="DockerOptionCardRadioStyle" TargetType="RadioButton">
-        <Setter Property="Background" Value="{StaticResource CorelDockerSurface}" />
-        <Setter Property="BorderBrush" Value="{StaticResource CorelDockerBorder}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Padding" Value="8,6" />
-        <Setter Property="Margin" Value="0,0,0,5" />
-        <Setter Property="Cursor" Value="Arrow" />
-        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        <Setter Property="Template">
-          <Setter.Value>
-            <ControlTemplate TargetType="RadioButton">
-              <Border x:Name="Bd"
-                      Background="{TemplateBinding Background}"
-                      BorderBrush="{TemplateBinding BorderBrush}"
-                      BorderThickness="{TemplateBinding BorderThickness}"
-                      CornerRadius="2"
-                      Padding="{TemplateBinding Padding}">
-                <Grid>
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                  </Grid.ColumnDefinitions>
-                  <Grid Grid.Column="0"
-                        Width="14"
-                        Height="14"
-                        Margin="0,2,8,0"
-                        VerticalAlignment="Top">
-                    <Ellipse x:Name="OuterRing"
-                             Stroke="{StaticResource CorelDockerBorder}"
-                             StrokeThickness="1.3"
-                             Fill="{StaticResource CorelDockerSurface}" />
-                    <Ellipse x:Name="InnerDot"
-                             Width="6.5"
-                             Height="6.5"
-                             Fill="{StaticResource CorelDockerAccentBg}"
-                             Visibility="Collapsed" />
-                  </Grid>
-                  <ContentPresenter Grid.Column="1" VerticalAlignment="Center" />
-                </Grid>
-              </Border>
-              <ControlTemplate.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                  <Setter TargetName="Bd" Property="Background" Value="{StaticResource CorelDockerHoverBg}" />
-                  <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CorelDockerFocusBorder}" />
-                  <Setter TargetName="OuterRing" Property="Stroke" Value="{StaticResource CorelDockerFocusBorder}" />
-                </Trigger>
-                <Trigger Property="IsChecked" Value="True">
-                  <Setter TargetName="Bd" Property="Background" Value="{StaticResource CorelDockerSelectedBg}" />
-                  <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource CorelDockerAccentBg}" />
-                  <Setter TargetName="OuterRing" Property="Stroke" Value="{StaticResource CorelDockerAccentBg}" />
-                  <Setter TargetName="InnerDot" Property="Visibility" Value="Visible" />
-                </Trigger>
-                <Trigger Property="IsEnabled" Value="False">
-                  <Setter Property="Opacity" Value="0.48" />
-                </Trigger>
-              </ControlTemplate.Triggers>
-            </ControlTemplate>
-          </Setter.Value>
-        </Setter>
-      </Style>
-
-      <Style x:Key="DockerInlineRadioStyle" TargetType="RadioButton">
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="FontFamily" Value="Segoe UI" />
-        <Setter Property="Foreground" Value="{StaticResource CorelDockerTextPrimary}" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="Margin" Value="0,2" />
-      </Style>
-    </ResourceDictionary>
+    <ResourceDictionary Source="/CorelMate.UI;component/Themes/CorelDockerTheme.xaml" />
   </UserControl.Resources>
 
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="10,8,10,10">
+    <StackPanel Margin="10,9,10,10">
 
-      <!-- Document Header Strip -->
-      <Grid Margin="0,0,0,4">
+      <!-- Document Strip -->
+      <Grid Margin="0,0,0,6">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="6" />
@@ -93,158 +20,143 @@
         </Grid.ColumnDefinitions>
         <TextBlock x:Name="DocSummaryText"
                    Grid.Column="0"
-                   Text="Open a CorelDRAW document."
+                   Text="No open document"
                    FontSize="11"
+                   FontWeight="Medium"
                    Foreground="{StaticResource CorelDockerTextSecondary}"
                    TextTrimming="CharacterEllipsis"
                    VerticalAlignment="Center" />
         <Button x:Name="RefreshButton"
                 Grid.Column="2"
                 Content="↻"
-                Width="23"
+                Width="26"
                 Padding="0"
                 Click="RefreshButton_Click"
                 Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Refresh active document, page, and selection counts" />
+                ToolTip="Refresh" />
       </Grid>
 
-      <!-- Segmented Tab Switcher: Curves | Export | Color | Copy -->
-      <Grid Margin="0,2,0,8">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="4" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="4" />
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="4" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <Button x:Name="CurvesTabButton"
-                Grid.Column="0"
-                Height="24"
-                Padding="4,0"
-                Content="Curves"
-                Click="TabButton_Click"
-                Style="{StaticResource DockerPrimaryButtonStyle}"
-                ToolTip="Convert text objects to vector curves" />
-        <Button x:Name="ExportTabButton"
-                Grid.Column="2"
-                Height="24"
-                Padding="4,0"
-                Content="Export"
-                Click="TabButton_Click"
-                Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Export Print CMYK PDF or ID Card template" />
-        <Button x:Name="ColorTabButton"
-                Grid.Column="4"
-                Height="24"
-                Padding="4,0"
-                Content="Color"
-                Click="TabButton_Click"
-                Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Convert fills, outlines, and bitmaps to CMYK or RGB" />
-        <Button x:Name="CopyTabButton"
-                Grid.Column="6"
-                Height="24"
-                Padding="4,0"
-                Content="Copy"
-                Click="TabButton_Click"
-                Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Copy selected shape(s) to multiple pages with Back/Front order" />
-      </Grid>
+      <!-- Segmented Tab Bar: Curves | Export | Color | Copy -->
+      <Border Style="{StaticResource DockerTabTrackStyle}" Margin="0,0,0,10">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="2" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="2" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="2" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Button x:Name="CurvesTabButton"
+                  Grid.Column="0"
+                  Content="Curves"
+                  Click="TabButton_Click"
+                  Style="{StaticResource DockerTabActiveStyle}" />
+          <Button x:Name="ExportTabButton"
+                  Grid.Column="2"
+                  Content="Export"
+                  Click="TabButton_Click"
+                  Style="{StaticResource DockerTabInactiveStyle}" />
+          <Button x:Name="ColorTabButton"
+                  Grid.Column="4"
+                  Content="Color"
+                  Click="TabButton_Click"
+                  Style="{StaticResource DockerTabInactiveStyle}" />
+          <Button x:Name="CopyTabButton"
+                  Grid.Column="6"
+                  Content="Copy"
+                  Click="TabButton_Click"
+                  Style="{StaticResource DockerTabInactiveStyle}" />
+        </Grid>
+      </Border>
 
       <!-- TAB 1: CURVES -->
       <StackPanel x:Name="CurvesTabPanel" Visibility="Visible">
 
-        <Border Background="{StaticResource CorelDockerSurface}"
-                BorderBrush="{StaticResource CorelDockerBorder}"
-                BorderThickness="1"
-                CornerRadius="2"
-                Padding="7,5"
-                Margin="0,2,0,8">
-          <StackPanel>
-            <TextBlock x:Name="CurvesBannerText"
-                       Text="No active CorelDRAW document"
-                       FontSize="11"
-                       FontWeight="SemiBold"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="CurvesSubText"
-                       Text="Click ↻ to scan active page &amp; selection"
-                       FontSize="10"
-                       Foreground="{StaticResource CorelDockerTextMuted}"
-                       TextTrimming="CharacterEllipsis"
-                       Margin="0,2,0,0" />
-          </StackPanel>
+        <Border Style="{StaticResource DockerCardBorderStyle}" Margin="0,0,0,8">
+          <TextBlock x:Name="CurvesBannerText"
+                     Text="No document"
+                     FontSize="11.5"
+                     FontWeight="SemiBold"
+                     Foreground="{StaticResource CorelDockerTextSecondary}"
+                     TextTrimming="CharacterEllipsis" />
         </Border>
 
-        <TextBlock Text="Convert Scope" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,5" />
+        <TextBlock Text="Scope" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,5" />
 
         <RadioButton x:Name="CurveCurrentPageRadio"
                      GroupName="CurvesScope"
                      IsChecked="True"
                      Style="{StaticResource DockerOptionCardRadioStyle}">
-          <StackPanel>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <TextBlock x:Name="CurveCurrentPageTitle"
+                       Grid.Column="0"
                        Text="Current Page"
                        FontSize="11.5"
                        FontWeight="SemiBold"
                        Foreground="{StaticResource CorelDockerTextPrimary}" />
-            <TextBlock x:Name="CurveCurrentPageDesc"
-                       Text="Convert all text on the active page, including groups &amp; PowerClips"
-                       FontSize="10"
-                       TextWrapping="Wrap"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       Margin="0,1,0,0" />
-          </StackPanel>
+            <TextBlock x:Name="CurveCurrentPageBadge"
+                       Grid.Column="1"
+                       Text=""
+                       FontSize="10.5"
+                       Foreground="{StaticResource CorelDockerTextMuted}" />
+          </Grid>
         </RadioButton>
 
         <RadioButton x:Name="CurveAllPagesRadio"
                      GroupName="CurvesScope"
                      Style="{StaticResource DockerOptionCardRadioStyle}">
-          <StackPanel>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <TextBlock x:Name="CurveAllPagesTitle"
+                       Grid.Column="0"
                        Text="All Pages"
                        FontSize="11.5"
                        FontWeight="SemiBold"
                        Foreground="{StaticResource CorelDockerTextPrimary}" />
-            <TextBlock Text="Convert all text across every page in this document"
-                       FontSize="10"
-                       TextWrapping="Wrap"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       Margin="0,1,0,0" />
-          </StackPanel>
+            <TextBlock x:Name="CurveAllPagesBadge"
+                       Grid.Column="1"
+                       Text=""
+                       FontSize="10.5"
+                       Foreground="{StaticResource CorelDockerTextMuted}" />
+          </Grid>
         </RadioButton>
 
         <RadioButton x:Name="CurveSelectionRadio"
                      GroupName="CurvesScope"
                      Style="{StaticResource DockerOptionCardRadioStyle}">
-          <StackPanel>
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <TextBlock x:Name="CurveSelectionTitle"
+                       Grid.Column="0"
                        Text="Selected Objects"
                        FontSize="11.5"
                        FontWeight="SemiBold"
                        Foreground="{StaticResource CorelDockerTextPrimary}" />
-            <TextBlock x:Name="CurveSelectionDesc"
-                       Text="Convert only currently selected objects and nested groups"
-                       FontSize="10"
-                       TextWrapping="Wrap"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       Margin="0,1,0,0" />
-          </StackPanel>
+            <TextBlock x:Name="CurveSelectionBadge"
+                       Grid.Column="1"
+                       Text=""
+                       FontSize="10.5"
+                       Foreground="{StaticResource CorelDockerTextMuted}" />
+          </Grid>
         </RadioButton>
 
-        <Border Style="{StaticResource DockerDividerStyle}" />
-
-        <TextBlock Text="Options" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
         <CheckBox x:Name="UnlockLockedCheckBox"
-                  Content="Unlock locked text shapes automatically"
+                  Content="Unlock locked text"
                   IsChecked="True"
+                  Margin="0,4,0,0"
                   Style="{StaticResource DockerCheckBoxStyle}" />
-        <TextBlock Text="Includes groups and PowerClips • Single Ctrl+Z Undo"
-                   FontSize="10"
-                   Foreground="{StaticResource CorelDockerTextMuted}"
-                   Margin="0,2,0,0" />
 
         <Border Style="{StaticResource DockerDividerStyle}" />
 
@@ -253,7 +165,7 @@
                    FontSize="11"
                    Foreground="{StaticResource CorelDockerTextSecondary}"
                    TextWrapping="Wrap"
-                   Margin="0,0,0,7" />
+                   Margin="0,0,0,8" />
 
         <Grid>
           <Grid.ColumnDefinitions>
@@ -265,15 +177,13 @@
                   Grid.Column="0"
                   Content="Convert to Curves"
                   Click="ConvertCurvesButton_Click"
-                  Style="{StaticResource DockerPrimaryButtonStyle}"
-                  ToolTip="Convert text objects in the chosen scope to vector curves" />
+                  Style="{StaticResource DockerPrimaryButtonStyle}" />
           <Button x:Name="CurvesUndoButton"
                   Grid.Column="2"
                   Content="Undo"
-                  Height="25"
+                  Height="30"
                   Click="UndoButton_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}"
-                  ToolTip="Undo last operation in CorelDRAW" />
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
         </Grid>
 
       </StackPanel>
@@ -281,124 +191,86 @@
       <!-- TAB 2: EXPORT -->
       <StackPanel x:Name="ExportTabPanel" Visibility="Collapsed">
 
-        <Border Background="{StaticResource CorelDockerSurface}"
-                BorderBrush="{StaticResource CorelDockerBorder}"
-                BorderThickness="1"
-                CornerRadius="2"
-                Padding="7,5"
-                Margin="0,2,0,8">
-          <StackPanel>
-            <TextBlock x:Name="ExportBannerText"
-                       Text="No active CorelDRAW document"
-                       FontSize="11"
-                       FontWeight="SemiBold"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="ExportSubText"
-                       Text="Output: —"
-                       FontSize="10"
-                       Foreground="{StaticResource CorelDockerTextMuted}"
-                       TextTrimming="CharacterEllipsis"
-                       Margin="0,2,0,0" />
-          </StackPanel>
-        </Border>
-
-        <TextBlock Text="Export Preset" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,5" />
-
         <RadioButton x:Name="ExportPrintRadio"
                      GroupName="ExportPreset"
                      IsChecked="True"
                      Checked="ExportPresetRadio_Changed"
                      Style="{StaticResource DockerOptionCardRadioStyle}">
-          <StackPanel>
-            <TextBlock Text="Print Ready (CMYK PDF)"
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0"
+                       Text="PRINT PDF"
                        FontSize="11.5"
                        FontWeight="SemiBold"
                        Foreground="{StaticResource CorelDockerTextPrimary}" />
-            <TextBlock Text="600 DPI CMYK PDF with lossless images &amp; curved text"
+            <TextBlock Grid.Column="1"
+                       Text="CMYK • 600 DPI"
                        FontSize="10"
-                       TextWrapping="Wrap"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       Margin="0,1,0,0" />
-          </StackPanel>
+                       Foreground="{StaticResource CorelDockerTextMuted}"
+                       VerticalAlignment="Center" />
+          </Grid>
         </RadioButton>
 
-        <RadioButton x:Name="ExportIdCardRadio"
+        <RadioButton x:Name="ExportPreviewRadio"
                      GroupName="ExportPreset"
                      Checked="ExportPresetRadio_Changed"
                      Style="{StaticResource DockerOptionCardRadioStyle}">
-          <StackPanel>
-            <TextBlock Text="ID Card Template (PDF + JSON)"
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0"
+                       Text="Preview PDF"
                        FontSize="11.5"
                        FontWeight="SemiBold"
                        Foreground="{StaticResource CorelDockerTextPrimary}" />
-            <TextBlock Text="Editable PDF template plus structured _Fields.json"
+            <TextBlock Grid.Column="1"
+                       Text="300 DPI • Compressed"
                        FontSize="10"
-                       TextWrapping="Wrap"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       Margin="0,1,0,0" />
-          </StackPanel>
-        </RadioButton>
-
-        <!-- Print CMYK PDF Options -->
-        <StackPanel x:Name="PrintOptionsPanel" Margin="0,4,0,0">
-          <TextBlock Text="Page Range" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,3" />
-          <Grid Margin="0,0,0,4">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="8" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <RadioButton x:Name="PrintCurrentPageRadio"
-                         Grid.Column="0"
-                         GroupName="PrintRange"
-                         Content="Current Page"
-                         IsChecked="True"
-                         Style="{StaticResource DockerInlineRadioStyle}" />
-            <RadioButton x:Name="PrintAllPagesRadio"
-                         Grid.Column="2"
-                         GroupName="PrintRange"
-                         Content="All Pages"
-                         Style="{StaticResource DockerInlineRadioStyle}" />
+                       Foreground="{StaticResource CorelDockerTextMuted}"
+                       VerticalAlignment="Center" />
           </Grid>
-          <CheckBox x:Name="PrintTextAsCurvesCheckBox"
-                    Content="Convert text to curves in PDF"
-                    IsChecked="True"
-                    Style="{StaticResource DockerCheckBoxStyle}" />
-        </StackPanel>
-
-        <!-- ID Card Template Options -->
-        <StackPanel x:Name="IdCardExportOptionsPanel" Visibility="Collapsed" Margin="0,4,0,0">
-          <CheckBox x:Name="ExportIdPdfCheckBox"
-                    Content="Export Editable PDF (*_Template.pdf)"
-                    IsChecked="True"
-                    Checked="IdCardExportCheckBox_Changed"
-                    Unchecked="IdCardExportCheckBox_Changed"
-                    Style="{StaticResource DockerCheckBoxStyle}" />
-          <CheckBox x:Name="StripDynamicIdPdfCheckBox"
-                    Content="Clear dynamic fields &amp; sample photo"
-                    IsChecked="True"
-                    Margin="16,2,0,2"
-                    Style="{StaticResource DockerCheckBoxStyle}" />
-          <CheckBox x:Name="PutTagsIdPdfCheckBox"
-                    Content="Write @Tag placeholders in PDF"
-                    IsChecked="False"
-                    Margin="16,2,0,2"
-                    Style="{StaticResource DockerCheckBoxStyle}" />
-          <CheckBox x:Name="ExportIdJsonCheckBox"
-                    Content="Export Template JSON (*_Fields.json)"
-                    IsChecked="True"
-                    Style="{StaticResource DockerCheckBoxStyle}" />
-        </StackPanel>
+        </RadioButton>
 
         <Border Style="{StaticResource DockerDividerStyle}" />
 
-        <TextBlock Text="Save Folder" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+        <TextBlock Text="Pages" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+        <Grid Margin="0,0,0,4">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="8" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <RadioButton x:Name="ExportCurrentPageRadio"
+                       Grid.Column="0"
+                       GroupName="ExportRange"
+                       Content="Current Page"
+                       IsChecked="True"
+                       Style="{StaticResource DockerInlineRadioStyle}" />
+          <RadioButton x:Name="ExportAllPagesRadio"
+                       Grid.Column="2"
+                       GroupName="ExportRange"
+                       Content="All Pages"
+                       Style="{StaticResource DockerInlineRadioStyle}" />
+        </Grid>
+
+        <CheckBox x:Name="PrintTextAsCurvesCheckBox"
+                  Content="Text as curves"
+                  IsChecked="True"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
+
+        <Border Style="{StaticResource DockerDividerStyle}" />
+
+        <TextBlock Text="Folder" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="4" />
-            <ColumnDefinition Width="26" />
+            <ColumnDefinition Width="28" />
           </Grid.ColumnDefinitions>
           <TextBox x:Name="OutputFolderTextBox"
                    Grid.Column="0"
@@ -408,8 +280,7 @@
                   Content="..."
                   Padding="0"
                   Click="BrowseFolderButton_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}"
-                  ToolTip="Choose export folder" />
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
         </Grid>
 
         <Border Style="{StaticResource DockerDividerStyle}" />
@@ -419,7 +290,7 @@
                    FontSize="11"
                    Foreground="{StaticResource CorelDockerTextSecondary}"
                    TextWrapping="Wrap"
-                   Margin="0,0,0,7" />
+                   Margin="0,0,0,8" />
 
         <Grid>
           <Grid.ColumnDefinitions>
@@ -429,17 +300,15 @@
           </Grid.ColumnDefinitions>
           <Button x:Name="ExportRunButton"
                   Grid.Column="0"
-                  Content="Export Print PDF"
+                  Content="Export PRINT PDF"
                   Click="ExportRunButton_Click"
-                  Style="{StaticResource DockerPrimaryButtonStyle}"
-                  ToolTip="Run export to the selected folder" />
+                  Style="{StaticResource DockerPrimaryButtonStyle}" />
           <Button x:Name="OpenExportFolderButton"
                   Grid.Column="2"
                   Content="Folder"
-                  Height="25"
+                  Height="30"
                   Click="OpenExportFolderButton_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}"
-                  ToolTip="Open export folder in Explorer" />
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
         </Grid>
 
       </StackPanel>
@@ -447,69 +316,55 @@
       <!-- TAB 3: COLOR -->
       <StackPanel x:Name="ColorTabPanel" Visibility="Collapsed">
 
-        <Border Background="{StaticResource CorelDockerSurface}"
-                BorderBrush="{StaticResource CorelDockerBorder}"
-                BorderThickness="1"
-                CornerRadius="2"
-                Padding="7,5"
-                Margin="0,2,0,8">
-          <StackPanel>
-            <TextBlock x:Name="ColorBannerText"
-                       Text="No active CorelDRAW document"
-                       FontSize="11"
-                       FontWeight="SemiBold"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="ColorSubText"
-                       Text="Fills, gradients, outlines &amp; bitmaps (Ctrl+Z Undo)"
-                       FontSize="10"
-                       Foreground="{StaticResource CorelDockerTextMuted}"
-                       TextTrimming="CharacterEllipsis"
-                       Margin="0,2,0,0" />
-          </StackPanel>
-        </Border>
-
-        <TextBlock Text="Target Color Mode" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,5" />
+        <TextBlock Text="Mode" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,5" />
 
         <RadioButton x:Name="ColorCmykRadio"
                      GroupName="ColorTarget"
                      IsChecked="True"
                      Checked="ColorTargetRadio_Changed"
                      Style="{StaticResource DockerOptionCardRadioStyle}">
-          <StackPanel>
-            <TextBlock Text="Convert to CMYK"
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0"
+                       Text="CMYK"
                        FontSize="11.5"
                        FontWeight="SemiBold"
                        Foreground="{StaticResource CorelDockerTextPrimary}" />
-            <TextBlock Text="Best for offset, digital, and commercial print (converts Spot/Pantone too)"
+            <TextBlock Grid.Column="1"
+                       Text="Print"
                        FontSize="10"
-                       TextWrapping="Wrap"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       Margin="0,1,0,0" />
-          </StackPanel>
+                       Foreground="{StaticResource CorelDockerTextMuted}" />
+          </Grid>
         </RadioButton>
 
         <RadioButton x:Name="ColorRgbRadio"
                      GroupName="ColorTarget"
                      Checked="ColorTargetRadio_Changed"
                      Style="{StaticResource DockerOptionCardRadioStyle}">
-          <StackPanel>
-            <TextBlock Text="Convert to RGB"
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0"
+                       Text="RGB"
                        FontSize="11.5"
                        FontWeight="SemiBold"
                        Foreground="{StaticResource CorelDockerTextPrimary}" />
-            <TextBlock Text="Best for screens, web graphics, and digital sharing"
+            <TextBlock Grid.Column="1"
+                       Text="Screen"
                        FontSize="10"
-                       TextWrapping="Wrap"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       Margin="0,1,0,0" />
-          </StackPanel>
+                       Foreground="{StaticResource CorelDockerTextMuted}" />
+          </Grid>
         </RadioButton>
 
         <Border Style="{StaticResource DockerDividerStyle}" />
 
-        <TextBlock Text="Apply To" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
-        <Grid Margin="0,0,0,4">
+        <TextBlock Text="Scope" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+        <Grid Margin="0,0,0,2">
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="4" />
@@ -537,17 +392,17 @@
 
         <Border Style="{StaticResource DockerDividerStyle}" />
 
-        <TextBlock Text="Elements" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+        <TextBlock Text="Include" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
         <CheckBox x:Name="ColorFillsCheckBox"
-                  Content="Vector fills &amp; fountain gradients"
+                  Content="Fills &amp; Gradients"
                   IsChecked="True"
                   Style="{StaticResource DockerCheckBoxStyle}" />
         <CheckBox x:Name="ColorOutlinesCheckBox"
-                  Content="Vector outlines"
+                  Content="Outlines"
                   IsChecked="True"
                   Style="{StaticResource DockerCheckBoxStyle}" />
         <CheckBox x:Name="ColorBitmapsCheckBox"
-                  Content="Bitmap images"
+                  Content="Bitmaps"
                   IsChecked="True"
                   Style="{StaticResource DockerCheckBoxStyle}" />
 
@@ -558,7 +413,7 @@
                    FontSize="11"
                    Foreground="{StaticResource CorelDockerTextSecondary}"
                    TextWrapping="Wrap"
-                   Margin="0,0,0,7" />
+                   Margin="0,0,0,8" />
 
         <Grid>
           <Grid.ColumnDefinitions>
@@ -570,15 +425,13 @@
                   Grid.Column="0"
                   Content="Convert to CMYK"
                   Click="ConvertColorButton_Click"
-                  Style="{StaticResource DockerPrimaryButtonStyle}"
-                  ToolTip="Convert colors in the selected scope (single Ctrl+Z Undo)" />
+                  Style="{StaticResource DockerPrimaryButtonStyle}" />
           <Button x:Name="ColorUndoButton"
                   Grid.Column="2"
                   Content="Undo"
-                  Height="25"
+                  Height="30"
                   Click="UndoButton_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}"
-                  ToolTip="Undo last operation in CorelDRAW" />
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
         </Grid>
 
       </StackPanel>
@@ -586,29 +439,16 @@
       <!-- TAB 4: COPY TO PAGES -->
       <StackPanel x:Name="CopyTabPanel" Visibility="Collapsed">
 
-        <Border Background="{StaticResource CorelDockerSurface}"
-                BorderBrush="{StaticResource CorelDockerBorder}"
-                BorderThickness="1"
-                CornerRadius="2"
-                Padding="7,5"
-                Margin="0,2,0,8">
-          <StackPanel>
-            <TextBlock x:Name="CopyBannerText"
-                       Text="No active CorelDRAW document"
-                       FontSize="11"
-                       FontWeight="SemiBold"
-                       Foreground="{StaticResource CorelDockerTextSecondary}"
-                       TextTrimming="CharacterEllipsis" />
-            <TextBlock x:Name="CopySubText"
-                       Text="Select an object or group, then choose target pages"
-                       FontSize="10"
-                       Foreground="{StaticResource CorelDockerTextMuted}"
-                       TextTrimming="CharacterEllipsis"
-                       Margin="0,2,0,0" />
-          </StackPanel>
+        <Border Style="{StaticResource DockerCardBorderStyle}" Margin="0,0,0,8">
+          <TextBlock x:Name="CopyBannerText"
+                     Text="No selection"
+                     FontSize="11.5"
+                     FontWeight="SemiBold"
+                     Foreground="{StaticResource CorelDockerTextSecondary}"
+                     TextTrimming="CharacterEllipsis" />
         </Border>
 
-        <TextBlock Text="Target Pages" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+        <TextBlock Text="Pages" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
 
         <Grid Margin="0,0,0,2">
           <Grid.ColumnDefinitions>
@@ -642,23 +482,22 @@
           <RadioButton x:Name="CopyCustomRangeRadio"
                        Grid.Row="1" Grid.Column="2"
                        GroupName="CopyPagesMode"
-                       Content="Page Range"
+                       Content="Range"
                        Checked="CopyTargetOption_Changed"
                        Style="{StaticResource DockerInlineRadioStyle}" />
         </Grid>
 
         <Grid x:Name="CopyRangePanel" Visibility="Collapsed" Margin="0,4,0,2">
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="46" />
+            <ColumnDefinition Width="48" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Text="Pages" Style="{StaticResource DockerFieldLabelStyle}" />
+          <TextBlock Grid.Column="0" Text="Range" Style="{StaticResource DockerFieldLabelStyle}" />
           <TextBox x:Name="CopyRangeTextBox"
                    Grid.Column="1"
                    Text="2-10"
                    TextChanged="CopyRangeTextBox_TextChanged"
-                   Style="{StaticResource DockerCompactTextBoxStyle}"
-                   ToolTip="Enter page numbers or ranges, e.g. 2-10, 12, 15-20" />
+                   Style="{StaticResource DockerCompactTextBoxStyle}" />
         </Grid>
 
         <CheckBox x:Name="CopySkipSourceCheckBox"
@@ -670,50 +509,46 @@
 
         <Border Style="{StaticResource DockerDividerStyle}" />
 
-        <TextBlock Text="Order &amp; Placement" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,5" />
-
-        <Grid Margin="0,0,0,5">
+        <Grid Margin="0,0,0,6">
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="62" />
+            <ColumnDefinition Width="56" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
           <TextBlock Grid.Column="0" Text="Order" Style="{StaticResource DockerFieldLabelStyle}" />
           <ComboBox x:Name="CopyZOrderComboBox"
                     Grid.Column="1"
-                    Style="{StaticResource DockerComboBoxStyle}"
-                    ToolTip="Choose whether copied shapes go to Full Back (bottom), Full Front (top), or step order">
-            <ComboBoxItem Content="Full Back (Bottom of Page)" Tag="FullBack" IsSelected="True" />
-            <ComboBoxItem Content="Full Front (Top of Page)" Tag="FullFront" />
-            <ComboBoxItem Content="Back One Step" Tag="StepBackOne" />
-            <ComboBoxItem Content="Forward One Step" Tag="StepForwardOne" />
-            <ComboBoxItem Content="Default (Active Layer)" Tag="DefaultActiveLayer" />
+                    Style="{StaticResource DockerComboBoxStyle}">
+            <ComboBoxItem Content="Full Back" Tag="FullBack" IsSelected="True" />
+            <ComboBoxItem Content="Full Front" Tag="FullFront" />
+            <ComboBoxItem Content="Back One" Tag="StepBackOne" />
+            <ComboBoxItem Content="Forward One" Tag="StepForwardOne" />
+            <ComboBoxItem Content="Active Layer" Tag="DefaultActiveLayer" />
           </ComboBox>
         </Grid>
 
         <Grid>
           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="62" />
+            <ColumnDefinition Width="56" />
             <ColumnDefinition Width="*" />
           </Grid.ColumnDefinitions>
           <TextBlock Grid.Column="0" Text="Position" Style="{StaticResource DockerFieldLabelStyle}" />
           <ComboBox x:Name="CopyPlacementComboBox"
                     Grid.Column="1"
-                    Style="{StaticResource DockerComboBoxStyle}"
-                    ToolTip="Choose how copied shapes are positioned on each target page">
-            <ComboBoxItem Content="Keep Same Position" Tag="KeepPosition" IsSelected="True" />
-            <ComboBoxItem Content="Center on Each Page" Tag="CenterOnPage" />
-            <ComboBoxItem Content="Fit to Page Size" Tag="FitToPageSize" />
+                    Style="{StaticResource DockerComboBoxStyle}">
+            <ComboBoxItem Content="Keep Position" Tag="KeepPosition" IsSelected="True" />
+            <ComboBoxItem Content="Center on Page" Tag="CenterOnPage" />
+            <ComboBoxItem Content="Fit to Page" Tag="FitToPageSize" />
           </ComboBox>
         </Grid>
 
         <Border Style="{StaticResource DockerDividerStyle}" />
 
         <TextBlock x:Name="CopyStatusText"
-                   Text="Select shape(s) in CorelDRAW, then click Copy to Pages."
+                   Text="Ready."
                    FontSize="11"
                    Foreground="{StaticResource CorelDockerTextSecondary}"
                    TextWrapping="Wrap"
-                   Margin="0,0,0,7" />
+                   Margin="0,0,0,8" />
 
         <Grid>
           <Grid.ColumnDefinitions>
@@ -725,15 +560,13 @@
                   Grid.Column="0"
                   Content="Copy to Pages"
                   Click="CopyToPagesButton_Click"
-                  Style="{StaticResource DockerPrimaryButtonStyle}"
-                  ToolTip="Copy the active selection to all target pages in one click (single Ctrl+Z Undo)" />
+                  Style="{StaticResource DockerPrimaryButtonStyle}" />
           <Button x:Name="CopyUndoButton"
                   Grid.Column="2"
                   Content="Undo"
-                  Height="25"
+                  Height="30"
                   Click="UndoButton_Click"
-                  Style="{StaticResource DockerSecondaryButtonStyle}"
-                  ToolTip="Undo last copy operation in CorelDRAW" />
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
         </Grid>
 
       </StackPanel>

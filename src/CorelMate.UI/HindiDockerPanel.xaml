@@ -9,10 +9,10 @@
   </UserControl.Resources>
 
   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel Margin="10,8,10,10">
+    <StackPanel Margin="10,9,10,10">
 
       <!-- Selection Header Strip -->
-      <Grid Margin="0,0,0,6">
+      <Grid Margin="0,0,0,8">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="Auto" />
@@ -22,8 +22,9 @@
 
         <TextBlock x:Name="SelectionStatusText"
                    Grid.Column="0"
-                   Text="Select text in CorelDRAW or type below."
+                   Text="Select text or type below"
                    FontSize="11"
+                   FontWeight="Medium"
                    Foreground="{StaticResource CorelDockerTextSecondary}"
                    TextTrimming="CharacterEllipsis"
                    VerticalAlignment="Center"
@@ -33,51 +34,48 @@
                 Grid.Column="1"
                 Content="Load"
                 Click="LoadSelectionButton_Click"
-                Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Load currently selected CorelDRAW text object(s)" />
+                Style="{StaticResource DockerSecondaryButtonStyle}" />
 
         <Button x:Name="RefreshSelectionButton"
                 Grid.Column="3"
                 Content="↻"
-                Width="23"
+                Width="26"
                 Padding="0"
                 Click="LoadSelectionButton_Click"
                 Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Refresh selection and installed fonts" />
+                ToolTip="Refresh" />
       </Grid>
 
-      <Border Style="{StaticResource DockerDividerStyle}" Margin="0,2,0,6" />
+      <!-- Mode Switch -->
+      <Border Style="{StaticResource DockerCardBorderStyle}" Padding="8,5" Margin="0,0,0,8">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="6" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <CheckBox x:Name="FontMapModeCheckBox"
+                    Grid.Column="0"
+                    Content="Font Map"
+                    IsChecked="True"
+                    Click="ModeCheckBox_Click"
+                    Style="{StaticResource DockerCheckBoxStyle}" />
+          <CheckBox x:Name="EnglishHindiModeCheckBox"
+                    Grid.Column="2"
+                    Content="English ↔ Hindi"
+                    IsChecked="False"
+                    Click="ModeCheckBox_Click"
+                    Style="{StaticResource DockerCheckBoxStyle}" />
+        </Grid>
+      </Border>
 
-      <!-- 2 Conversion Mode Checkboxes: Default Font Map vs Bidirectional English-Hindi -->
-      <Grid Margin="0,0,0,7">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="6" />
-          <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-        <CheckBox x:Name="FontMapModeCheckBox"
-                  Grid.Column="0"
-                  Content="Hindi Font Map"
-                  IsChecked="True"
-                  Click="ModeCheckBox_Click"
-                  ToolTip="Default: convert between Unicode, DevLys, Kruti Dev, Shree Dev, and Shree Lipi keeping the same Hindi words"
-                  Style="{StaticResource DockerCheckBoxStyle}" />
-        <CheckBox x:Name="EnglishHindiModeCheckBox"
-                  Grid.Column="2"
-                  Content="English ↔ Hindi"
-                  IsChecked="False"
-                  Click="ModeCheckBox_Click"
-                  ToolTip="Type or select English/Hinglish → Unicode Hindi / DevLys / Kruti / Shree, or convert Hindi → English"
-                  Style="{StaticResource DockerCheckBoxStyle}" />
-      </Grid>
-
-      <!-- Encoding & Font Section -->
+      <!-- Encoding & Font -->
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="40" />
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="4" />
-          <ColumnDefinition Width="24" />
+          <ColumnDefinition Width="26" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
@@ -87,7 +85,6 @@
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- From -->
         <TextBlock Grid.Row="0" Grid.Column="0" Text="From" Style="{StaticResource DockerFieldLabelStyle}" />
         <ComboBox x:Name="SourceFormatCombo"
                   Grid.Row="0"
@@ -101,13 +98,13 @@
                 Grid.Column="3"
                 Grid.RowSpan="3"
                 VerticalAlignment="Center"
-                Height="52"
+                Height="58"
+                Padding="0"
                 Content="⇅"
                 Click="SwapButton_Click"
                 Style="{StaticResource DockerSecondaryButtonStyle}"
-                ToolTip="Swap From / To encodings" />
+                ToolTip="Swap" />
 
-        <!-- To -->
         <TextBlock Grid.Row="2" Grid.Column="0" Text="To" Style="{StaticResource DockerFieldLabelStyle}" />
         <ComboBox x:Name="DestinationFormatCombo"
                   Grid.Row="2"
@@ -117,7 +114,6 @@
                   SelectionChanged="DestinationFormatCombo_SelectionChanged"
                   Style="{StaticResource DockerComboBoxStyle}" />
 
-        <!-- Font -->
         <TextBlock Grid.Row="4" Grid.Column="0" Text="Font" Style="{StaticResource DockerFieldLabelStyle}" />
         <Grid Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3">
           <Grid.ColumnDefinitions>
@@ -143,7 +139,7 @@
 
       <Border Style="{StaticResource DockerDividerStyle}" />
 
-      <!-- Input Text Section -->
+      <!-- Input -->
       <Grid Margin="0,0,0,4">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
@@ -153,14 +149,14 @@
         <TextBlock x:Name="InputCountText"
                    Grid.Column="1"
                    Text="0 chars"
-                   FontSize="10.5"
+                   FontSize="10"
                    Foreground="{StaticResource CorelDockerTextMuted}"
                    VerticalAlignment="Center" />
       </Grid>
 
       <TextBox x:Name="InputTextBox"
-               MinHeight="82"
-               MaxHeight="140"
+               MinHeight="78"
+               MaxHeight="135"
                AcceptsReturn="True"
                TextWrapping="Wrap"
                VerticalScrollBarVisibility="Auto"
@@ -169,14 +165,11 @@
                PreviewKeyDown="InputTextBox_PreviewKeyDown"
                Style="{StaticResource DockerTextBoxStyle}" />
 
-      <!-- Google Input Tools-Style Word Correction Bar -->
+      <!-- Word Suggestions -->
       <Border x:Name="WordSuggestionsBorder"
               Visibility="Collapsed"
-              Background="{StaticResource CorelDockerSurface}"
-              BorderBrush="{StaticResource CorelDockerBorder}"
-              BorderThickness="1"
-              CornerRadius="2"
-              Padding="6,4"
+              Style="{StaticResource DockerCardBorderStyle}"
+              Padding="7,5"
               Margin="0,6,0,0">
         <StackPanel>
           <Grid Margin="0,0,0,3">
@@ -192,7 +185,7 @@
                        Foreground="{StaticResource CorelDockerTextSecondary}"
                        TextTrimming="CharacterEllipsis" />
             <TextBlock Grid.Column="1"
-                       Text="Click to fix (Alt+1..6)"
+                       Text="Alt+1..6"
                        FontSize="10"
                        Foreground="{StaticResource CorelDockerTextMuted}" />
           </Grid>
@@ -200,7 +193,7 @@
         </StackPanel>
       </Border>
 
-      <!-- Output Text Section -->
+      <!-- Output -->
       <Grid Margin="0,8,0,4">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
@@ -219,30 +212,29 @@
         <TextBlock x:Name="OutputCountText"
                    Grid.Column="3"
                    Text="0 chars"
-                   FontSize="10.5"
+                   FontSize="10"
                    Foreground="{StaticResource CorelDockerTextMuted}"
                    VerticalAlignment="Center" />
       </Grid>
 
       <TextBox x:Name="OutputTextBox"
-               MinHeight="82"
-               MaxHeight="140"
+               MinHeight="78"
+               MaxHeight="135"
                AcceptsReturn="True"
                TextWrapping="Wrap"
                VerticalScrollBarVisibility="Auto"
                SelectionChanged="OutputTextBox_SelectionChanged"
                Style="{StaticResource DockerTextBoxStyle}" />
 
-      <!-- Compact Status Line -->
       <TextBlock x:Name="StatusLineText"
-                 Text="Ready — supports Unicode, Kruti Dev 010, DevLys 010, Shree Dev 0714, and Shree Lipi."
+                 Text="Ready."
                  FontSize="11"
                  Foreground="{StaticResource CorelDockerTextSecondary}"
                  TextWrapping="Wrap"
-                 Margin="0,7,0,8" />
+                 Margin="0,8,0,8" />
 
-      <!-- Primary & Secondary Actions -->
-      <Grid Margin="0,0,0,5">
+      <!-- Actions -->
+      <Grid Margin="0,0,0,6">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*" />
           <ColumnDefinition Width="6" />
@@ -256,12 +248,12 @@
         <Button x:Name="ConvertButton"
                 Grid.Column="2"
                 Content="Convert"
-                Height="25"
+                Height="30"
                 Click="ConvertButton_Click"
                 Style="{StaticResource DockerSecondaryButtonStyle}" />
       </Grid>
 
-      <UniformGrid Columns="3" Margin="0,0,0,2">
+      <UniformGrid Columns="3">
         <Button x:Name="CopyButton"
                 Content="Copy"
                 Click="CopyButton_Click"

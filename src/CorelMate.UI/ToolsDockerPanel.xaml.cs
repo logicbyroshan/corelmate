@@ -81,12 +81,12 @@ public partial class ToolsDockerPanel : UserControl
         ColorTabPanel.Visibility = tab == ToolsTab.Color ? Visibility.Visible : Visibility.Collapsed;
         CopyTabPanel.Visibility = tab == ToolsTab.Copy ? Visibility.Visible : Visibility.Collapsed;
 
-        var primary = (Style)FindResource("DockerPrimaryButtonStyle");
-        var secondary = (Style)FindResource("DockerSecondaryButtonStyle");
-        CurvesTabButton.Style = tab == ToolsTab.Curves ? primary : secondary;
-        ExportTabButton.Style = tab == ToolsTab.Export ? primary : secondary;
-        ColorTabButton.Style = tab == ToolsTab.Color ? primary : secondary;
-        CopyTabButton.Style = tab == ToolsTab.Copy ? primary : secondary;
+        var active = (Style)FindResource("DockerTabActiveStyle");
+        var inactive = (Style)FindResource("DockerTabInactiveStyle");
+        CurvesTabButton.Style = tab == ToolsTab.Curves ? active : inactive;
+        ExportTabButton.Style = tab == ToolsTab.Export ? active : inactive;
+        ColorTabButton.Style = tab == ToolsTab.Color ? active : inactive;
+        CopyTabButton.Style = tab == ToolsTab.Copy ? active : inactive;
     }
 
     private void TabButton_Click(object sender, RoutedEventArgs e)
@@ -129,7 +129,9 @@ public partial class ToolsDockerPanel : UserControl
             _lastExportedFilePath = string.Empty;
         }
 
-        DocSummaryText.Text = snap.StatusMessage;
+        DocSummaryText.Text = snap.HasActiveDocument
+            ? $"{snap.DocumentName} • P{snap.ActivePageIndex}/{snap.PageCount}"
+            : snap.StatusMessage;
         DocSummaryText.ToolTip = snap.StatusMessage;
 
         if (snap.HasActiveDocument)
@@ -148,25 +150,19 @@ public partial class ToolsDockerPanel : UserControl
         {
             var warnBrush = (Brush)FindResource("CorelDockerWarningFg");
 
-            CurvesBannerText.Text = "No active CorelDRAW document";
+            CurvesBannerText.Text = "No active document";
             CurvesBannerText.Foreground = warnBrush;
-            CurvesSubText.Text = snap.StatusMessage;
+            CurveCurrentPageBadge.Text = string.Empty;
+            CurveAllPagesBadge.Text = string.Empty;
+            CurveSelectionBadge.Text = string.Empty;
             CurveSelectionRadio.IsEnabled = false;
             if (CurveSelectionRadio.IsChecked == true) CurveCurrentPageRadio.IsChecked = true;
 
-            ExportBannerText.Text = "No active CorelDRAW document";
-            ExportBannerText.Foreground = warnBrush;
-            ExportSubText.Text = snap.StatusMessage;
-
-            ColorBannerText.Text = "No active CorelDRAW document";
-            ColorBannerText.Foreground = warnBrush;
-            ColorSubText.Text = snap.StatusMessage;
             ColorScopeSelectionRadio.IsEnabled = false;
             if (ColorScopeSelectionRadio.IsChecked == true) ColorScopePageRadio.IsChecked = true;
 
-            CopyBannerText.Text = "No active CorelDRAW document";
+            CopyBannerText.Text = "No active document";
             CopyBannerText.Foreground = warnBrush;
-            CopySubText.Text = snap.StatusMessage;
             CopyToPagesButton.Content = "Copy to Pages";
 
             SetTabStatus(CurvesStatusText, "warning", snap.StatusMessage);
@@ -185,30 +181,16 @@ public partial class ToolsDockerPanel : UserControl
         var warnBrush = (Brush)FindResource("CorelDockerWarningFg");
 
         CurvesBannerText.Text = snap.CurrentPageTextCount > 0
-            ? $"Page {snap.ActivePageIndex}: {snap.CurrentPageTextCount} text object(s)"
-            : $"Page {snap.ActivePageIndex}: No text objects";
+            ? $"Page {snap.ActivePageIndex} • {snap.CurrentPageTextCount} text"
+            : $"Page {snap.ActivePageIndex} • 0 text";
         CurvesBannerText.Foreground = snap.CurrentPageTextCount > 0 ? okBrush : warnBrush;
 
-        CurvesSubText.Text = hasSel
-            ? $"Selection: {snap.SelectionTextCount} text of {snap.SelectionCount} object(s) • {snap.PageCount} page(s)"
-            : $"Document: {snap.PageCount} page(s) • Select objects to curve selection only";
-
-        CurveCurrentPageTitle.Text = $"Current Page (Page {snap.ActivePageIndex})";
-        CurveCurrentPageDesc.Text = snap.CurrentPageTextCount > 0
-            ? $"Convert {snap.CurrentPageTextCount} text object(s) on Page {snap.ActivePageIndex} (groups & PowerClips)"
-            : $"No editable text detected on Page {snap.ActivePageIndex}";
-
-        CurveAllPagesTitle.Text = snap.PageCount > 1
-            ? $"All Pages ({snap.PageCount} pages)"
-            : "All Pages";
+        CurveCurrentPageTitle.Text = $"Current Page ({snap.ActivePageIndex})";
+        CurveCurrentPageBadge.Text = $"{snap.CurrentPageTextCount} text";
+        CurveAllPagesBadge.Text = $"{snap.PageCount} pg";
 
         CurveSelectionRadio.IsEnabled = hasSel;
-        CurveSelectionTitle.Text = hasSel
-            ? $"Selected Objects ({snap.SelectionCount} selected)"
-            : "Selected Objects";
-        CurveSelectionDesc.Text = hasSel
-            ? $"{snap.SelectionTextCount} text object(s) inside current selection"
-            : "Select objects in CorelDRAW to enable selection curving";
+        CurveSelectionBadge.Text = hasSel ? $"{snap.SelectionTextCount} text" : "0 sel";
 
         if (hasSel && snap.SelectionTextCount > 0)
         {
@@ -219,55 +201,38 @@ public partial class ToolsDockerPanel : UserControl
             CurveCurrentPageRadio.IsChecked = true;
         }
 
-        SetTabStatus(CurvesStatusText, "normal", "Ready to convert text to curves.");
+        SetTabStatus(CurvesStatusText, "normal", "Ready.");
     }
 
     private void UpdateExportUi(ToolsDocumentSnapshot snap)
     {
-        var accentBrush = (Brush)FindResource("CorelDockerTextPrimary");
-        ExportBannerText.Text = $"{snap.DocumentName} (Page {snap.ActivePageIndex} of {snap.PageCount})";
-        ExportBannerText.Foreground = accentBrush;
-
-        PrintCurrentPageRadio.Content = $"Current Page ({snap.ActivePageIndex})";
-        PrintAllPagesRadio.Content = snap.PageCount > 1 ? $"All Pages ({snap.PageCount})" : "All Pages";
-        PrintAllPagesRadio.IsEnabled = snap.PageCount > 1;
-        if (snap.PageCount <= 1 && PrintAllPagesRadio.IsChecked == true)
+        ExportCurrentPageRadio.Content = $"Page {snap.ActivePageIndex}";
+        ExportAllPagesRadio.Content = snap.PageCount > 1 ? $"All Pages ({snap.PageCount})" : "All Pages";
+        ExportAllPagesRadio.IsEnabled = snap.PageCount > 1;
+        if (snap.PageCount <= 1 && ExportAllPagesRadio.IsChecked == true)
         {
-            PrintCurrentPageRadio.IsChecked = true;
+            ExportCurrentPageRadio.IsChecked = true;
         }
 
-        UpdateExportPresetSummary(snap);
-        SetTabStatus(ExportStatusText, "normal", "Ready to export.");
+        UpdateExportButtonState();
+        SetTabStatus(ExportStatusText, "normal", "Ready.");
     }
 
-    private void UpdateExportPresetSummary(ToolsDocumentSnapshot? snap)
+    private void UpdateExportButtonState()
     {
-        var baseName = snap?.HasActiveDocument == true ? snap.BaseName : "Document";
-        if (ExportIdCardRadio.IsChecked == true)
-        {
-            ExportSubText.Text = $"Output: {baseName}_Template.pdf + {baseName}_Fields.json";
-            ExportRunButton.Content = "Export ID Card";
-        }
-        else
-        {
-            ExportSubText.Text = $"Output: {baseName}_Print_CMYK.pdf";
-            ExportRunButton.Content = "Export Print PDF";
-        }
+        if (!IsLoaded) return;
+        var isPreview = ExportPreviewRadio.IsChecked == true;
+        PrintTextAsCurvesCheckBox.Visibility = isPreview ? Visibility.Collapsed : Visibility.Visible;
+        ExportRunButton.Content = isPreview ? "Export Preview PDF" : "Export PRINT PDF";
     }
 
     private void UpdateColorUi(ToolsDocumentSnapshot snap)
     {
         var hasSel = snap.SelectionCount > 0;
-        ColorBannerText.Text = hasSel
-            ? $"Page {snap.ActivePageIndex} • {snap.SelectionCount} object(s) selected"
-            : $"Page {snap.ActivePageIndex} of {snap.PageCount} • No selection";
-        ColorBannerText.Foreground = (Brush)FindResource("CorelDockerTextPrimary");
-        ColorSubText.Text = "Fills, gradients, outlines & bitmaps (single Ctrl+Z Undo)";
-
         ColorScopeSelectionRadio.IsEnabled = hasSel;
         ColorScopeSelectionRadio.Content = hasSel ? $"Selection ({snap.SelectionCount})" : "Selection";
         ColorScopePageRadio.Content = $"Page {snap.ActivePageIndex}";
-        ColorScopeAllPagesRadio.Content = snap.PageCount > 1 ? $"All ({snap.PageCount})" : "All Pages";
+        ColorScopeAllPagesRadio.Content = snap.PageCount > 1 ? $"All ({snap.PageCount})" : "All";
 
         if (hasSel)
         {
@@ -279,7 +244,7 @@ public partial class ToolsDockerPanel : UserControl
         }
 
         UpdateColorButtonLabel();
-        SetTabStatus(ColorStatusText, "normal", "Ready to convert colors.");
+        SetTabStatus(ColorStatusText, "normal", "Ready.");
     }
 
     private void UpdateColorButtonLabel()
@@ -309,22 +274,14 @@ public partial class ToolsDockerPanel : UserControl
         var warnBrush = (Brush)FindResource("CorelDockerWarningFg");
 
         CopyBannerText.Text = hasSel
-            ? $"Page {snap.ActivePageIndex}: {snap.SelectionCount} object(s) selected"
-            : $"Page {snap.ActivePageIndex} of {snap.PageCount}: Nothing selected";
+            ? $"{snap.SelectionCount} selected • {snap.PageCount} page(s)"
+            : $"No selection • {snap.PageCount} page(s)";
         CopyBannerText.Foreground = hasSel ? okBrush : warnBrush;
-        CopySubText.Text = snap.PageCount > 1
-            ? $"Document has {snap.PageCount} pages • Ready to copy across pages"
-            : "Add more pages to copy across pages (or uncheck Skip current page)";
 
-        CopySkipSourceCheckBox.Content = $"Skip current page (Page {snap.ActivePageIndex})";
+        CopySkipSourceCheckBox.Content = $"Skip Page {snap.ActivePageIndex}";
         UpdateCopyTargetSummary(snap);
 
-        SetTabStatus(
-            CopyStatusText,
-            hasSel ? "normal" : "warning",
-            hasSel
-                ? "Choose target pages and Back/Front order, then click Copy."
-                : "Select one or more shapes/groups in CorelDRAW, then click ↻ or Copy.");
+        SetTabStatus(CopyStatusText, hasSel ? "normal" : "warning", hasSel ? "Ready." : "Select an object first.");
     }
 
     private PageCopyTargetMode GetSelectedCopyTargetMode()
@@ -361,16 +318,148 @@ public partial class ToolsDockerPanel : UserControl
             : "Copy to Pages";
     }
 
+    private void ExportPresetRadio_Changed(object sender, RoutedEventArgs e) => UpdateExportButtonState();
+
+    private void ColorTargetRadio_Changed(object sender, RoutedEventArgs e) => UpdateColorButtonLabel();
+
     private void CopyTargetOption_Changed(object sender, RoutedEventArgs e) => UpdateCopyTargetSummary(_snapshot);
 
     private void CopyRangeTextBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateCopyTargetSummary(_snapshot);
+
+    private void ConvertCurvesButton_Click(object sender, RoutedEventArgs e)
+    {
+        var scope = CurveAllPagesRadio.IsChecked == true
+            ? ToolsScope.AllPages
+            : CurveSelectionRadio.IsChecked == true
+                ? ToolsScope.Selection
+                : ToolsScope.CurrentPage;
+
+        var res = CorelDrawDockerBridge.ConvertTextToCurves(scope, UnlockLockedCheckBox.IsChecked == true);
+        if (res.Success)
+        {
+            RefreshDocumentState(preserveCustomFolder: true);
+            SetTabStatus(CurvesStatusText, res.ProcessedCount > 0 ? "success" : "warning", res.Message);
+        }
+        else
+        {
+            SetTabStatus(CurvesStatusText, "error", res.Message);
+        }
+    }
+
+    private void BrowseFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = "Select export folder",
+            ShowNewFolderButton = true
+        };
+
+        var current = (OutputFolderTextBox.Text ?? string.Empty).Trim();
+        if (!string.IsNullOrWhiteSpace(current) && Directory.Exists(current))
+        {
+            dialog.SelectedPath = current;
+        }
+
+        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK &&
+            !string.IsNullOrWhiteSpace(dialog.SelectedPath))
+        {
+            OutputFolderTextBox.Text = dialog.SelectedPath;
+        }
+    }
+
+    private void ExportRunButton_Click(object sender, RoutedEventArgs e)
+    {
+        var outDir = (OutputFolderTextBox.Text ?? string.Empty).Trim();
+        var exportAllPages = ExportAllPagesRadio.IsChecked == true;
+
+        if (ExportPreviewRadio.IsChecked == true)
+        {
+            SetTabStatus(ExportStatusText, "normal", "Exporting 300 DPI Preview PDF...");
+            var prevRes = CorelDrawDockerBridge.ExportPreviewCompressedPdf(outDir, exportAllPages, 300, 75);
+            if (prevRes.Success)
+            {
+                _lastExportedFilePath = prevRes.PdfPath;
+                SetTabStatus(ExportStatusText, "success", prevRes.Message, prevRes.PdfPath);
+            }
+            else
+            {
+                SetTabStatus(ExportStatusText, "error", prevRes.Message);
+            }
+            return;
+        }
+
+        var textAsCurves = PrintTextAsCurvesCheckBox.IsChecked == true;
+        var printRes = CorelDrawDockerBridge.ExportPrintCmykPdf(outDir, exportAllPages, textAsCurves, 600);
+        if (printRes.Success)
+        {
+            _lastExportedFilePath = printRes.PdfPath;
+            SetTabStatus(ExportStatusText, "success", printRes.Message, printRes.PdfPath);
+        }
+        else
+        {
+            SetTabStatus(ExportStatusText, "error", printRes.Message);
+        }
+    }
+
+    private void OpenExportFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dir = (OutputFolderTextBox.Text ?? string.Empty).Trim();
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(_lastExportedFilePath) && File.Exists(_lastExportedFilePath))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{_lastExportedFilePath}\"")
+                {
+                    UseShellExecute = true
+                });
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(dir)) return;
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            SetTabStatus(ExportStatusText, "error", ex.Message);
+        }
+    }
+
+    private void ConvertColorButton_Click(object sender, RoutedEventArgs e)
+    {
+        var fills = ColorFillsCheckBox.IsChecked == true;
+        var outlines = ColorOutlinesCheckBox.IsChecked == true;
+        var bitmaps = ColorBitmapsCheckBox.IsChecked == true;
+        if (!fills && !outlines && !bitmaps)
+        {
+            SetTabStatus(ColorStatusText, "warning", "Select at least one element.");
+            return;
+        }
+
+        var scope = ColorScopeAllPagesRadio.IsChecked == true
+            ? ToolsScope.AllPages
+            : ColorScopeSelectionRadio.IsChecked == true
+                ? ToolsScope.Selection
+                : ToolsScope.CurrentPage;
+
+        var targetCmyk = ColorRgbRadio.IsChecked != true;
+        var res = CorelDrawDockerBridge.ConvertColors(scope, targetCmyk, fills, outlines, bitmaps);
+        if (res.Success)
+        {
+            SetTabStatus(ColorStatusText, res.ProcessedCount > 0 ? "success" : "warning", res.Message);
+        }
+        else
+        {
+            SetTabStatus(ColorStatusText, "error", res.Message);
+        }
+    }
 
     private void CopyToPagesButton_Click(object sender, RoutedEventArgs e)
     {
         RefreshDocumentState(preserveCustomFolder: true);
         if (_snapshot == null || !_snapshot.HasActiveDocument)
         {
-            SetTabStatus(CopyStatusText, "warning", "Open a CorelDRAW document first.");
+            SetTabStatus(CopyStatusText, "warning", "No active document.");
             return;
         }
 
@@ -403,182 +492,6 @@ public partial class ToolsDockerPanel : UserControl
         else
         {
             SetTabStatus(CopyStatusText, res.Message.Contains("Select") || res.Message.Contains("Add more") ? "warning" : "error", res.Message);
-        }
-    }
-
-    private void ExportPresetRadio_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded) return;
-        var isIdCard = ExportIdCardRadio.IsChecked == true;
-        PrintOptionsPanel.Visibility = isIdCard ? Visibility.Collapsed : Visibility.Visible;
-        IdCardExportOptionsPanel.Visibility = isIdCard ? Visibility.Visible : Visibility.Collapsed;
-        UpdateExportPresetSummary(_snapshot);
-    }
-
-    private void IdCardExportCheckBox_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded) return;
-        var pdfOn = ExportIdPdfCheckBox.IsChecked == true;
-        StripDynamicIdPdfCheckBox.IsEnabled = pdfOn;
-        PutTagsIdPdfCheckBox.IsEnabled = pdfOn;
-    }
-
-    private void ColorTargetRadio_Changed(object sender, RoutedEventArgs e) => UpdateColorButtonLabel();
-
-    private void ConvertCurvesButton_Click(object sender, RoutedEventArgs e)
-    {
-        var scope = CurveAllPagesRadio.IsChecked == true
-            ? ToolsScope.AllPages
-            : CurveSelectionRadio.IsChecked == true
-                ? ToolsScope.Selection
-                : ToolsScope.CurrentPage;
-
-        var unlockLocked = UnlockLockedCheckBox.IsChecked == true;
-        var res = CorelDrawDockerBridge.ConvertTextToCurves(scope, unlockLocked);
-
-        if (res.Success)
-        {
-            RefreshDocumentState(preserveCustomFolder: true);
-            SetTabStatus(CurvesStatusText, res.ProcessedCount > 0 ? "success" : "warning", res.Message);
-        }
-        else
-        {
-            SetTabStatus(CurvesStatusText, "error", res.Message);
-        }
-    }
-
-    private void BrowseFolderButton_Click(object sender, RoutedEventArgs e)
-    {
-        using var dialog = new System.Windows.Forms.FolderBrowserDialog
-        {
-            Description = "Select folder for exported CorelMate files",
-            ShowNewFolderButton = true
-        };
-
-        var current = (OutputFolderTextBox.Text ?? string.Empty).Trim();
-        if (!string.IsNullOrWhiteSpace(current) && Directory.Exists(current))
-        {
-            dialog.SelectedPath = current;
-        }
-
-        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK &&
-            !string.IsNullOrWhiteSpace(dialog.SelectedPath))
-        {
-            OutputFolderTextBox.Text = dialog.SelectedPath;
-        }
-    }
-
-    private void ExportRunButton_Click(object sender, RoutedEventArgs e)
-    {
-        var outDir = (OutputFolderTextBox.Text ?? string.Empty).Trim();
-        if (ExportIdCardRadio.IsChecked == true)
-        {
-            var exportPdf = ExportIdPdfCheckBox.IsChecked == true;
-            var exportJson = ExportIdJsonCheckBox.IsChecked == true;
-            if (!exportPdf && !exportJson)
-            {
-                SetTabStatus(ExportStatusText, "warning", "Select at least one ID Card output (PDF or JSON).");
-                return;
-            }
-
-            var idSnapshot = CorelDrawDockerBridge.InspectActiveDocumentForIdCard();
-            if (!idSnapshot.HasActiveDocument)
-            {
-                SetTabStatus(ExportStatusText, "warning", idSnapshot.StatusMessage);
-                return;
-            }
-
-            var idRes = CorelDrawDockerBridge.GenerateIdCardTemplate(
-                idSnapshot,
-                outDir,
-                exportPdf,
-                exportJson,
-                StripDynamicIdPdfCheckBox.IsChecked == true,
-                PutTagsIdPdfCheckBox.IsChecked == true);
-
-            if (idRes.Success)
-            {
-                _lastExportedFilePath = !string.IsNullOrWhiteSpace(idRes.PdfPath) ? idRes.PdfPath : idRes.JsonPath;
-                SetTabStatus(ExportStatusText, "success", idRes.Message, $"PDF: {idRes.PdfPath}\nJSON: {idRes.JsonPath}");
-            }
-            else
-            {
-                SetTabStatus(ExportStatusText, "error", idRes.Message);
-            }
-            return;
-        }
-
-        var exportAllPages = PrintAllPagesRadio.IsChecked == true;
-        var textAsCurves = PrintTextAsCurvesCheckBox.IsChecked == true;
-        var printRes = CorelDrawDockerBridge.ExportPrintCmykPdf(outDir, exportAllPages, textAsCurves, 600);
-
-        if (printRes.Success)
-        {
-            _lastExportedFilePath = printRes.PdfPath;
-            SetTabStatus(ExportStatusText, "success", printRes.Message, printRes.PdfPath);
-        }
-        else
-        {
-            SetTabStatus(ExportStatusText, "error", printRes.Message);
-        }
-    }
-
-    private void OpenExportFolderButton_Click(object sender, RoutedEventArgs e)
-    {
-        var dir = (OutputFolderTextBox.Text ?? string.Empty).Trim();
-        try
-        {
-            if (!string.IsNullOrWhiteSpace(_lastExportedFilePath) && File.Exists(_lastExportedFilePath))
-            {
-                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{_lastExportedFilePath}\"")
-                {
-                    UseShellExecute = true
-                });
-                return;
-            }
-
-            if (string.IsNullOrWhiteSpace(dir)) return;
-            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            SetTabStatus(ExportStatusText, "error", $"Cannot open folder: {ex.Message}");
-        }
-    }
-
-    private void ConvertColorButton_Click(object sender, RoutedEventArgs e)
-    {
-        var fills = ColorFillsCheckBox.IsChecked == true;
-        var outlines = ColorOutlinesCheckBox.IsChecked == true;
-        var bitmaps = ColorBitmapsCheckBox.IsChecked == true;
-        if (!fills && !outlines && !bitmaps)
-        {
-            SetTabStatus(ColorStatusText, "warning", "Select at least one element type (Fills, Outlines, or Bitmaps).");
-            return;
-        }
-
-        var scope = ColorScopeAllPagesRadio.IsChecked == true
-            ? ToolsScope.AllPages
-            : ColorScopeSelectionRadio.IsChecked == true
-                ? ToolsScope.Selection
-                : ToolsScope.CurrentPage;
-
-        var targetCmyk = ColorRgbRadio.IsChecked != true;
-        var res = CorelDrawDockerBridge.ConvertColors(
-            scope,
-            targetCmyk,
-            fills,
-            outlines,
-            bitmaps);
-
-        if (res.Success)
-        {
-            SetTabStatus(ColorStatusText, res.ProcessedCount > 0 ? "success" : "warning", res.Message);
-        }
-        else
-        {
-            SetTabStatus(ColorStatusText, "error", res.Message);
         }
     }
 
