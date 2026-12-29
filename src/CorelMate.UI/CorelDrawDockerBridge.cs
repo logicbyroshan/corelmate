@@ -127,6 +127,15 @@ internal sealed class ToolsExportResult
     public string Message { get; set; } = string.Empty;
 }
 
+internal sealed class ToolsImageScanSnapshot
+{
+    public bool CorelConnected { get; set; }
+    public bool HasActiveDocument { get; set; }
+    public string SummaryText { get; set; } = "0 images found";
+    public string StatusMessage { get; set; } = string.Empty;
+    public List<DockerImageItem> Images { get; } = new();
+}
+
 /// <summary>
 /// Safe late-bound COM bridge used by CorelDRAW right-side WPF Dockers.
 /// Never launches a new CorelDRW process if CorelDRAW is not currently running.
@@ -154,6 +163,7 @@ internal static class CorelDrawDockerBridge
     private const int CdrNormalAntiAliasing = 1;
     private const int PdfWholeDocument = 0;
     private const int PdfCurrentPage = 1;
+    private const int PdfPageRange = 3;
     private const int PdfBitmapCompressionNone = 0;
     private const int PdfBitmapCompressionJpeg = 2;
     private const int PdfColorRgb = 0;
@@ -2365,9 +2375,36 @@ internal static class CorelDrawDockerBridge
         }
     }
 
+    private static string ApplyPdfExportScope(
+        dynamic pdf,
+        ExportPageScope pageScope,
+        IReadOnlyList<int> targetPages,
+        int totalPages,
+        int activePageIndex)
+    {
+        if (pageScope == ExportPageScope.AllPages)
+        {
+            pdf.PublishRange = PdfWholeDocument;
+            return $"All {totalPages} page(s)";
+        }
+
+        if (pageScope == ExportPageScope.CurrentPage)
+        {
+            pdf.PublishRange = PdfCurrentPage;
+            pdf.PageRange = activePageIndex.ToString(CultureInfo.InvariantCulture);
+            return $"Page {activePageIndex}";
+        }
+
+        var formatted = PageRangeParser.FormatPageRange(targetPages);
+        pdf.PublishRange = PdfPageRange;
+        pdf.PageRange = formatted;
+        return $"Pages {formatted}";
+    }
+
     public static ToolsExportResult ExportPrintCmykPdf(
         string outputDirectory,
-        bool exportAllPages,
+        ExportPageScope pageScope,
+        string? pageRangeText,
         bool textAsCurves,
         int resolutionDpi = 600)
     {
@@ -2391,6 +2428,12 @@ internal static class CorelDrawDockerBridge
             dynamic? activePage = doc.ActivePage;
             var pageIndex = activePage != null ? Math.Max(1, ReadInt(() => (int)activePage.Index, 1)) : 1;
             var pageCount = Math.Max(1, ReadInt(() => (int)doc.Pages.Count, 1));
+            var targetPages = PageRangeParser.ResolveExportPages(pageScope, pageRangeText, pageCount, pageIndex, out var rangeErr);
+            if (targetPages.Count == 0)
+            {
+                result.Message = rangeErr;
+                return result;
+            }
 
             var outDir = string.IsNullOrWhiteSpace(outputDirectory)
                 ? ReadDefaultOutputDir(doc)
@@ -2404,11 +2447,7 @@ internal static class CorelDrawDockerBridge
 
             dynamic pdf = doc.PDFSettings;
             pdf.Reset();
-            pdf.PublishRange = exportAllPages ? PdfWholeDocument : PdfCurrentPage;
-            if (!exportAllPages)
-            {
-                pdf.PageRange = pageIndex.ToString(CultureInfo.InvariantCulture);
-            }
+            var scopeNote = ApplyPdfExportScope(pdf, pageScope, targetPages, pageCount, pageIndex);
             pdf.ColorMode = PdfColorCmyk;
             pdf.TextAsCurves = textAsCurves;
             pdf.BitmapCompression = PdfBitmapCompressionNone;
@@ -2430,7 +2469,6 @@ internal static class CorelDrawDockerBridge
             result.Success = true;
             result.PdfPath = pdfPath;
             result.FileName = pdfName;
-            var scopeNote = exportAllPages ? $"All {pageCount} page(s)" : $"Page {pageIndex}";
             var curveNote = textAsCurves ? "Curved" : "Fonts";
             result.Message = $"Saved {pdfName} ({scopeNote}, {curveNote}).";
             return result;
@@ -2445,7 +2483,8 @@ internal static class CorelDrawDockerBridge
 
     public static ToolsExportResult ExportPreviewCompressedPdf(
         string outputDirectory,
-        bool exportAllPages,
+        ExportPageScope pageScope,
+        string? pageRangeText,
         int resolutionDpi = 300,
         int jpegQuality = 75)
     {
@@ -2476,6 +2515,12 @@ internal static class CorelDrawDockerBridge
             dynamic? activePage = doc.ActivePage;
             var pageIndex = activePage != null ? Math.Max(1, ReadInt(() => (int)activePage.Index, 1)) : 1;
             var pageCount = Math.Max(1, ReadInt(() => (int)doc.Pages.Count, 1));
+            var targetPageNumbers = PageRangeParser.ResolveExportPages(pageScope, pageRangeText, pageCount, pageIndex, out var rangeErr);
+            if (targetPageNumbers.Count == 0)
+            {
+                result.Message = rangeErr;
+                return result;
+            }
 
             var outDir = string.IsNullOrWhiteSpace(outputDirectory)
                 ? ReadDefaultOutputDir(doc)
@@ -2489,22 +2534,15 @@ internal static class CorelDrawDockerBridge
             var safeQuality = Math.Max(30, Math.Min(95, jpegQuality));
 
             var targetPages = new List<dynamic>();
-            if (exportAllPages)
+            dynamic pages = doc.Pages;
+            foreach (var pIdx in targetPageNumbers)
             {
-                dynamic pages = doc.Pages;
-                for (var i = 1; i <= pageCount; i++)
+                try
                 {
-                    try
-                    {
-                        dynamic? p = pages.Item(i);
-                        if (p != null) targetPages.Add(p);
-                    }
-                    catch { }
+                    dynamic? p = pages.Item(pIdx);
+                    if (p != null) targetPages.Add(p);
                 }
-            }
-            else if (activePage != null)
-            {
-                targetPages.Add(activePage);
+                catch { }
             }
 
             doc.BeginCommandGroup("CorelMate: Temporary Preview PDF Rasterize");
@@ -2550,11 +2588,7 @@ internal static class CorelDrawDockerBridge
 
             dynamic pdf = doc.PDFSettings;
             pdf.Reset();
-            pdf.PublishRange = exportAllPages ? PdfWholeDocument : PdfCurrentPage;
-            if (!exportAllPages)
-            {
-                pdf.PageRange = pageIndex.ToString(CultureInfo.InvariantCulture);
-            }
+            var scopeNote = ApplyPdfExportScope(pdf, pageScope, targetPageNumbers, pageCount, pageIndex);
             pdf.ColorMode = PdfColorRgb;
             pdf.TextAsCurves = true;
             pdf.BitmapCompression = PdfBitmapCompressionJpeg;
@@ -2572,7 +2606,6 @@ internal static class CorelDrawDockerBridge
             result.Success = true;
             result.PdfPath = pdfPath;
             result.FileName = pdfName;
-            var scopeNote = exportAllPages ? $"All {pageCount} page(s)" : $"Page {pageIndex}";
             result.Message = $"Saved {pdfName} ({scopeNote}, {safeDpi} DPI image).";
             return result;
         }
@@ -3350,6 +3383,351 @@ internal static class CorelDrawDockerBridge
             }
 
             if (touched) processed++;
+        }
+    }
+
+    public static ToolsImageScanSnapshot ScanImagesForTools(ToolsScope scope)
+    {
+        var snapshot = new ToolsImageScanSnapshot();
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            snapshot.StatusMessage = "CorelDRAW not connected.";
+            return snapshot;
+        }
+
+        snapshot.CorelConnected = true;
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                snapshot.StatusMessage = "No open document.";
+                return snapshot;
+            }
+
+            snapshot.HasActiveDocument = true;
+            var fallbackCounter = 0;
+            WalkBitmapsInScope((object)app, (object)doc, scope, enterPowerClipEditMode: false, (pageIdx, shape) =>
+            {
+                fallbackCounter++;
+                var id = ReadInt(() => (int)shape.StaticID);
+                var rawName = ReadString(() => (string)(shape.Name ?? string.Empty));
+                var name = string.IsNullOrWhiteSpace(rawName) ? $"Image {fallbackCounter}" : rawName;
+                var resX = ReadInt(() => (int)shape.Bitmap.ResolutionX);
+                var resY = ReadInt(() => (int)shape.Bitmap.ResolutionY);
+                var mode = ReadInt(() => (int)shape.Bitmap.Mode, -1);
+                var pxW = ReadInt(() => (int)shape.Bitmap.SizeWidth);
+                var pxH = ReadInt(() => (int)shape.Bitmap.SizeHeight);
+
+                snapshot.Images.Add(new DockerImageItem
+                {
+                    PageIndex = pageIdx,
+                    StaticId = id,
+                    Name = name,
+                    ResolutionX = resX,
+                    ResolutionY = resY,
+                    ModeCode = mode,
+                    ModeLabel = ImageInspectionHelper.GetColorModeLabel(mode),
+                    PixelWidth = pxW,
+                    PixelHeight = pxH
+                });
+            });
+
+            snapshot.SummaryText = ImageInspectionHelper.BuildSummaryText(snapshot.Images);
+            snapshot.StatusMessage = snapshot.Images.Count > 0
+                ? $"Found {snapshot.Images.Count} image(s)."
+                : "No bitmap images in scope.";
+            return snapshot;
+        }
+        catch (Exception ex)
+        {
+            snapshot.StatusMessage = $"Image scan failed: {ex.Message}";
+            return snapshot;
+        }
+    }
+
+    public static ToolsOperationResult ConvertImagesDpiAndColor(
+        ToolsScope scope,
+        bool applyDpi,
+        int targetDpi,
+        ImageTargetColorMode targetColor)
+    {
+        var result = new ToolsOperationResult();
+        if (!applyDpi && targetColor == ImageTargetColorMode.Keep)
+        {
+            result.Message = "Select a target DPI or color mode.";
+            return result;
+        }
+
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            result.Message = "CorelDRAW is not running.";
+            return result;
+        }
+
+        dynamic? doc = null;
+        var commandGroupStarted = false;
+        var optimizationEnabled = false;
+        try
+        {
+            doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                result.Message = "No active CorelDRAW document.";
+                return result;
+            }
+
+            if (scope == ToolsScope.Selection)
+            {
+                dynamic? selRange = app.ActiveSelectionRange;
+                if (selRange == null || ReadInt(() => (int)selRange!.Count, 0) == 0)
+                {
+                    result.Message = "Select one or more images first.";
+                    return result;
+                }
+            }
+
+            var safeDpi = Math.Max(36, Math.Min(2400, targetDpi));
+            int? targetImgMode = targetColor switch
+            {
+                ImageTargetColorMode.Rgb => CdrImageRgb,
+                ImageTargetColorMode.Cmyk => CdrImageCmyk,
+                _ => null
+            };
+
+            var actionParts = new List<string>();
+            if (applyDpi) actionParts.Add($"{safeDpi} DPI");
+            if (targetColor == ImageTargetColorMode.Cmyk) actionParts.Add("CMYK");
+            else if (targetColor == ImageTargetColorMode.Rgb) actionParts.Add("RGB");
+            var label = string.Join(", ", actionParts);
+
+            doc.BeginCommandGroup($"CorelMate: Images -> {label}");
+            commandGroupStarted = true;
+            try { app.Optimization = true; optimizationEnabled = true; } catch { }
+
+            var found = 0;
+            var updated = 0;
+            var skipped = 0;
+
+            WalkBitmapsInScope((object)app, (object)doc, scope, enterPowerClipEditMode: true, (_, shape) =>
+            {
+                found++;
+                try
+                {
+                    try
+                    {
+                        if (ReadBool(() => (bool)shape.Locked)) shape.Locked = false;
+                    }
+                    catch { }
+
+                    var changed = false;
+                    if (applyDpi)
+                    {
+                        var curX = ReadInt(() => (int)shape.Bitmap.ResolutionX);
+                        var curY = ReadInt(() => (int)shape.Bitmap.ResolutionY);
+                        if (curX != safeDpi || curY != safeDpi)
+                        {
+                            shape.Bitmap.Resample(0, 0, true, (double)safeDpi, (double)safeDpi);
+                            changed = true;
+                        }
+                    }
+
+                    if (targetImgMode.HasValue)
+                    {
+                        var curMode = ReadInt(() => (int)shape.Bitmap.Mode, -1);
+                        if (curMode != targetImgMode.Value)
+                        {
+                            shape.Bitmap.ConvertTo(targetImgMode.Value);
+                            changed = true;
+                        }
+                    }
+
+                    if (changed) updated++;
+                }
+                catch
+                {
+                    skipped++;
+                }
+            });
+
+            result.Success = true;
+            result.ProcessedCount = updated;
+            result.SkippedCount = skipped;
+            result.Message = found == 0
+                ? "No bitmap images found in scope."
+                : updated > 0
+                    ? $"Updated {updated}/{found} image(s) ({label})."
+                    : $"All {found} image(s) already {label}.";
+            return result;
+        }
+        catch (Exception ex)
+        {
+            result.Success = false;
+            result.Message = $"Image conversion failed: {ex.Message}";
+            return result;
+        }
+        finally
+        {
+            if (optimizationEnabled)
+            {
+                try { app.Optimization = false; } catch { }
+            }
+            if (commandGroupStarted && doc is not null)
+            {
+                try { doc!.EndCommandGroup(); } catch { }
+            }
+            try { app.Refresh(); } catch { }
+        }
+    }
+
+    public static void FocusShapeByStaticId(int pageIndex, int staticId)
+    {
+        if (staticId <= 0) return;
+        var app = TryConnectRunningCorelDraw();
+        if (app == null) return;
+
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null) return;
+
+            dynamic? page = doc.ActivePage;
+            if (pageIndex >= 1)
+            {
+                try
+                {
+                    dynamic targetPage = doc.Pages.Item(pageIndex);
+                    targetPage.Activate();
+                    page = targetPage;
+                }
+                catch { }
+            }
+
+            if (page == null) return;
+            var shape = FindShapeByStaticIdRecursive(page.Shapes.All(), staticId, new HashSet<int>());
+            if (shape != null)
+            {
+                try { doc.ClearSelection(); } catch { }
+                shape.CreateSelection();
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private static void WalkBitmapsInScope(
+        object appObj,
+        object docObj,
+        ToolsScope scope,
+        bool enterPowerClipEditMode,
+        Action<int, dynamic> onBitmap)
+    {
+        dynamic app = appObj;
+        dynamic doc = docObj;
+        var visited = new HashSet<int>();
+        if (scope == ToolsScope.Selection)
+        {
+            dynamic? activePage = doc.ActivePage;
+            var activeIdx = activePage != null ? Math.Max(1, ReadInt(() => (int)activePage.Index, 1)) : 1;
+            WalkBitmapsInRangeRecursive(app.ActiveSelectionRange, activeIdx, enterPowerClipEditMode, onBitmap, visited);
+            return;
+        }
+
+        if (scope == ToolsScope.AllPages)
+        {
+            dynamic pages = doc.Pages;
+            var total = Math.Max(1, ReadInt(() => (int)pages.Count, 1));
+            for (var i = 1; i <= total; i++)
+            {
+                dynamic? page = null;
+                try { page = pages.Item(i); } catch { continue; }
+                if (page == null) continue;
+                WalkBitmapsInRangeRecursive(page.Shapes.All(), i, enterPowerClipEditMode, onBitmap, visited);
+            }
+            return;
+        }
+
+        dynamic? curPage = doc.ActivePage;
+        if (curPage == null) return;
+        var curIdx = Math.Max(1, ReadInt(() => (int)curPage.Index, 1));
+        WalkBitmapsInRangeRecursive(curPage.Shapes.All(), curIdx, enterPowerClipEditMode, onBitmap, visited);
+    }
+
+    private static void WalkBitmapsInRangeRecursive(
+        dynamic? range,
+        int pageIndex,
+        bool enterPowerClipEditMode,
+        Action<int, dynamic> onBitmap,
+        HashSet<int> visited)
+    {
+        if (range == null) return;
+        int count;
+        try { count = (int)range.Count; } catch { return; }
+
+        var shapes = new List<dynamic>(count);
+        for (var i = 1; i <= count; i++)
+        {
+            try
+            {
+                dynamic? sh = range.Item(i);
+                if (sh != null) shapes.Add(sh);
+            }
+            catch { }
+        }
+
+        foreach (dynamic shape in shapes)
+        {
+            var id = ReadInt(() => (int)shape.StaticID);
+            if (id != 0 && !visited.Add(id)) continue;
+
+            var type = ReadInt(() => (int)shape.Type);
+
+            try
+            {
+                dynamic? pc = shape.PowerClip;
+                if (pc != null)
+                {
+                    dynamic pcObj = pc;
+                    if (ReadInt(() => (int)pcObj.Shapes.Count, 0) > 0)
+                    {
+                        if (enterPowerClipEditMode)
+                        {
+                            pcObj.EnterEditMode();
+                            try
+                            {
+                                WalkBitmapsInRangeRecursive(pcObj.Shapes.All(), pageIndex, true, onBitmap, visited);
+                            }
+                            finally
+                            {
+                                try { pcObj.LeaveEditMode(); } catch { }
+                            }
+                        }
+                        else
+                        {
+                            WalkBitmapsInRangeRecursive(pcObj.Shapes.All(), pageIndex, false, onBitmap, visited);
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            if (type == CdrGroupShape)
+            {
+                try
+                {
+                    WalkBitmapsInRangeRecursive(shape.Shapes.All(), pageIndex, enterPowerClipEditMode, onBitmap, visited);
+                }
+                catch { }
+                continue;
+            }
+
+            if (type == CdrBitmapShape)
+            {
+                onBitmap(pageIndex, shape);
+            }
         }
     }
 

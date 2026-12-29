@@ -139,3 +139,6 @@ Updated 2026-09-16 during bootstrap.
 - `PRINT PDF` / `Preview PDF` (300 DPI Image) & Clean Drawer UI (Update 41):
   - Removed ID Card Template from `Tools` -> `Export` and added **`PRINT PDF`** (600 DPI CMYK) alongside **`Preview PDF`** (`ExportPreviewCompressedPdf`, flattening each page to a 300 DPI JPEG-compressed image inside PDF via undoable `ConvertToBitmapEx`).
   - Simplified and standardized `CorelDockerTheme.xaml` and all 3 Dockers (`ToolsDockerPanel`, `IdCardDockerPanel`, `HindiDockerPanel`) with concise labels, `30px` rounded primary buttons, and segmented tab bars.
+- `Images` Inspector/Converter Tab & `Export` Page Range (Update 42):
+  - Added `Tools` -> `Images` tab (`ScanImagesForTools`, `ConvertImagesDpiAndColor`, `FocusShapeByStaticId`, `ImageInspectionHelper`) to inspect all document/page/selection bitmaps (DPI + RGB/CMYK mode) and batch-resample DPI + convert color mode inside a single command group.
+  - Added `Range` option (`ExportPageScope.Range` via `PageRangeParser.ResolveExportPages`) to `Tools` -> `Export` for both `PRINT PDF` and `Preview PDF`.

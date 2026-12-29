@@ -15,13 +15,15 @@ public partial class ToolsDockerPanel : UserControl
         Curves,
         Export,
         Color,
-        Copy
+        Copy,
+        Images
     }
 
     private ToolsDocumentSnapshot? _snapshot;
     private ToolsTab _activeTab = ToolsTab.Curves;
     private string _activePageContextKey = string.Empty;
     private string _lastExportedFilePath = string.Empty;
+    private bool _suppressImageSelectionJump;
 
     public string Title => "Tools";
     public string Caption => "Tools";
@@ -63,6 +65,7 @@ public partial class ToolsDockerPanel : UserControl
                 "export" => ToolsTab.Export,
                 "color" => ToolsTab.Color,
                 "copy" => ToolsTab.Copy,
+                "images" => ToolsTab.Images,
                 "curves" => ToolsTab.Curves,
                 _ => _activeTab
             };
@@ -80,6 +83,7 @@ public partial class ToolsDockerPanel : UserControl
         ExportTabPanel.Visibility = tab == ToolsTab.Export ? Visibility.Visible : Visibility.Collapsed;
         ColorTabPanel.Visibility = tab == ToolsTab.Color ? Visibility.Visible : Visibility.Collapsed;
         CopyTabPanel.Visibility = tab == ToolsTab.Copy ? Visibility.Visible : Visibility.Collapsed;
+        ImagesTabPanel.Visibility = tab == ToolsTab.Images ? Visibility.Visible : Visibility.Collapsed;
 
         var active = (Style)FindResource("DockerTabActiveStyle");
         var inactive = (Style)FindResource("DockerTabInactiveStyle");
@@ -87,6 +91,7 @@ public partial class ToolsDockerPanel : UserControl
         ExportTabButton.Style = tab == ToolsTab.Export ? active : inactive;
         ColorTabButton.Style = tab == ToolsTab.Color ? active : inactive;
         CopyTabButton.Style = tab == ToolsTab.Copy ? active : inactive;
+        ImagesTabButton.Style = tab == ToolsTab.Images ? active : inactive;
     }
 
     private void TabButton_Click(object sender, RoutedEventArgs e)
@@ -102,6 +107,10 @@ public partial class ToolsDockerPanel : UserControl
         else if (ReferenceEquals(sender, CopyTabButton))
         {
             ApplyActiveTab(ToolsTab.Copy);
+        }
+        else if (ReferenceEquals(sender, ImagesTabButton))
+        {
+            ApplyActiveTab(ToolsTab.Images);
         }
         else
         {
@@ -145,6 +154,7 @@ public partial class ToolsDockerPanel : UserControl
             UpdateExportUi(snap);
             UpdateColorUi(snap);
             UpdateCopyUi(snap);
+            UpdateImagesUi(snap);
         }
         else
         {
@@ -161,6 +171,12 @@ public partial class ToolsDockerPanel : UserControl
             ColorScopeSelectionRadio.IsEnabled = false;
             if (ColorScopeSelectionRadio.IsChecked == true) ColorScopePageRadio.IsChecked = true;
 
+            ImagesScopeSelectionRadio.IsEnabled = false;
+            if (ImagesScopeSelectionRadio.IsChecked == true) ImagesScopeAllPagesRadio.IsChecked = true;
+            ImagesSummaryText.Text = "No active document";
+            ImagesSummaryText.Foreground = warnBrush;
+            ImagesListBox.ItemsSource = null;
+
             CopyBannerText.Text = "No active document";
             CopyBannerText.Foreground = warnBrush;
             CopyToPagesButton.Content = "Copy to Pages";
@@ -169,6 +185,7 @@ public partial class ToolsDockerPanel : UserControl
             SetTabStatus(ExportStatusText, "warning", snap.StatusMessage);
             SetTabStatus(ColorStatusText, "warning", snap.StatusMessage);
             SetTabStatus(CopyStatusText, "warning", snap.StatusMessage);
+            SetTabStatus(ImagesStatusText, "warning", snap.StatusMessage);
         }
 
         UpdateActionButtonsState();
@@ -207,9 +224,10 @@ public partial class ToolsDockerPanel : UserControl
     private void UpdateExportUi(ToolsDocumentSnapshot snap)
     {
         ExportCurrentPageRadio.Content = $"Page {snap.ActivePageIndex}";
-        ExportAllPagesRadio.Content = snap.PageCount > 1 ? $"All Pages ({snap.PageCount})" : "All Pages";
+        ExportAllPagesRadio.Content = snap.PageCount > 1 ? $"All ({snap.PageCount})" : "All";
         ExportAllPagesRadio.IsEnabled = snap.PageCount > 1;
-        if (snap.PageCount <= 1 && ExportAllPagesRadio.IsChecked == true)
+        ExportRangeRadio.IsEnabled = snap.PageCount > 1;
+        if (snap.PageCount <= 1 && (ExportAllPagesRadio.IsChecked == true || ExportRangeRadio.IsChecked == true))
         {
             ExportCurrentPageRadio.IsChecked = true;
         }
@@ -218,11 +236,19 @@ public partial class ToolsDockerPanel : UserControl
         SetTabStatus(ExportStatusText, "normal", "Ready.");
     }
 
+    private ExportPageScope GetSelectedExportScope()
+    {
+        if (ExportAllPagesRadio.IsChecked == true) return ExportPageScope.AllPages;
+        if (ExportRangeRadio.IsChecked == true) return ExportPageScope.Range;
+        return ExportPageScope.CurrentPage;
+    }
+
     private void UpdateExportButtonState()
     {
         if (!IsLoaded) return;
         var isPreview = ExportPreviewRadio.IsChecked == true;
         PrintTextAsCurvesCheckBox.Visibility = isPreview ? Visibility.Collapsed : Visibility.Visible;
+        ExportRangePanel.Visibility = ExportRangeRadio.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ExportRunButton.Content = isPreview ? "Export Preview PDF" : "Export PRINT PDF";
     }
 
@@ -265,6 +291,55 @@ public partial class ToolsDockerPanel : UserControl
         ColorUndoButton.IsEnabled = hasDoc;
         CopyToPagesButton.IsEnabled = hasDoc;
         CopyUndoButton.IsEnabled = hasDoc;
+        ImagesConvertButton.IsEnabled = hasDoc;
+        ImagesScanButton.IsEnabled = hasDoc;
+        ImagesUndoButton.IsEnabled = hasDoc;
+    }
+
+    private void UpdateImagesUi(ToolsDocumentSnapshot snap)
+    {
+        var hasSel = snap.SelectionCount > 0;
+        ImagesScopeSelectionRadio.IsEnabled = hasSel;
+        ImagesScopeSelectionRadio.Content = hasSel ? $"Selection ({snap.SelectionCount})" : "Selection";
+        ImagesScopePageRadio.Content = $"Page {snap.ActivePageIndex}";
+        ImagesScopeAllPagesRadio.Content = snap.PageCount > 1 ? $"All ({snap.PageCount})" : "All";
+
+        if (!hasSel && ImagesScopeSelectionRadio.IsChecked == true)
+        {
+            ImagesScopeAllPagesRadio.IsChecked = true;
+        }
+
+        if (_activeTab == ToolsTab.Images)
+        {
+            RefreshImagesScan();
+        }
+    }
+
+    private ToolsScope GetSelectedImagesScope()
+    {
+        if (ImagesScopeSelectionRadio.IsChecked == true) return ToolsScope.Selection;
+        if (ImagesScopePageRadio.IsChecked == true) return ToolsScope.CurrentPage;
+        return ToolsScope.AllPages;
+    }
+
+    private void RefreshImagesScan()
+    {
+        if (!IsLoaded) return;
+        var scan = CorelDrawDockerBridge.ScanImagesForTools(GetSelectedImagesScope());
+        _suppressImageSelectionJump = true;
+        try
+        {
+            ImagesSummaryText.Text = scan.SummaryText;
+            ImagesSummaryText.Foreground = scan.Images.Count > 0
+                ? (Brush)FindResource("CorelDockerTextPrimary")
+                : (Brush)FindResource("CorelDockerWarningFg");
+            ImagesListBox.ItemsSource = scan.Images;
+            SetTabStatus(ImagesStatusText, scan.Images.Count > 0 ? "normal" : "warning", scan.StatusMessage);
+        }
+        finally
+        {
+            _suppressImageSelectionJump = false;
+        }
     }
 
     private void UpdateCopyUi(ToolsDocumentSnapshot snap)
@@ -320,7 +395,28 @@ public partial class ToolsDockerPanel : UserControl
 
     private void ExportPresetRadio_Changed(object sender, RoutedEventArgs e) => UpdateExportButtonState();
 
+    private void ExportPageOption_Changed(object sender, RoutedEventArgs e) => UpdateExportButtonState();
+
+    private void ExportRangeTextBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateExportButtonState();
+
     private void ColorTargetRadio_Changed(object sender, RoutedEventArgs e) => UpdateColorButtonLabel();
+
+    private void ImagesScopeRadio_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_activeTab == ToolsTab.Images && _snapshot?.HasActiveDocument == true)
+        {
+            RefreshImagesScan();
+        }
+    }
+
+    private void ImagesListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressImageSelectionJump) return;
+        if (ImagesListBox.SelectedItem is DockerImageItem item)
+        {
+            CorelDrawDockerBridge.FocusShapeByStaticId(item.PageIndex, item.StaticId);
+        }
+    }
 
     private void CopyTargetOption_Changed(object sender, RoutedEventArgs e) => UpdateCopyTargetSummary(_snapshot);
 
@@ -370,12 +466,13 @@ public partial class ToolsDockerPanel : UserControl
     private void ExportRunButton_Click(object sender, RoutedEventArgs e)
     {
         var outDir = (OutputFolderTextBox.Text ?? string.Empty).Trim();
-        var exportAllPages = ExportAllPagesRadio.IsChecked == true;
+        var scope = GetSelectedExportScope();
+        var rangeText = ExportRangeTextBox.Text;
 
         if (ExportPreviewRadio.IsChecked == true)
         {
             SetTabStatus(ExportStatusText, "normal", "Exporting 300 DPI Preview PDF...");
-            var prevRes = CorelDrawDockerBridge.ExportPreviewCompressedPdf(outDir, exportAllPages, 300, 75);
+            var prevRes = CorelDrawDockerBridge.ExportPreviewCompressedPdf(outDir, scope, rangeText, 300, 75);
             if (prevRes.Success)
             {
                 _lastExportedFilePath = prevRes.PdfPath;
@@ -389,7 +486,7 @@ public partial class ToolsDockerPanel : UserControl
         }
 
         var textAsCurves = PrintTextAsCurvesCheckBox.IsChecked == true;
-        var printRes = CorelDrawDockerBridge.ExportPrintCmykPdf(outDir, exportAllPages, textAsCurves, 600);
+        var printRes = CorelDrawDockerBridge.ExportPrintCmykPdf(outDir, scope, rangeText, textAsCurves, 600);
         if (printRes.Success)
         {
             _lastExportedFilePath = printRes.PdfPath;
@@ -495,6 +592,46 @@ public partial class ToolsDockerPanel : UserControl
         }
     }
 
+    private void ImagesScanButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshDocumentState(preserveCustomFolder: true);
+        if (_snapshot?.HasActiveDocument == true)
+        {
+            RefreshImagesScan();
+        }
+    }
+
+    private void ImagesConvertButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (!ImageInspectionHelper.TryParseTargetDpi(ImageDpiComboBox.Text, out var dpi, out var keepDpi))
+        {
+            SetTabStatus(ImagesStatusText, "warning", "Enter DPI (36-2400) or Keep.");
+            return;
+        }
+
+        var targetColor = ImageColorRgbRadio.IsChecked == true
+            ? ImageTargetColorMode.Rgb
+            : ImageColorKeepRadio.IsChecked == true
+                ? ImageTargetColorMode.Keep
+                : ImageTargetColorMode.Cmyk;
+
+        var res = CorelDrawDockerBridge.ConvertImagesDpiAndColor(
+            GetSelectedImagesScope(),
+            applyDpi: !keepDpi,
+            targetDpi: dpi,
+            targetColor: targetColor);
+
+        if (res.Success)
+        {
+            RefreshImagesScan();
+            SetTabStatus(ImagesStatusText, res.ProcessedCount > 0 ? "success" : "warning", res.Message);
+        }
+        else
+        {
+            SetTabStatus(ImagesStatusText, "error", res.Message);
+        }
+    }
+
     private void UndoButton_Click(object sender, RoutedEventArgs e)
     {
         var targetStatus = _activeTab switch
@@ -502,6 +639,7 @@ public partial class ToolsDockerPanel : UserControl
             ToolsTab.Export => ExportStatusText,
             ToolsTab.Color => ColorStatusText,
             ToolsTab.Copy => CopyStatusText,
+            ToolsTab.Images => ImagesStatusText,
             _ => CurvesStatusText
         };
 

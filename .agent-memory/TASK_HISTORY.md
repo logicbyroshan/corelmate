@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-29: `Images` Inspector/Converter Tab & `Export` Page Range
+
+Task: Add a `Tools` feature to scan whole document / current page / selection bitmaps (showing DPI & RGB/CMYK mode) and batch-convert their DPI and color mode, plus add custom page `Range` alongside `Current Page` and `All Pages` in `Export`.
+
+Files/areas affected: Created `src/CorelMate.Core/ImageInspectionHelper.cs`; updated `src/CorelMate.Core/PageRangeParser.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/Themes/CorelDockerTheme.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `README.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Added `ImageInspectionHelper` (`CorelMate.Core`) and `ScanImagesForTools` / `ConvertImagesDpiAndColor` / `FocusShapeByStaticId` (`CorelDrawDockerBridge`) to recursively inspect bitmaps (including Groups & PowerClips) and batch `Resample(0, 0, true, dpi, dpi)` + `ConvertTo(cdrImageType)` in an atomic command group.
+2. Added the 5th **`Images`** tab to `ToolsDockerPanel` with scope selector (`All Pages`, `Page`, `Selection`), click-to-focus scanned image list, editable DPI selector (`300`, `600`, `150`, `72`, custom, `Keep`), and color mode selector (`CMYK`, `RGB`, `Keep`).
+3. Added `ExportPageScope` and `ResolveExportPages` / `FormatPageRange` to `PageRangeParser`, wired `Range` radio + textbox into `Export` for both `PRINT PDF` and `Preview PDF`, and added unit tests `#25` and `#26` in `CorelMate.Tests`.
+
 ## 2026-12-29: `PRINT PDF` / 300 DPI `Preview PDF` & Clean Drawer UI
 
 Task: Remove ID Card Template from `Tools` -> `Export`, add `PRINT PDF` and compressed 300 DPI image-flattened `Preview PDF`, and simplify/polish all 3 Docker drawers with concise text and cleaner buttons.

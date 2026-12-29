@@ -16,6 +16,14 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 42) - `Images` Inspector/Converter Tab & `Export` Page Range
+
+- **`Images` Tab (`ToolsDockerPanel`, `CorelDrawDockerBridge`, `ImageInspectionHelper`)**:
+  - Added 5th segmented tab **`Images`** inside `Tools` Docker to scan bitmaps across `All Pages`, `Page`, or `Selection` (including Groups & PowerClips), displaying each image's page, name, current DPI, and color mode (`RGB`, `CMYK`, `Gray`, `B&W`, etc.).
+  - Selecting an image in the list navigates/selects it in CorelDRAW; clicking **`Convert Images`** batch-resamples to target DPI (`300`, `600`, `150`, `72`, custom DPI, or `Keep`) and converts color mode (`CMYK`, `RGB`, or `Keep`) in one undoable command group.
+- **`Export` Page Range (`ToolsDockerPanel`, `PageRangeParser`, `CorelDrawDockerBridge`)**:
+  - Added **`Range`** alongside `Current Page` and `All Pages` on **`Export`** (`PRINT PDF` and `Preview PDF`), supporting comma/hyphen ranges like `1-3, 5` validated via `PageRangeParser.ResolveExportPages`.
+
 ## CorelMate 1.18.1 (Update 41) - `PRINT PDF` / `Preview PDF` (300 DPI Image) & Clean Drawer UI
 
 - **`Export` Tab Simplified (`ToolsDockerPanel`, `CorelDrawDockerBridge`)**:
