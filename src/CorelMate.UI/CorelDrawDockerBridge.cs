@@ -48,6 +48,7 @@ internal sealed class IdCardDocumentSnapshot
     public bool CorelConnected { get; set; }
     public bool HasActiveDocument { get; set; }
     public string DocumentName { get; set; } = string.Empty;
+    public string DocumentFullPath { get; set; } = string.Empty;
     public string BaseName { get; set; } = "Untitled_IDCard";
     public string DefaultOutputDir { get; set; } = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     public int ActivePageIndex { get; set; } = 1;
@@ -433,6 +434,7 @@ internal static class CorelDrawDockerBridge
 
             snapshot.HasActiveDocument = true;
             snapshot.DocumentName = ReadDocumentName(doc);
+            snapshot.DocumentFullPath = ReadString(() => (string)(doc.FullFileName ?? string.Empty));
             snapshot.BaseName = ReadDocumentBaseName(doc, "Untitled_IDCard");
             snapshot.DefaultOutputDir = ReadDefaultOutputDir(doc);
             snapshot.PageCount = Math.Max(1, ReadInt(() => (int)doc.Pages.Count, 1));
@@ -846,7 +848,7 @@ internal static class CorelDrawDockerBridge
                     var itemLineH = isMultiLinePartial ? Math.Max(2.5, hMm / totalLines) : hMm;
                     var itemY = isMultiLinePartial ? yMm + inlineLineIdx * itemLineH : yMm;
 
-                    list.Add(new IdCardFieldPlanItem
+                    var item = new IdCardFieldPlanItem
                     {
                         PageIndex = pageIndex,
                         ShapeStaticId = id,
@@ -880,7 +882,9 @@ internal static class CorelDrawDockerBridge
                         OutlineColorHex = outlineColorHex,
                         OutlineBehindFill = outlineBehindFill,
                         OutlineScaleWithObject = outlineScaleWithObject
-                    });
+                    };
+                    PopulateMixedSegmentFonts(shape, text, item);
+                    list.Add(item);
                 }
                 else
                 {
@@ -1638,7 +1642,13 @@ internal static class CorelDrawDockerBridge
             try
             {
                 try { if ((bool)shape.Locked) shape.Locked = false; } catch { }
-                var storyAlign = ReadInt(() => (int)shape.Text.Story.Alignment, 0);
+                var storyText = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty))
+                    .Replace('\u000b', '\r').Replace('\u0003', '\r');
+                foreach (var f in kvp.Value)
+                {
+                    PopulateMixedSegmentFonts(shape, storyText, f);
+                }
+
                 var shapeLeftX = ReadDouble(() => (double)shape.LeftX);
                 var shapeRightX = ReadDouble(() => (double)shape.RightX);
                 var shapeCenterX = ReadDouble(() => (double)shape.CenterX);
@@ -1646,21 +1656,17 @@ internal static class CorelDrawDockerBridge
                 dup = shape.Duplicate();
                 if (dup == null) continue;
                 dynamic nonNullDup = dup;
-                nonNullDup.Text.Story.Text = "M";
+                // Using Arial "H" isolates true baseline Y=0 without legacy/Devanagari glyph overhangs.
+                nonNullDup.Text.Story.Font = "Arial";
+                nonNullDup.Text.Story.Text = "H";
                 var line1BottomY = ReadDouble(() => (double)nonNullDup.BottomY);
                 var line1BaseMm = ToMillimeters(doc, pageTopY - line1BottomY);
-
-                double? measuredCenterAnchorMm = null;
-                if (storyAlign == 3)
-                {
-                    measuredCenterAnchorMm = ToMillimeters(doc, ReadDouble(() => (double)nonNullDup.CenterX) - pageLeftX);
-                }
 
                 var needsLineStep = kvp.Value.Exists(f => f.InlineLineStart > 0);
                 var lineStepMm = 0.0;
                 if (needsLineStep)
                 {
-                    nonNullDup.Text.Story.Text = "M\rM";
+                    nonNullDup.Text.Story.Text = "H\rH";
                     var line2BottomY = ReadDouble(() => (double)nonNullDup.BottomY);
                     var step = ToMillimeters(doc, line1BottomY - line2BottomY);
                     if (step > 0.4) lineStepMm = step;
@@ -1672,21 +1678,18 @@ internal static class CorelDrawDockerBridge
                 foreach (var f in kvp.Value)
                 {
                     f.BaselineYMm = line1BaseMm + (needsLineStep ? f.InlineLineStart * lineStepMm : 0.0);
-                    if (storyAlign == 3 && measuredCenterAnchorMm.HasValue)
+                    var alignNorm = (f.Alignment ?? "left").Trim().ToLowerInvariant();
+                    if (alignNorm == "center" && pageWidthMm > 10.0)
                     {
-                        f.AnchorXMm = measuredCenterAnchorMm.Value;
+                        f.AnchorXMm = ToMillimeters(doc, shapeCenterX - pageLeftX);
                     }
-                    else if (storyAlign == 2)
+                    else if (alignNorm == "right")
                     {
                         f.AnchorXMm = ToMillimeters(doc, shapeRightX - pageLeftX);
                     }
-                    else if (storyAlign == 1)
+                    else
                     {
                         f.AnchorXMm = ToMillimeters(doc, shapeLeftX - pageLeftX);
-                    }
-                    else if (string.Equals(f.Alignment, "center", StringComparison.OrdinalIgnoreCase) && pageWidthMm > 10.0)
-                    {
-                        f.AnchorXMm = ToMillimeters(doc, shapeCenterX - pageLeftX);
                     }
                 }
             }
@@ -2039,7 +2042,13 @@ internal static class CorelDrawDockerBridge
         sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 0.0);
         if (sizePt <= 0.1 || sizePt > 1000.0)
         {
-            sizePt = ReadDouble(() => (double)shape.Text.Story.Runs.Item(1).Size, 10.0);
+            sizePt = ReadDouble(() => (double)shape.Text.Story.Runs.Item(1).Size, 0.0);
+        }
+        if (sizePt <= 0.1 || sizePt > 1000.0)
+        {
+            ReadCharacterRangeFontAndSize((object)shape, 1, Math.Max(1, text.Length), out string chFont, out double chSize);
+            if (string.IsNullOrWhiteSpace(font) && !string.IsNullOrWhiteSpace(chFont)) font = chFont;
+            if (chSize > 0.1 && chSize <= 1000.0) sizePt = chSize;
         }
         if (sizePt <= 0.1 || sizePt > 1000.0) sizePt = 10.0;
 
@@ -2101,9 +2110,14 @@ internal static class CorelDrawDockerBridge
         }
     }
 
-    private static string ResolveMixedRunFont(dynamic shape, string fullText)
+    private static string ResolveMixedRunFont(object shapeObj, string fullText)
     {
+        dynamic shape = shapeObj;
         var fallback = ReadString(() => (string)(shape.Text.Story.Runs.Item(1).Font ?? string.Empty));
+        if (string.IsNullOrWhiteSpace(fallback))
+        {
+            ReadCharacterRangeFontAndSize(shapeObj, 1, Math.Max(1, fullText.Length), out fallback, out _);
+        }
         try
         {
             var runCount = ReadInt(() => (int)shape.Text.Story.Runs.Count, 0);
@@ -2143,6 +2157,132 @@ internal static class CorelDrawDockerBridge
         }
 
         return fallback;
+    }
+
+    private static void ReadCharacterRangeFontAndSize(
+        object shapeObj,
+        int start1Based,
+        int end1Based,
+        out string font,
+        out double sizePt)
+    {
+        font = string.Empty;
+        sizePt = 0.0;
+        try
+        {
+            dynamic shape = shapeObj;
+            dynamic chars = shape.Text.Story.Characters;
+            var total = ReadInt(() => (int)chars.Count, 0);
+            if (total <= 0) return;
+
+            var sIdx = Math.Max(1, start1Based);
+            var eIdx = Math.Min(total, Math.Max(sIdx, end1Based));
+            var fallbackFont = string.Empty;
+            var fallbackSize = 0.0;
+
+            for (var i = sIdx; i <= eIdx; i++)
+            {
+                dynamic? ch = null;
+                try { ch = chars.Item(i); } catch { continue; }
+                if (ch == null) continue;
+
+                var cText = ReadString(() => (string)(ch.Text ?? string.Empty));
+                var cFont = ReadString(() => (string)(ch.Font ?? string.Empty));
+                var cSize = ReadDouble(() => (double)ch.Size, 0.0);
+
+                if (string.IsNullOrWhiteSpace(fallbackFont) && !string.IsNullOrWhiteSpace(cFont)) fallbackFont = cFont;
+                if (fallbackSize <= 0.1 && cSize > 0.1 && cSize <= 1000.0) fallbackSize = cSize;
+
+                if (!string.IsNullOrWhiteSpace(cText) && !string.IsNullOrWhiteSpace(cFont))
+                {
+                    font = cFont;
+                    sizePt = cSize > 0.1 && cSize <= 1000.0 ? cSize : fallbackSize;
+                    return;
+                }
+            }
+
+            font = fallbackFont;
+            sizePt = fallbackSize;
+        }
+        catch
+        {
+        }
+    }
+
+    private static void PopulateMixedSegmentFonts(object shapeObj, string storyText, IdCardFieldPlanItem item)
+    {
+        if (item == null || item.Role != IdCardItemRole.DynamicValue) return;
+        if (string.IsNullOrEmpty(storyText)) return;
+        if (string.IsNullOrEmpty(item.PrefixText) && string.IsNullOrEmpty(item.SuffixText)) return;
+
+        try
+        {
+            dynamic shape = shapeObj;
+            // Only scan Characters when Story has mixed formatting (Font empty or Size invalid) or has Prefix/Suffix
+            var storyFont = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
+            var storySize = ReadDouble(() => (double)shape.Text.Story.Size, 0.0);
+            if (!string.IsNullOrWhiteSpace(storyFont) && storySize > 0.1 && storySize <= 1000.0)
+            {
+                return;
+            }
+
+            var lineOffset0 = 0;
+            if (item.InlineLineStart > 0)
+            {
+                var lineIdx = 0;
+                for (var p = 0; p < storyText.Length && lineIdx < item.InlineLineStart; p++)
+                {
+                    if (storyText[p] == '\r' || storyText[p] == '\n')
+                    {
+                        lineIdx++;
+                    }
+                    lineOffset0 = p + 1;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(item.PrefixText))
+            {
+                var pStart = storyText.IndexOf(item.PrefixText, lineOffset0, StringComparison.Ordinal);
+                if (pStart >= 0)
+                {
+                    ReadCharacterRangeFontAndSize(shapeObj, pStart + 1, pStart + item.PrefixText.Length, out string pf, out double ps);
+                    if (!string.IsNullOrWhiteSpace(pf)) item.PrefixFont = pf;
+                    if (ps > 0.1 && ps <= 1000.0) item.PrefixSizePt = ps;
+                    lineOffset0 = pStart + item.PrefixText.Length;
+                }
+            }
+
+            var val = (item.SampleValue ?? string.Empty).Trim();
+            if (!string.IsNullOrEmpty(val))
+            {
+                var vStart = storyText.IndexOf(val, lineOffset0, StringComparison.Ordinal);
+                if (vStart >= 0)
+                {
+                    ReadCharacterRangeFontAndSize(shapeObj, vStart + 1, vStart + val.Length, out string vf, out double vs);
+                    if (!string.IsNullOrWhiteSpace(vf)) item.Font = vf;
+                    if (vs > 0.1 && vs <= 1000.0) item.SizePt = vs;
+                    lineOffset0 = vStart + val.Length;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(item.SuffixText))
+            {
+                var sStart = storyText.IndexOf(item.SuffixText, lineOffset0, StringComparison.Ordinal);
+                if (sStart < 0 && !string.IsNullOrWhiteSpace(item.SuffixText))
+                {
+                    sStart = storyText.IndexOf(item.SuffixText.Trim(), lineOffset0, StringComparison.Ordinal);
+                }
+                if (sStart >= 0)
+                {
+                    ReadCharacterRangeFontAndSize(shapeObj, sStart + 1, sStart + item.SuffixText.Length, out string sf, out double ss);
+                    if (!string.IsNullOrWhiteSpace(sf)) item.SuffixFont = sf;
+                    if (ss > 0.1 && ss <= 1000.0) item.SuffixSizePt = ss;
+                }
+            }
+        }
+        catch
+        {
+        }
     }
 
     private static string ReadTextColorHex(dynamic shape)

@@ -329,6 +329,8 @@ internal static class CorelMeetClient
         AutoDetector? detector = null;
         foreach (var field in plan.DynamicFields)
         {
+            // When mixed font/size spans exist (e.g. '29' in Baskerville + ' वर्ष' in Abbasi),
+            // inspect Value font specifically so ASCII numeric fields aren't treated as legacy Hindi!
             if (string.IsNullOrWhiteSpace(field.Font)) continue;
             var profile = registry.FindByFontName(field.Font);
             if (profile != null)
@@ -421,15 +423,10 @@ internal static class CorelMeetClient
                 var cell = copy[idx];
                 if (string.IsNullOrEmpty(cell) || !ContainsDevanagariUnicode(cell)) continue;
 
-                var conv = engine.Convert(new ConversionRequest
+                var converted = ConvertMixedUnicodeToLegacy(engine, cell, kv.Value);
+                if (!string.IsNullOrEmpty(converted) && !string.Equals(converted, cell, StringComparison.Ordinal))
                 {
-                    InputText = cell,
-                    SourceProfileId = UnicodeDevanagariProfile.ProfileId,
-                    DestinationProfileId = kv.Value
-                });
-                if (conv.Success && !string.IsNullOrEmpty(conv.OutputText))
-                {
-                    copy[idx] = conv.OutputText;
+                    copy[idx] = converted;
                     convertedAny = true;
                 }
             }
@@ -439,6 +436,81 @@ internal static class CorelMeetClient
         return convertedAny
             ? (true, inspected.Headers, outRows)
             : (false, new List<string>(), new List<List<string>>());
+    }
+
+    /// <summary>
+    /// Converts Devanagari spans inside a mixed Hindi + English cell to legacy encoding
+    /// while leaving English words, numbers, and Latin punctuation (e.g. "Dr.", "A-101") intact.
+    /// </summary>
+    public static string ConvertMixedUnicodeToLegacy(ConversionEngine engine, string cellText, string destProfileId)
+    {
+        if (string.IsNullOrEmpty(cellText) || !ContainsDevanagariUnicode(cellText)) return cellText;
+
+        var hasAsciiWord = false;
+        for (var i = 0; i < cellText.Length; i++)
+        {
+            var c = cellText[i];
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))
+            {
+                hasAsciiWord = true;
+                break;
+            }
+        }
+
+        if (!hasAsciiWord)
+        {
+            var whole = engine.Convert(new ConversionRequest
+            {
+                InputText = cellText,
+                SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+                DestinationProfileId = destProfileId
+            });
+            return whole.Success && !string.IsNullOrEmpty(whole.OutputText) ? whole.OutputText : cellText;
+        }
+
+        var sb = new StringBuilder(cellText.Length + 16);
+        var idx = 0;
+        while (idx < cellText.Length)
+        {
+            var c = cellText[idx];
+            var isDev = c >= '\u0900' && c <= '\u097F';
+            if (isDev)
+            {
+                var start = idx;
+                while (idx < cellText.Length)
+                {
+                    var ch = cellText[idx];
+                    if ((ch >= '\u0900' && ch <= '\u097F') || ch == '\u200D' || ch == '\u200C' || ch == ' ')
+                    {
+                        idx++;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+                // Keep trailing space unconsumed unless part of multi-word Hindi phrase
+                var segment = cellText.Substring(start, idx - start);
+                var trailSpaces = 0;
+                while (trailSpaces < segment.Length && segment[segment.Length - 1 - trailSpaces] == ' ') trailSpaces++;
+                var core = segment.Substring(0, segment.Length - trailSpaces);
+                var conv = engine.Convert(new ConversionRequest
+                {
+                    InputText = core,
+                    SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+                    DestinationProfileId = destProfileId
+                });
+                sb.Append(conv.Success && !string.IsNullOrEmpty(conv.OutputText) ? conv.OutputText : core);
+                if (trailSpaces > 0) sb.Append(' ', trailSpaces);
+            }
+            else
+            {
+                sb.Append(c);
+                idx++;
+            }
+        }
+
+        return sb.ToString();
     }
 
     private static bool ContainsDevanagariUnicode(string text)

@@ -16,6 +16,17 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 46) - Exact Anchor X, Zero Font Override, Mixed Font Spans & Saved Design Configs
+
+- **Strict Field Font Preservation (`CorelMeet/engine.rs`, `CorelMeetClient.cs`)**:
+  - Removed automatic substitution of user-assigned template fonts to `Nirmala UI` inside `CorelMeet`, so unticking **`Auto Hindi font`** (or using custom/mixed fonts) always keeps the exact font set on every template field.
+  - Updated `ConvertMixedUnicodeToLegacy` in `CorelMeetClient` so converting mixed Hindi + English CSV/XLSX cells to legacy Hindi fonts translates only Devanagari runs while leaving English words, numbers, and punctuation (`Dr.`, `A-101`) intact.
+- **Zero-Drift Text Anchor & Mixed Prefix/Suffix Font Spans (`CorelDrawDockerBridge`, `IdCardTemplateAnalyzer`, `CorelMeet`)**:
+  - Measured `BaselineYMm` using Arial `"H"` (`0.000 mm` exact baseline across all Latin/Hindi/legacy/mixed-size fonts) and pinned `AnchorXMm` strictly from each field's target alignment (`Center` -> `shape.CenterX`, `Right` -> `shape.RightX`, `Left` -> `shape.LeftX`).
+  - Added per-character font/size inspection (`ReadCharacterRangeFontAndSize`, `PopulateMixedSegmentFonts`) for mixed shapes (e.g. `29` in `Baskerville Old Face 12pt` + ` वर्ष` in `Abbasi Yamini 15pt`), exporting `prefixFont`/`prefixSizePt`/`suffixFont`/`suffixSizePt` and writing matching `TextSpan`s in `CorelMeet`.
+- **Per-Design Saved Configs (`TemplateDesignConfigStore`, `IdCardDockerPanel`)**:
+  - Automatically saves and restores each design/page's fields (`@Tag`, `Prefix`, `Suffix`, `Align`, removals/additions), Excel/CSV file, column mappings, Photos folder, and Merge options under `%LOCALAPPDATA%\CorelMate\design-configs\` across switches, refreshes, and CorelDRAW restarts while picking up updated live shape positions.
+
 ## CorelMate 1.18.1 (Update 45) - Native Curved Background, Intact Shadows & Centered Text Alignment
 
 - **Intact Shadows & Curved Static Background (`CorelDrawDockerBridge`, `CorelMeet`)**:
