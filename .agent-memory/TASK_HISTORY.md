@@ -9,7 +9,7 @@ Files/areas affected: Updated `../CorelMeet/crates/print-merge/src/template.rs`,
 What changed:
 1. Added `emptyBackground`, `textAlignOverride`, and `prefixText` in `CorelMeet` (`template.rs`, `engine.rs`).
 2. Converted remaining static template text to curves inside `PrepareTemplateForCorelMeet` before `SaveAsCopy`, and pasted native CorelDRAW background shapes (`DropShadow` + curved static artwork) onto every merged page's `Background` layer below `Merged Fields` inside `OpenMergedDocumentSafely`.
-3. Added horizontal center inference for `cdrNoAlignment` text in `ReadTextShapeProperties`, centered `@Tag` insertion, single-line `prefixText` handling, and `MergeTextAlignComboBox` in `Template -> Merge`.
+3. Added horizontal center inference for `cdrNoAlignment` text in `ReadTextShapeProperties`, centered `@Tag` insertion, single-line `prefixText` handling, `MergeTextAlignComboBox` in `Template -> Merge`, and connected left-prefix preservation (`SplitManualSelectionInlinePrefix` + `Text.Selection` + `CloneItem`/`ApplyManualOverrides` fixes) when selecting partial values like `अहमदाबाद` inside `नगर : अहमदाबाद`.
 
 ## 2026-12-29: Rename `IDCard` -> `Template`, Font Preservation & Auto Background `CorelMeet`
 

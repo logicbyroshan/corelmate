@@ -523,25 +523,32 @@ internal static class CorelDrawDockerBridge
             var pageTopY = ReadDouble(() => (double)page.TopY);
 
             dynamic? selRange = app.ActiveSelectionRange;
-            if (selRange == null)
-            {
-                statusMessage = "Select text or a photo shape on your CorelDRAW design first, then click + Add Field.";
-                return list;
-            }
-
-            dynamic nonNullSelRange = selRange;
-            var selCount = ReadInt(() => (int)nonNullSelRange.Count);
+            var selCount = selRange != null ? ReadInt(() => (int)selRange.Count) : 0;
+            var fallbackShapes = new List<dynamic>();
             if (selCount == 0)
             {
-                statusMessage = "Select text or a photo shape on your CorelDRAW design first, then click + Add Field.";
-                return list;
+                // When editing inside CorelDRAW's Text Tool, ActiveSelectionRange may be empty while ActiveShape holds the text box.
+                try
+                {
+                    dynamic? activeSh = app.ActiveShape;
+                    if (activeSh != null) fallbackShapes.Add(activeSh);
+                }
+                catch { }
+
+                if (fallbackShapes.Count == 0)
+                {
+                    statusMessage = "Select text or a photo shape on your CorelDRAW design first, then click + Add Field.";
+                    return list;
+                }
             }
 
+            dynamic? nonNullSelRange = selRange;
+            var totalSelected = selCount > 0 ? selCount : fallbackShapes.Count;
             var seen = new HashSet<int>();
-            for (var i = 1; i <= selCount; i++)
+            for (var i = 1; i <= totalSelected; i++)
             {
                 dynamic? shape = null;
-                try { shape = nonNullSelRange.Item(i); } catch { continue; }
+                try { shape = selCount > 0 ? nonNullSelRange!.Item(i) : fallbackShapes[i - 1]; } catch { continue; }
                 if (shape == null) continue;
 
                 var id = ReadInt(() => (int)shape.StaticID);
@@ -570,11 +577,84 @@ internal static class CorelDrawDockerBridge
                         out string alignment,
                         out string colorHex);
 
-                    var inferredTag = IdCardTemplateAnalyzer.InferTagForManualSelection(
-                        name,
+                    int? partialStart = null;
+                    int? partialLen = null;
+                    try
+                    {
+                        var st = ReadInt(() => (int)shape.Text.Selection.Start, -1);
+                        var en = ReadInt(() => (int)shape.Text.Selection.End, -1);
+                        var selTxt = ReadString(() => (string)(shape.Text.Selection.Text ?? string.Empty));
+                        if (st >= 0 && en > st && !string.IsNullOrWhiteSpace(selTxt))
+                        {
+                            partialStart = st;
+                            partialLen = en - st;
+                        }
+                    }
+                    catch
+                    {
+                    }
+
+                    var isInlinePrefixSplit = IdCardTemplateAnalyzer.SplitManualSelectionInlinePrefix(
                         text,
-                        out var key,
-                        out var valType);
+                        partialStart,
+                        partialLen,
+                        out var prefixText,
+                        out var labelPart,
+                        out var valuePart,
+                        out var inlineLineIdx,
+                        out var totalLines);
+
+                    string key;
+                    string valType;
+                    string inferredTag;
+                    if (isInlinePrefixSplit)
+                    {
+                        if (valuePart.StartsWith("@", StringComparison.Ordinal) ||
+                            valuePart.StartsWith("#", StringComparison.Ordinal))
+                        {
+                            inferredTag = IdCardTemplateAnalyzer.InferTagForManualSelection(
+                                labelPart,
+                                valuePart,
+                                out key,
+                                out valType);
+                        }
+                        else if (!string.IsNullOrWhiteSpace(labelPart))
+                        {
+                            inferredTag = IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel(
+                                labelPart,
+                                out key,
+                                out valType);
+                        }
+                        else
+                        {
+                            inferredTag = IdCardTemplateAnalyzer.InferTagForManualSelection(
+                                name,
+                                valuePart,
+                                out key,
+                                out valType);
+                        }
+                    }
+                    else
+                    {
+                        inferredTag = IdCardTemplateAnalyzer.InferTagForManualSelection(
+                            name,
+                            text,
+                            out key,
+                            out valType);
+                    }
+
+                    var isMultiLinePartial = isInlinePrefixSplit && totalLines > 1;
+                    var itemLineH = isMultiLinePartial ? Math.Max(2.5, hMm / totalLines) : hMm;
+                    var itemY = isMultiLinePartial ? yMm + inlineLineIdx * itemLineH : yMm;
+                    var itemX = xMm;
+                    var itemW = wMm;
+                    if (isMultiLinePartial && !string.IsNullOrEmpty(prefixText))
+                    {
+                        var totalChars = Math.Max(8.0, prefixText.Length + valuePart.Length);
+                        var frac = Math.Min(0.65, Math.Max(0.22, prefixText.Length / totalChars));
+                        itemX = xMm + wMm * frac;
+                        itemW = Math.Max(8.0, wMm - wMm * frac);
+                    }
 
                     list.Add(new IdCardFieldPlanItem
                     {
@@ -584,15 +664,21 @@ internal static class CorelDrawDockerBridge
                         Role = IdCardItemRole.DynamicValue,
                         Key = key,
                         Placeholder = inferredTag,
-                        Label = string.IsNullOrWhiteSpace(name) ? $"Added #{id}" : name,
+                        Label = isInlinePrefixSplit && !string.IsNullOrWhiteSpace(labelPart)
+                            ? labelPart
+                            : (string.IsNullOrWhiteSpace(name) ? $"Added #{id}" : name),
                         ValueType = valType,
-                        PairingMode = "manual_selection",
+                        PairingMode = isInlinePrefixSplit ? "inline_key_value" : "manual_selection",
                         OriginalText = text,
-                        SampleValue = text.Trim(),
-                        XMm = xMm,
-                        YMm = yMm,
-                        WidthMm = wMm,
-                        HeightMm = hMm,
+                        SampleValue = isInlinePrefixSplit ? valuePart : text.Trim(),
+                        IsInlineKeyValuePart = isInlinePrefixSplit,
+                        PrefixText = isInlinePrefixSplit && !isMultiLinePartial ? prefixText : string.Empty,
+                        InlineLineStart = isInlinePrefixSplit ? inlineLineIdx : 0,
+                        InlineLineCount = 1,
+                        XMm = itemX,
+                        YMm = itemY,
+                        WidthMm = itemW,
+                        HeightMm = itemLineH,
                         Alignment = alignment,
                         Font = font,
                         SizePt = sizePt,
@@ -1393,7 +1479,13 @@ internal static class CorelDrawDockerBridge
             var itemsForShape = kvp.Value;
             if (itemsForShape.Exists(f => f.IsInlineKeyValuePart))
             {
+                var origStoryText = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty));
+                var isSingleLineShape = origStoryText.IndexOf('\n') < 0 &&
+                                        origStoryText.IndexOf('\r') < 0 &&
+                                        origStoryText.IndexOf('\u000b') < 0 &&
+                                        origStoryText.IndexOf('\u0003') < 0;
                 if (!useMappingTagsInPdf &&
+                    isSingleLineShape &&
                     itemsForShape.Count == 1 &&
                     !string.IsNullOrEmpty(itemsForShape[0].PrefixText))
                 {
@@ -1404,7 +1496,7 @@ internal static class CorelDrawDockerBridge
                 else
                 {
                     var updatedText = BuildUpdatedInlineCompositeText(
-                        ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty)),
+                        origStoryText,
                         itemsForShape,
                         useMappingTagsInPdf);
                     ApplyPreservingFormatting(shape, updatedText, string.Empty);
@@ -1483,6 +1575,14 @@ internal static class CorelDrawDockerBridge
                     ? " " + (string.IsNullOrWhiteSpace(matchItem.Placeholder) ? "@Field" : matchItem.Placeholder)
                     : string.Empty;
                 replacedLines.Add(prefix + replacement);
+                skipUntilExclusive = matchItem.InlineLineStart + matchItem.InlineLineCount;
+            }
+            else if (!string.IsNullOrEmpty(matchItem.PrefixText))
+            {
+                var tag = useMappingTagsInPdf
+                    ? (string.IsNullOrWhiteSpace(matchItem.Placeholder) ? "@Field" : matchItem.Placeholder)
+                    : string.Empty;
+                replacedLines.Add(matchItem.PrefixText + tag);
                 skipUntilExclusive = matchItem.InlineLineStart + matchItem.InlineLineCount;
             }
             else
