@@ -434,6 +434,18 @@ public partial class IdCardDockerPanel : UserControl
                     }
                     updatedCount++;
                 }
+                else if (string.IsNullOrWhiteSpace(existing.PrefixText) && string.IsNullOrWhiteSpace(existing.SuffixText) &&
+                         (!string.IsNullOrEmpty(sel.PrefixText) || !string.IsNullOrEmpty(sel.SuffixText)))
+                {
+                    // Preserve user intent when narrowing an existing auto-detected field with partial selection
+                    existing.IsInlineKeyValuePart = sel.IsInlineKeyValuePart;
+                    existing.PrefixText = sel.PrefixText;
+                    existing.SuffixText = sel.SuffixText;
+                    existing.SampleValue = sel.SampleValue;
+                    existing.XMm = sel.XMm;
+                    existing.WidthMm = sel.WidthMm;
+                    updatedCount++;
+                }
                 _manualAddedOrUpdated[overrideKey] = CloneItem(existing);
             }
             else
@@ -771,6 +783,8 @@ public partial class IdCardDockerPanel : UserControl
         YMm = src.YMm,
         WidthMm = src.WidthMm,
         HeightMm = src.HeightMm,
+        AnchorXMm = src.AnchorXMm,
+        BaselineYMm = src.BaselineYMm,
         Alignment = src.Alignment,
         Font = src.Font,
         SizePt = src.SizePt,

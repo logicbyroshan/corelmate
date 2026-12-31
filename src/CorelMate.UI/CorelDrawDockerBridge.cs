@@ -845,16 +845,6 @@ internal static class CorelDrawDockerBridge
                     var isMultiLinePartial = isInlinePrefixSplit && totalLines > 1;
                     var itemLineH = isMultiLinePartial ? Math.Max(2.5, hMm / totalLines) : hMm;
                     var itemY = isMultiLinePartial ? yMm + inlineLineIdx * itemLineH : yMm;
-                    var itemX = xMm;
-                    var itemW = wMm;
-                    var keepPrefixSuffixOnMultiLine = !isMultiLinePartial || !string.IsNullOrEmpty(suffixText);
-                    if (isMultiLinePartial && !keepPrefixSuffixOnMultiLine && !string.IsNullOrEmpty(prefixText))
-                    {
-                        var totalChars = Math.Max(8.0, prefixText.Length + valuePart.Length);
-                        var frac = Math.Min(0.65, Math.Max(0.22, prefixText.Length / totalChars));
-                        itemX = xMm + wMm * frac;
-                        itemW = Math.Max(8.0, wMm - wMm * frac);
-                    }
 
                     list.Add(new IdCardFieldPlanItem
                     {
@@ -872,13 +862,13 @@ internal static class CorelDrawDockerBridge
                         OriginalText = text,
                         SampleValue = isInlinePrefixSplit ? valuePart : text.Trim(),
                         IsInlineKeyValuePart = isInlinePrefixSplit,
-                        PrefixText = isInlinePrefixSplit && keepPrefixSuffixOnMultiLine ? prefixText : string.Empty,
-                        SuffixText = isInlinePrefixSplit && keepPrefixSuffixOnMultiLine ? suffixText : string.Empty,
+                        PrefixText = isInlinePrefixSplit ? prefixText : string.Empty,
+                        SuffixText = isInlinePrefixSplit ? suffixText : string.Empty,
                         InlineLineStart = isInlinePrefixSplit ? inlineLineIdx : 0,
                         InlineLineCount = 1,
-                        XMm = itemX,
+                        XMm = xMm,
                         YMm = itemY,
-                        WidthMm = itemW,
+                        WidthMm = wMm,
                         HeightMm = itemLineH,
                         Alignment = alignment,
                         Font = font,
@@ -1121,12 +1111,13 @@ internal static class CorelDrawDockerBridge
                 outputCdrPath = Path.Combine(outDir, $"{snapshot.BaseName}_Merged_{DateTime.Now:HHmmss}.cdr");
             }
 
-            var json = IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(snapshot.Plan);
-            File.WriteAllText(templateJsonPath, json, new UTF8Encoding(false));
-
             doc.BeginCommandGroup("CorelMate: Temporary Background Capture");
             try
             {
+                MeasureExactTextAnchorsInCommandGroup(doc, activePage, snapshot.Plan);
+                var json = IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(snapshot.Plan);
+                File.WriteAllText(templateJsonPath, json, new UTF8Encoding(false));
+
                 tempMutationsApplied = ApplyTemporaryTemplateMutations(activePage, snapshot.Plan, useMappingTagsInPdf: false);
                 // Convert every remaining static text shape on the template page to curves
                 // so static typography never alters fonts/glyphs in the generated background.
@@ -1610,6 +1601,105 @@ internal static class CorelDrawDockerBridge
         return input;
     }
 
+    private static void MeasureExactTextAnchorsInCommandGroup(
+        dynamic doc,
+        dynamic page,
+        IdCardTemplatePlan plan)
+    {
+        if (plan.DynamicFields.Count == 0) return;
+
+        var pageLeftX = ReadDouble(() => (double)page.LeftX);
+        var pageTopY = ReadDouble(() => (double)page.TopY);
+        var pageWidthMm = ToMillimeters(doc, ReadDouble(() => (double)page.SizeWidth));
+
+        var byShape = new Dictionary<int, List<IdCardFieldPlanItem>>();
+        foreach (var field in plan.DynamicFields)
+        {
+            if (field.ShapeStaticId <= 0) continue;
+            if (!byShape.TryGetValue(field.ShapeStaticId, out var list))
+            {
+                list = new List<IdCardFieldPlanItem>();
+                byShape[field.ShapeStaticId] = list;
+            }
+            list.Add(field);
+        }
+
+        foreach (var kvp in byShape)
+        {
+            var foundShape = FindShapeByStaticIdRecursive(page.Shapes.All(), kvp.Key, new HashSet<int>());
+            if (foundShape == null) continue;
+            dynamic shape = foundShape;
+            if (ReadInt(() => (int)shape.Type) != CdrTextShape) continue;
+
+            // Skip baseline probing for Paragraph text frames where TopY is the frame edge rather than glyph ascender.
+            if (ReadInt(() => (int)shape.Text.Type, 0) != 0) continue;
+
+            dynamic? dup = null;
+            try
+            {
+                try { if ((bool)shape.Locked) shape.Locked = false; } catch { }
+                var storyAlign = ReadInt(() => (int)shape.Text.Story.Alignment, 0);
+                var shapeLeftX = ReadDouble(() => (double)shape.LeftX);
+                var shapeRightX = ReadDouble(() => (double)shape.RightX);
+                var shapeCenterX = ReadDouble(() => (double)shape.CenterX);
+
+                dup = shape.Duplicate();
+                if (dup == null) continue;
+                dynamic nonNullDup = dup;
+                nonNullDup.Text.Story.Text = "M";
+                var line1BottomY = ReadDouble(() => (double)nonNullDup.BottomY);
+                var line1BaseMm = ToMillimeters(doc, pageTopY - line1BottomY);
+
+                double? measuredCenterAnchorMm = null;
+                if (storyAlign == 3)
+                {
+                    measuredCenterAnchorMm = ToMillimeters(doc, ReadDouble(() => (double)nonNullDup.CenterX) - pageLeftX);
+                }
+
+                var needsLineStep = kvp.Value.Exists(f => f.InlineLineStart > 0);
+                var lineStepMm = 0.0;
+                if (needsLineStep)
+                {
+                    nonNullDup.Text.Story.Text = "M\rM";
+                    var line2BottomY = ReadDouble(() => (double)nonNullDup.BottomY);
+                    var step = ToMillimeters(doc, line1BottomY - line2BottomY);
+                    if (step > 0.4) lineStepMm = step;
+                }
+
+                nonNullDup.Delete();
+                dup = null;
+
+                foreach (var f in kvp.Value)
+                {
+                    f.BaselineYMm = line1BaseMm + (needsLineStep ? f.InlineLineStart * lineStepMm : 0.0);
+                    if (storyAlign == 3 && measuredCenterAnchorMm.HasValue)
+                    {
+                        f.AnchorXMm = measuredCenterAnchorMm.Value;
+                    }
+                    else if (storyAlign == 2)
+                    {
+                        f.AnchorXMm = ToMillimeters(doc, shapeRightX - pageLeftX);
+                    }
+                    else if (storyAlign == 1)
+                    {
+                        f.AnchorXMm = ToMillimeters(doc, shapeLeftX - pageLeftX);
+                    }
+                    else if (string.Equals(f.Alignment, "center", StringComparison.OrdinalIgnoreCase) && pageWidthMm > 10.0)
+                    {
+                        f.AnchorXMm = ToMillimeters(doc, shapeCenterX - pageLeftX);
+                    }
+                }
+            }
+            catch
+            {
+                if (dup is not null)
+                {
+                    try { dup!.Delete(); } catch { }
+                }
+            }
+        }
+    }
+
     private static bool ApplyTemporaryTemplateMutations(
         dynamic page,
         IdCardTemplatePlan plan,
@@ -1943,7 +2033,7 @@ internal static class CorelDrawDockerBridge
         font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
         if (string.IsNullOrWhiteSpace(font))
         {
-            font = ReadString(() => (string)(shape.Text.Story.Runs.Item(1).Font ?? string.Empty));
+            font = ResolveMixedRunFont(shape, text);
         }
 
         sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 0.0);
@@ -2009,6 +2099,50 @@ internal static class CorelDrawDockerBridge
         catch
         {
         }
+    }
+
+    private static string ResolveMixedRunFont(dynamic shape, string fullText)
+    {
+        var fallback = ReadString(() => (string)(shape.Text.Story.Runs.Item(1).Font ?? string.Empty));
+        try
+        {
+            var runCount = ReadInt(() => (int)shape.Text.Story.Runs.Count, 0);
+            if (runCount <= 1) return fallback;
+
+            string? hindiFont = null;
+            string? valueFont = null;
+            var limit = Math.Min(runCount, 16);
+            for (var i = 1; i <= limit; i++)
+            {
+                var rFont = ReadString(() => (string)(shape.Text.Story.Runs.Item(i).Font ?? string.Empty));
+                var rText = ReadString(() => (string)(shape.Text.Story.Runs.Item(i).Text ?? string.Empty));
+                if (string.IsNullOrWhiteSpace(rFont)) continue;
+
+                if (rText.Any(c => c >= '\u0900' && c <= '\u097F') ||
+                    rFont.IndexOf("Nirmala", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    rFont.IndexOf("Mangal", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    rFont.IndexOf("Kruti", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    rFont.IndexOf("DevLys", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    rFont.IndexOf("Shree", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    rFont.IndexOf("Abbasi", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    rFont.IndexOf("Noto Sans Devanagari", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    hindiFont = rFont;
+                }
+                if (!string.IsNullOrWhiteSpace(rText))
+                {
+                    valueFont = rFont;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(hindiFont)) return hindiFont!;
+            if (!string.IsNullOrWhiteSpace(valueFont)) return valueFont!;
+        }
+        catch
+        {
+        }
+
+        return fallback;
     }
 
     private static string ReadTextColorHex(dynamic shape)
