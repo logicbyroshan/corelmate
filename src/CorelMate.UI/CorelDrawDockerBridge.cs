@@ -463,7 +463,77 @@ internal static class CorelDrawDockerBridge
         return snapshot;
     }
 
-    public static bool SelectShapeOnActivePage(int staticId)
+    internal sealed class CapturedTextSubSelection
+    {
+        public int ShapeStaticId { get; set; }
+        public int Start { get; set; }
+        public int End { get; set; }
+        public string SelectedText { get; set; } = string.Empty;
+        public string StoryText { get; set; } = string.Empty;
+        public DateTime CapturedAtUtc { get; set; }
+    }
+
+    public static CapturedTextSubSelection? TryCaptureActiveTextSubSelection()
+    {
+        var app = TryConnectRunningCorelDraw();
+        if (app == null) return null;
+
+        try
+        {
+            dynamic? doc = app.ActiveDocument;
+            if (doc == null) return null;
+
+            dynamic? shape = null;
+            try
+            {
+                dynamic? selRange = app.ActiveSelectionRange;
+                if (selRange != null)
+                {
+                    dynamic nonNullSelRange = selRange;
+                    if (ReadInt(() => (int)nonNullSelRange.Count) == 1)
+                    {
+                        shape = nonNullSelRange.Item(1);
+                    }
+                }
+            }
+            catch { }
+
+            if (shape == null)
+            {
+                try { shape = app.ActiveShape; } catch { }
+            }
+            if (shape == null) return null;
+            dynamic nonNullShape = shape;
+            if (ReadInt(() => (int)nonNullShape.Type) != CdrTextShape) return null;
+
+            var st = ReadInt(() => (int)nonNullShape.Text.Selection.Start, -1);
+            var en = ReadInt(() => (int)nonNullShape.Text.Selection.End, -1);
+            var selTxt = ReadString(() => (string)(nonNullShape.Text.Selection.Text ?? string.Empty));
+            if (st < 0 || en <= st || string.IsNullOrWhiteSpace(selTxt)) return null;
+
+            var storyText = ReadString(() => (string)(nonNullShape.Text.Story.Text ?? string.Empty));
+            if (string.IsNullOrEmpty(storyText) || selTxt.Trim().Length >= storyText.Trim().Length) return null;
+
+            var id = ReadInt(() => (int)nonNullShape.StaticID);
+            if (id <= 0) return null;
+
+            return new CapturedTextSubSelection
+            {
+                ShapeStaticId = id,
+                Start = st,
+                End = en,
+                SelectedText = selTxt,
+                StoryText = storyText,
+                CapturedAtUtc = DateTime.UtcNow
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static bool SelectShapeOnActivePage(int staticId, string? prefixText = null, string? sampleValue = null)
     {
         if (staticId <= 0) return false;
         var app = TryConnectRunningCorelDraw();
@@ -479,7 +549,43 @@ internal static class CorelDrawDockerBridge
             var shape = FindShapeByStaticIdRecursive(page.Shapes.All(), staticId, new HashSet<int>());
             if (shape != null)
             {
-                shape.CreateSelection();
+                var highlightedSuffix = false;
+                if (!string.IsNullOrEmpty(prefixText) && ReadInt(() => (int)shape.Type) == CdrTextShape)
+                {
+                    try
+                    {
+                        var storyText = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty));
+                        var startIdx = storyText.IndexOf(prefixText!, StringComparison.Ordinal);
+                        var selFrom = startIdx >= 0 ? startIdx + prefixText!.Length : prefixText!.Length;
+                        var selTo = storyText.Length;
+                        if (!string.IsNullOrWhiteSpace(sampleValue))
+                        {
+                            var valIdx = storyText.IndexOf(sampleValue!.Trim(), Math.Max(0, selFrom), StringComparison.Ordinal);
+                            if (valIdx >= 0)
+                            {
+                                selFrom = valIdx;
+                                selTo = valIdx + sampleValue.Trim().Length;
+                            }
+                        }
+
+                        if (selFrom > 0 && selTo > selFrom && selTo <= storyText.Length)
+                        {
+                            shape.Text.BeginEdit();
+                            shape.Text.Story.Range(selFrom, selTo).Select();
+                            highlightedSuffix = true;
+                        }
+                    }
+                    catch
+                    {
+                        highlightedSuffix = false;
+                    }
+                }
+
+                if (!highlightedSuffix)
+                {
+                    shape.CreateSelection();
+                }
+
                 try { app.Refresh(); } catch { }
                 return true;
             }
@@ -491,7 +597,9 @@ internal static class CorelDrawDockerBridge
         return false;
     }
 
-    public static List<IdCardFieldPlanItem> ReadSelectedShapesForIdCard(out string statusMessage)
+    public static List<IdCardFieldPlanItem> ReadSelectedShapesForIdCard(
+        out string statusMessage,
+        CapturedTextSubSelection? cachedSubSelection = null)
     {
         var list = new List<IdCardFieldPlanItem>();
         var app = TryConnectRunningCorelDraw();
@@ -579,6 +687,7 @@ internal static class CorelDrawDockerBridge
 
                     int? partialStart = null;
                     int? partialLen = null;
+                    string? exactSelectedText = null;
                     try
                     {
                         var st = ReadInt(() => (int)shape.Text.Selection.Start, -1);
@@ -588,10 +697,27 @@ internal static class CorelDrawDockerBridge
                         {
                             partialStart = st;
                             partialLen = en - st;
+                            exactSelectedText = selTxt;
                         }
                     }
                     catch
                     {
+                    }
+
+                    // Fallback: if clicking the in-process CorelDRAW Docker committed Text Tool edit mode and collapsed
+                    // Selection to (0,0), reuse the sub-selection captured while the user was highlighting on canvas.
+                    if (!partialStart.HasValue &&
+                        cachedSubSelection != null &&
+                        cachedSubSelection.ShapeStaticId == id &&
+                        (DateTime.UtcNow - cachedSubSelection.CapturedAtUtc).TotalSeconds <= 20.0)
+                    {
+                        static string NormBreak(string s) => (s ?? string.Empty).Replace("\r\n", "\n").Replace("\r", "\n").Replace('\u000b', '\n').Replace('\u0003', '\n');
+                        if (string.Equals(NormBreak(cachedSubSelection.StoryText), NormBreak(text), StringComparison.Ordinal))
+                        {
+                            partialStart = cachedSubSelection.Start;
+                            partialLen = cachedSubSelection.End - cachedSubSelection.Start;
+                            exactSelectedText = cachedSubSelection.SelectedText;
+                        }
                     }
 
                     var isInlinePrefixSplit = IdCardTemplateAnalyzer.SplitManualSelectionInlinePrefix(
@@ -602,7 +728,8 @@ internal static class CorelDrawDockerBridge
                         out var labelPart,
                         out var valuePart,
                         out var inlineLineIdx,
-                        out var totalLines);
+                        out var totalLines,
+                        exactSelectedText);
 
                     string key;
                     string valType;

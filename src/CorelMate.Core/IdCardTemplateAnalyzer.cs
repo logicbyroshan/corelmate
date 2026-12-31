@@ -219,7 +219,7 @@ public static class IdCardTemplateAnalyzer
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex InlineColonLineRegex = new Regex(
-        "^([^:\\r\\n]{2,36}?)\\s*:\\s*(.*)$",
+        "^([^:\\u0903\\uFF1A\\r\\n]{2,36}?)\\s*[:\\u0903\\uFF1A]-?\\s*(.*)$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex InlineDashLineRegex = new Regex(
@@ -1117,7 +1117,8 @@ public static class IdCardTemplateAnalyzer
         out string labelPart,
         out string valuePart,
         out int lineIndex,
-        out int lineCount)
+        out int lineCount,
+        string? exactSelectedText = null)
     {
         prefixText = string.Empty;
         labelPart = string.Empty;
@@ -1136,8 +1137,10 @@ public static class IdCardTemplateAnalyzer
             var start = partialSelStart.Value;
             var len = Math.Min(partialSelLength.Value, normalized.Length - start);
             var selectedSlice = normalized.Substring(start, len);
+            var exactTrimmed = (exactSelectedText ?? string.Empty).Trim();
 
-            if (!string.IsNullOrWhiteSpace(selectedSlice) && selectedSlice.IndexOf('\n') < 0)
+            if ((!string.IsNullOrWhiteSpace(selectedSlice) || !string.IsNullOrEmpty(exactTrimmed)) &&
+                selectedSlice.IndexOf('\n') < 0)
             {
                 var lineStartOffset = 0;
                 for (var i = 0; i < lines.Length; i++)
@@ -1147,7 +1150,23 @@ public static class IdCardTemplateAnalyzer
                     {
                         lineIndex = i;
                         var colStart = start - lineStartOffset;
-                        var rawPrefix = lines[i].Substring(0, colStart);
+
+                        // If CRLF vs CR shifted character index slightly, align using CorelDRAW's exact selected substring.
+                        if (!string.IsNullOrEmpty(exactTrimmed) &&
+                            !string.Equals(selectedSlice.Trim(), exactTrimmed, StringComparison.Ordinal))
+                        {
+                            var searchFrom = Math.Max(0, colStart - 4);
+                            var exactIdx = lines[i].IndexOf(exactTrimmed, searchFrom, StringComparison.Ordinal);
+                            if (exactIdx < 0) exactIdx = lines[i].IndexOf(exactTrimmed, StringComparison.Ordinal);
+                            if (exactIdx >= 0)
+                            {
+                                colStart = exactIdx;
+                                len = exactTrimmed.Length;
+                                selectedSlice = lines[i].Substring(colStart, len);
+                            }
+                        }
+
+                        var rawPrefix = lines[i].Substring(0, Math.Min(colStart, lines[i].Length));
                         var rawAfter = colStart + len < lines[i].Length
                             ? lines[i].Substring(colStart + len)
                             : string.Empty;
@@ -1160,7 +1179,7 @@ public static class IdCardTemplateAnalyzer
                                 : new string(selectedSlice.TakeWhile(char.IsWhiteSpace).ToArray());
                             prefixText = rawPrefix + leadWs;
                             valuePart = selectedSlice.Trim();
-                            labelPart = CleanLabelText(Regex.Replace(prefixText, "[\\s:–-]+$", string.Empty));
+                            labelPart = CleanLabelText(Regex.Replace(prefixText, "[\\s:\\u0903\\uFF1A–-]+$", string.Empty));
                             return true;
                         }
                         break;

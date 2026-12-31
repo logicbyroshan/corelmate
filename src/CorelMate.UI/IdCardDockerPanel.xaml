@@ -185,6 +185,20 @@
                       Style="{StaticResource DockerSecondaryButtonStyle}" />
             </Grid>
 
+            <Grid Margin="0,0,0,8">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="42" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Column="0" Text="Prefix" Style="{StaticResource DockerFieldLabelStyle}" />
+              <TextBox x:Name="FieldPrefixTextBox"
+                       Grid.Column="1"
+                       IsEnabled="False"
+                       ToolTip="Connected text kept before the field value (not included in the merged variable)"
+                       PreviewKeyDown="FieldNameTextBox_PreviewKeyDown"
+                       Style="{StaticResource DockerCompactTextBoxStyle}" />
+            </Grid>
+
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="42" />
