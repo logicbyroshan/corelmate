@@ -520,6 +520,7 @@
               <TextBlock Grid.Column="0" Text="Photo" Style="{StaticResource DockerFieldLabelStyle}" />
               <ComboBox x:Name="MergePhotoScaleComboBox"
                         Grid.Column="1"
+                        SelectionChanged="MergeOptionChanged"
                         Style="{StaticResource DockerComboBoxStyle}">
                 <ComboBoxItem Content="Fill" Tag="fill" IsSelected="True" />
                 <ComboBoxItem Content="Fit" Tag="fit" />
@@ -527,6 +528,7 @@
               <TextBlock Grid.Column="3" Text="CDR" Style="{StaticResource DockerFieldLabelStyle}" />
               <ComboBox x:Name="MergeCdrVersionComboBox"
                         Grid.Column="4"
+                        SelectionChanged="MergeOptionChanged"
                         Style="{StaticResource DockerComboBoxStyle}">
                 <ComboBoxItem Content="Auto" Tag="0" IsSelected="True" />
                 <ComboBoxItem Content="v27 (2026)" Tag="27" />
@@ -544,6 +546,7 @@
               <TextBlock Grid.Column="0" Text="Text" Style="{StaticResource DockerFieldLabelStyle}" />
               <ComboBox x:Name="MergeTextAlignComboBox"
                         Grid.Column="1"
+                        SelectionChanged="MergeOptionChanged"
                         ToolTip="Override text alignment for merged records or keep each template field's alignment"
                         Style="{StaticResource DockerComboBoxStyle}">
                 <ComboBoxItem Content="Keep Field Align" Tag="" IsSelected="True" />
@@ -575,6 +578,8 @@
             <CheckBox x:Name="AutoHindiFontMapCheckBox"
                       Content="Auto Hindi font (Unicode -&gt; DevLys / Kruti)"
                       IsChecked="True"
+                      Checked="MergeOptionChanged"
+                      Unchecked="MergeOptionChanged"
                       Margin="0"
                       Style="{StaticResource DockerCheckBoxStyle}" />
           </StackPanel>

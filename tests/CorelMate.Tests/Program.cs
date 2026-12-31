@@ -925,6 +925,72 @@ try
 	{
 		throw new InvalidOperationException("AnchorXMm / BaselineYMm JSON export failed.");
 	}
+
+	// 32. Mixed PrefixFont / SuffixFont JSON + TemplateDesignConfigStore Save/Load Round-Trip Tests
+	var mixedFontItem = mlPlan.DynamicFields[0];
+	mixedFontItem.PrefixFont = "Nirmala UI";
+	mixedFontItem.PrefixSizePt = 11.0;
+	mixedFontItem.Font = "Baskerville Old Face";
+	mixedFontItem.SizePt = 12.0;
+	mixedFontItem.SuffixFont = "Abbasi Yamini";
+	mixedFontItem.SuffixSizePt = 15.0;
+	var mixedJson = IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(mlPlan);
+	if (!mixedJson.Contains("\"prefixFont\": \"Nirmala UI\"") ||
+		!mixedJson.Contains("\"suffixFont\": \"Abbasi Yamini\"") ||
+		!mixedJson.Contains("\"suffixSizePt\": 15.0"))
+	{
+		throw new InvalidOperationException("Mixed PrefixFont / SuffixFont JSON export failed.");
+	}
+
+	var cfgDir = Path.Combine(tempRoot, "design-configs");
+	var dKey = TemplateDesignConfigStore.BuildDesignKey(@"D:\D\2_For Print\Guru Bakta Cards Yuva Teerth.cdr", "Guru Bakta Cards Yuva Teerth.cdr", 91.0, 131.0);
+	var savedCfg = new SavedDesignConfig
+	{
+		DesignKey = dKey,
+		DocumentName = "Guru Bakta Cards Yuva Teerth.cdr"
+	};
+	savedCfg.Pages["1"] = new SavedPageTemplateConfig
+	{
+		PageIndex = 1,
+		DataPath = @"D:\D\2_For Print\yuva tirth yatra - Guru Bhakt.xlsx",
+		AutoHindiFontMap = false,
+		TextAlignOverride = "center",
+		FieldOverrides = new List<SavedFieldOverride>
+		{
+			new SavedFieldOverride
+			{
+				ShapeStaticId = 9,
+				InlineLineStart = 0,
+				Placeholder = "@City",
+				Key = "city",
+				PrefixText = " uxj % ",
+				SuffixText = "",
+				Alignment = "center",
+				Font = "Abbasi Yamini",
+				SizePt = 15.0
+			}
+		},
+		ColumnMappings = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+		{
+			["field_1"] = "City",
+			["field_2"] = "Name"
+		}
+	};
+	if (!TemplateDesignConfigStore.Save(savedCfg, cfgDir))
+	{
+		throw new InvalidOperationException("TemplateDesignConfigStore.Save failed.");
+	}
+	var loadedCfg = TemplateDesignConfigStore.Load(dKey, cfgDir);
+	if (loadedCfg == null ||
+		!loadedCfg.Pages.TryGetValue("1", out var p1Cfg) ||
+		p1Cfg.AutoHindiFontMap != false ||
+		p1Cfg.TextAlignOverride != "center" ||
+		p1Cfg.FieldOverrides.Count != 1 ||
+		p1Cfg.FieldOverrides[0].PrefixText != " uxj % " ||
+		p1Cfg.ColumnMappings["field_1"] != "City")
+	{
+		throw new InvalidOperationException("TemplateDesignConfigStore.Load round-trip mismatch.");
+	}
 }
 finally
 {

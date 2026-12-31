@@ -7,9 +7,9 @@ Task: Fix fonts losing vertical/horizontal position (especially Hindi and Englis
 Files/areas affected: Updated `../CorelMeet/crates/print-merge/src/fonts.rs`, `src/template.rs`, `src/engine.rs`, `tests/merge_tests.rs`; updated `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.HindiConverter/Profiles/KrutiDev010Profile.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/CorelMeetClient.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
-1. Measured exact `BaselineYMm` and `AnchorXMm` via `MeasureExactTextAnchorsInCommandGroup` in CorelDRAW before `Undo()` and applied `origin_y = page_h - baseline_y_mm` + `anchor_x_mm` in `CorelMeet` (`0.00 mm` baseline drift on English, Hindi, mixed, and multi-line shapes).
-2. Preserved `PrefixText`, `SuffixText`, and full-line `XMm`/`WidthMm` across multi-line and single-line inline fields; expanded unit suffix regex (`वर्ष`, `साल`, `माह`, `महीने`, `दिन`, `बजे`, `yrs`, `years`, `o"kZ`).
-3. Added Devanagari glyph capability detection (`font_supports_devanagari` including `.ttc`) and mixed-script span splitting (`build_mixed_script_spans`) in `CorelMeet`, mixed-run font detection (`ResolveMixedRunFont`) in `CorelMate`, and `OriginalText` fallback for `Auto Hindi font`.
+1. Fixed `MeasureExactTextAnchorsInCommandGroup` to probe exact baseline with Arial `"H"` (`0.000mm`) and align `AnchorXMm` strictly with each field's target `Alignment` (`shape.CenterX` / `shape.RightX` / `shape.LeftX`).
+2. Removed automatic `Nirmala UI` substitution in `CorelMeet` (`engine.rs`) so user field fonts stay untouched even when `Auto Hindi font` is unchecked; added `ConvertMixedUnicodeToLegacy` for mixed Hindi+English cells and `PrefixFont`/`SuffixFont` per-span rendering for mixed-font Prefix/Value/Suffix fields.
+3. Added per-design persistent config storage (`TemplateDesignConfigStore`) auto-saving and restoring fields, Prefix/Suffix, alignments, Excel/CSV path, column mappings, and Merge options across refreshes, tab switches, and restarts.
 
 ## 2026-12-31: Native Curved Background, Intact Shadows & Centered Text Alignment
 

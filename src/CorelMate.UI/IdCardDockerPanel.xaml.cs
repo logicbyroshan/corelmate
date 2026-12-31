@@ -85,6 +85,7 @@ public partial class IdCardDockerPanel : UserControl
 
     private IdCardDocumentSnapshot? _currentSnapshot;
     private string _activePageContextKey = string.Empty;
+    private string _activeDesignKey = string.Empty;
     private readonly Dictionary<string, IdCardFieldPlanItem> _manualAddedOrUpdated =
         new(StringComparer.Ordinal);
     private readonly List<string> _loadedHeaders = new();
@@ -97,6 +98,7 @@ public partial class IdCardDockerPanel : UserControl
     private bool _isSendingApi;
     private bool _suppressFieldEditorEvents;
     private bool _suppressShapeFocusOnBind;
+    private bool _suppressConfigSave;
     private string _lastMergedCdrPath = string.Empty;
     private TemplateDockTab _activeTab = TemplateDockTab.Fields;
     private CorelDrawDockerBridge.CapturedTextSubSelection? _lastTextSubSelection;
@@ -137,15 +139,30 @@ public partial class IdCardDockerPanel : UserControl
     private void RefreshDocumentState(bool preserveCustomFolder, bool forceResetOverrides)
     {
         var snapshot = CorelDrawDockerBridge.InspectActiveDocumentForIdCard();
+        var newDesignKey = snapshot.HasActiveDocument
+            ? TemplateDesignConfigStore.BuildDesignKey(
+                snapshot.DocumentFullPath,
+                snapshot.DocumentName,
+                snapshot.PageWidthMm,
+                snapshot.PageHeightMm)
+            : string.Empty;
         var newContextKey = snapshot.HasActiveDocument
-            ? $"{snapshot.DocumentName}|{snapshot.ActivePageIndex}|{snapshot.PageWidthMm:0.##}x{snapshot.PageHeightMm:0.##}"
+            ? $"{newDesignKey}|{snapshot.ActivePageIndex}"
             : string.Empty;
 
         var contextChanged = !string.Equals(_activePageContextKey, newContextKey, StringComparison.Ordinal);
+        string? savedDataPathToLoad = null;
+
         if (forceResetOverrides || contextChanged)
         {
             _manualAddedOrUpdated.Clear();
+            _activeDesignKey = newDesignKey;
             _activePageContextKey = newContextKey;
+
+            if (snapshot.HasActiveDocument)
+            {
+                savedDataPathToLoad = LoadDesignConfigIntoMemory(newDesignKey, snapshot.ActivePageIndex);
+            }
         }
 
         _currentSnapshot = snapshot;
@@ -158,7 +175,10 @@ public partial class IdCardDockerPanel : UserControl
 
             if (!preserveCustomFolder || string.IsNullOrWhiteSpace(OutputFolderTextBox.Text))
             {
-                OutputFolderTextBox.Text = snapshot.DefaultOutputDir;
+                if (string.IsNullOrWhiteSpace(OutputFolderTextBox.Text) || !preserveCustomFolder)
+                {
+                    OutputFolderTextBox.Text = snapshot.DefaultOutputDir;
+                }
                 if (string.IsNullOrWhiteSpace(MergeOutputFolderTextBox.Text) || !preserveCustomFolder)
                 {
                     MergeOutputFolderTextBox.Text = snapshot.DefaultOutputDir;
@@ -170,6 +190,13 @@ public partial class IdCardDockerPanel : UserControl
             SyncMergeMappingRows(preserveUserChoices: true);
             UpdateActionButtonsState();
             UpdateMergeTemplateSummary(snapshot.Plan);
+
+            if (!string.IsNullOrWhiteSpace(savedDataPathToLoad) &&
+                File.Exists(savedDataPathToLoad) &&
+                !string.Equals(_inspectedDataPath, savedDataPathToLoad, StringComparison.OrdinalIgnoreCase))
+            {
+                _ = InspectAndLoadDataHeadersAsync(savedDataPathToLoad!, preserveChoicesIfSameFile: true);
+            }
 
             var fieldCount = snapshot.Plan.DynamicFields.Count + (snapshot.Plan.PhotoSlot.Found ? 1 : 0);
             SetStatus(
@@ -223,6 +250,14 @@ public partial class IdCardDockerPanel : UserControl
                 i.ShapeStaticId == ov.ShapeStaticId &&
                 i.InlineLineStart == ov.InlineLineStart);
 
+            if (existing == null && !string.IsNullOrWhiteSpace(ov.OriginalText))
+            {
+                // Fallback if CorelDRAW reassigned StaticIDs when reopening/saving a file
+                existing = plan.AllItems.FirstOrDefault(i =>
+                    i.InlineLineStart == ov.InlineLineStart &&
+                    string.Equals((i.OriginalText ?? string.Empty).Trim(), ov.OriginalText.Trim(), StringComparison.Ordinal));
+            }
+
             if (existing != null)
             {
                 existing.Role = ov.Role;
@@ -234,16 +269,13 @@ public partial class IdCardDockerPanel : UserControl
                 existing.IsInlineKeyValuePart = ov.IsInlineKeyValuePart;
                 existing.PrefixText = ov.PrefixText;
                 existing.SuffixText = ov.SuffixText;
+                if (!string.IsNullOrWhiteSpace(ov.PrefixFont)) existing.PrefixFont = ov.PrefixFont;
+                if (ov.PrefixSizePt > 1.0) existing.PrefixSizePt = ov.PrefixSizePt;
+                if (!string.IsNullOrWhiteSpace(ov.SuffixFont)) existing.SuffixFont = ov.SuffixFont;
+                if (ov.SuffixSizePt > 1.0) existing.SuffixSizePt = ov.SuffixSizePt;
                 if (!string.IsNullOrWhiteSpace(ov.SampleValue))
                 {
                     existing.SampleValue = ov.SampleValue;
-                }
-                if (ov.WidthMm > 0)
-                {
-                    existing.XMm = ov.XMm;
-                    existing.YMm = ov.YMm;
-                    existing.WidthMm = ov.WidthMm;
-                    existing.HeightMm = ov.HeightMm;
                 }
                 if (!string.IsNullOrWhiteSpace(ov.Alignment))
                 {
@@ -375,7 +407,7 @@ public partial class IdCardDockerPanel : UserControl
     }
 
     private void RefreshButton_Click(object sender, RoutedEventArgs e)
-        => RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: true);
+        => RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: false);
 
     private void AddSelectedButton_Click(object sender, RoutedEventArgs e)
     {
@@ -462,6 +494,7 @@ public partial class IdCardDockerPanel : UserControl
         BindMappingRows(reselectShapeId: selectedItems[0].ShapeStaticId, reselectInlineLineStart: selectedItems[0].InlineLineStart);
         SyncMergeMappingRows(preserveUserChoices: true);
         UpdateMergeTemplateSummary(_currentSnapshot.Plan);
+        SaveDesignConfigForCurrentContext();
 
         FieldNameTextBox.Focus();
         FieldNameTextBox.SelectAll();
@@ -496,6 +529,7 @@ public partial class IdCardDockerPanel : UserControl
         BindMappingRows();
         SyncMergeMappingRows(preserveUserChoices: true);
         UpdateMergeTemplateSummary(_currentSnapshot.Plan);
+        SaveDesignConfigForCurrentContext();
 
         SetStatus("success", $"Removed '{cleanTitle}' from template fields.");
     }
@@ -684,6 +718,7 @@ public partial class IdCardDockerPanel : UserControl
         BindMappingRows(reselectShapeId: item.ShapeStaticId, reselectInlineLineStart: item.InlineLineStart);
         SyncMergeMappingRows(preserveUserChoices: true);
         UpdateMergeTemplateSummary(_currentSnapshot.Plan);
+        SaveDesignConfigForCurrentContext();
 
         SetStatus("success", $"Updated '{IdCardMappingRowViewModel.CleanFieldTitle(item)}' ({item.Alignment}).");
     }
@@ -706,6 +741,7 @@ public partial class IdCardDockerPanel : UserControl
             !string.IsNullOrWhiteSpace(dialog.SelectedPath))
         {
             OutputFolderTextBox.Text = dialog.SelectedPath;
+            SaveDesignConfigForCurrentContext();
         }
     }
 
@@ -776,7 +812,11 @@ public partial class IdCardDockerPanel : UserControl
         MultiLine = src.MultiLine,
         IsInlineKeyValuePart = src.IsInlineKeyValuePart,
         PrefixText = src.PrefixText,
+        PrefixFont = src.PrefixFont,
+        PrefixSizePt = src.PrefixSizePt,
         SuffixText = src.SuffixText,
+        SuffixFont = src.SuffixFont,
+        SuffixSizePt = src.SuffixSizePt,
         InlineLineStart = src.InlineLineStart,
         InlineLineCount = src.InlineLineCount,
         XMm = src.XMm,
@@ -978,6 +1018,7 @@ public partial class IdCardDockerPanel : UserControl
             !string.Equals(selectedColumn, NoColumnsOption, StringComparison.Ordinal))
         {
             _userColumnChoices[overrideKey] = selectedColumn;
+            SaveDesignConfigForCurrentContext();
         }
     }
 
@@ -1089,6 +1130,7 @@ public partial class IdCardDockerPanel : UserControl
         try
         {
             await InspectAndLoadDataHeadersAsync(dialog.FileName, preserveChoicesIfSameFile: false);
+            SaveDesignConfigForCurrentContext();
         }
         catch (Exception ex)
         {
@@ -1108,6 +1150,7 @@ public partial class IdCardDockerPanel : UserControl
         }
 
         SyncMergeMappingRows(preserveUserChoices: false);
+        SaveDesignConfigForCurrentContext();
         var mappedCount = _mergeMappingRows.Count(r =>
             r.HasColumns && !string.Equals(r.SelectedColumn, SkipColumnOption, StringComparison.Ordinal));
         SetMergeStatus("success", $"Auto-matched {mappedCount} of {_mergeMappingRows.Count} field(s).");
@@ -1129,6 +1172,7 @@ public partial class IdCardDockerPanel : UserControl
             !string.IsNullOrWhiteSpace(dialog.SelectedPath))
         {
             MergePhotosDirTextBox.Text = dialog.SelectedPath;
+            SaveDesignConfigForCurrentContext();
         }
     }
 
@@ -1148,7 +1192,14 @@ public partial class IdCardDockerPanel : UserControl
             !string.IsNullOrWhiteSpace(dialog.SelectedPath))
         {
             MergeOutputFolderTextBox.Text = dialog.SelectedPath;
+            SaveDesignConfigForCurrentContext();
         }
+    }
+
+    private void MergeOptionChanged(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded || _suppressConfigSave) return;
+        SaveDesignConfigForCurrentContext();
     }
 
     private async void RunPrintMergeButton_Click(object sender, RoutedEventArgs e)
@@ -1199,6 +1250,7 @@ public partial class IdCardDockerPanel : UserControl
 
         try
         {
+            SaveDesignConfigForCurrentContext();
             SetMergeStatus("normal", "Preparing template & clean background...");
             if (!CorelDrawDockerBridge.PrepareTemplateForCorelMeet(
                     _currentSnapshot,
@@ -1328,5 +1380,188 @@ public partial class IdCardDockerPanel : UserControl
     {
         var single = (s ?? string.Empty).Replace("\r\n", " ").Replace("\r", " ").Replace("\n", " ").Trim();
         return single.Length <= maxLen ? single : single.Substring(0, maxLen - 1) + "…";
+    }
+
+    private string? LoadDesignConfigIntoMemory(string designKey, int pageIndex)
+    {
+        if (string.IsNullOrWhiteSpace(designKey)) return null;
+        var docCfg = TemplateDesignConfigStore.Load(designKey);
+        if (docCfg == null) return null;
+
+        var pageKey = Math.Max(1, pageIndex).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if (!docCfg.Pages.TryGetValue(pageKey, out var pageCfg) || pageCfg == null)
+        {
+            // Fallback to page 1 config if matching page isn't saved yet
+            if (!docCfg.Pages.TryGetValue("1", out pageCfg) || pageCfg == null) return null;
+        }
+
+        _suppressConfigSave = true;
+        try
+        {
+            foreach (var ov in pageCfg.FieldOverrides)
+            {
+                var k = $"{pageIndex}:{ov.ShapeStaticId}:{ov.InlineLineStart}";
+                _manualAddedOrUpdated[k] = new IdCardFieldPlanItem
+                {
+                    PageIndex = pageIndex,
+                    ShapeStaticId = ov.ShapeStaticId,
+                    ShapeName = ov.ShapeNameHint ?? string.Empty,
+                    Role = (IdCardItemRole)ov.Role,
+                    Key = ov.Key ?? string.Empty,
+                    Placeholder = ov.Placeholder ?? string.Empty,
+                    Label = ov.Label ?? string.Empty,
+                    ValueType = string.IsNullOrWhiteSpace(ov.ValueType) ? "text" : ov.ValueType,
+                    PairingMode = string.IsNullOrWhiteSpace(ov.PairingMode) ? "manual_selection" : ov.PairingMode,
+                    IsInlineKeyValuePart = ov.IsInlineKeyValuePart,
+                    PrefixText = ov.PrefixText ?? string.Empty,
+                    PrefixFont = ov.PrefixFont ?? string.Empty,
+                    PrefixSizePt = ov.PrefixSizePt,
+                    SuffixText = ov.SuffixText ?? string.Empty,
+                    SuffixFont = ov.SuffixFont ?? string.Empty,
+                    SuffixSizePt = ov.SuffixSizePt,
+                    SampleValue = ov.SampleValue ?? string.Empty,
+                    OriginalText = ov.OriginalTextHint ?? string.Empty,
+                    InlineLineStart = ov.InlineLineStart,
+                    InlineLineCount = 1,
+                    Alignment = string.IsNullOrWhiteSpace(ov.Alignment) ? "left" : ov.Alignment,
+                    Font = ov.Font ?? string.Empty,
+                    SizePt = ov.SizePt,
+                    ColorHex = string.IsNullOrWhiteSpace(ov.ColorHex) ? "#000000" : ov.ColorHex,
+                    XMm = ov.XMm,
+                    YMm = ov.YMm,
+                    WidthMm = ov.WidthMm,
+                    HeightMm = ov.HeightMm
+                };
+            }
+
+            _userColumnChoices.Clear();
+            if (pageCfg.ColumnMappings != null)
+            {
+                foreach (var kv in pageCfg.ColumnMappings)
+                {
+                    _userColumnChoices[kv.Key] = kv.Value;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(pageCfg.DataPath))
+            {
+                MergeDataPathTextBox.Text = pageCfg.DataPath;
+            }
+            if (!string.IsNullOrWhiteSpace(pageCfg.PhotosDir))
+            {
+                MergePhotosDirTextBox.Text = pageCfg.PhotosDir;
+            }
+            if (!string.IsNullOrWhiteSpace(pageCfg.ExportOutputFolder))
+            {
+                OutputFolderTextBox.Text = pageCfg.ExportOutputFolder;
+            }
+            if (!string.IsNullOrWhiteSpace(pageCfg.MergeOutputFolder))
+            {
+                MergeOutputFolderTextBox.Text = pageCfg.MergeOutputFolder;
+            }
+            SelectComboTag(MergePhotoScaleComboBox, pageCfg.PhotoScale);
+            SelectComboTag(MergeCdrVersionComboBox, pageCfg.CdrVersion);
+            SelectComboTag(MergeTextAlignComboBox, pageCfg.TextAlignOverride);
+            if (pageCfg.AutoHindiFontMap.HasValue)
+            {
+                AutoHindiFontMapCheckBox.IsChecked = pageCfg.AutoHindiFontMap.Value;
+            }
+
+            return pageCfg.DataPath;
+        }
+        finally
+        {
+            _suppressConfigSave = false;
+        }
+    }
+
+    private void SaveDesignConfigForCurrentContext()
+    {
+        if (_suppressConfigSave || _currentSnapshot == null || !_currentSnapshot.HasActiveDocument || string.IsNullOrWhiteSpace(_activeDesignKey))
+        {
+            return;
+        }
+
+        var docCfg = TemplateDesignConfigStore.Load(_activeDesignKey) ?? new SavedDesignConfig
+        {
+            DesignKey = _activeDesignKey,
+            DocumentName = _currentSnapshot.DocumentName
+        };
+
+        var pageIdx = Math.Max(1, _currentSnapshot.Plan.PageIndex);
+        var pageKey = pageIdx.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var prefix = $"{pageIdx}:";
+
+        var savedOverrides = new List<SavedFieldOverride>();
+        foreach (var kv in _manualAddedOrUpdated)
+        {
+            if (!kv.Key.StartsWith(prefix, StringComparison.Ordinal)) continue;
+            var item = kv.Value;
+            savedOverrides.Add(new SavedFieldOverride
+            {
+                ShapeStaticId = item.ShapeStaticId,
+                InlineLineStart = item.InlineLineStart,
+                OriginalTextHint = item.OriginalText ?? string.Empty,
+                ShapeNameHint = item.ShapeName ?? string.Empty,
+                Role = (int)item.Role,
+                Key = item.Key ?? string.Empty,
+                Placeholder = item.Placeholder ?? string.Empty,
+                Label = item.Label ?? string.Empty,
+                ValueType = item.ValueType ?? "text",
+                PairingMode = item.PairingMode ?? "manual_selection",
+                IsInlineKeyValuePart = item.IsInlineKeyValuePart,
+                PrefixText = item.PrefixText ?? string.Empty,
+                PrefixFont = item.PrefixFont ?? string.Empty,
+                PrefixSizePt = item.PrefixSizePt,
+                SuffixText = item.SuffixText ?? string.Empty,
+                SuffixFont = item.SuffixFont ?? string.Empty,
+                SuffixSizePt = item.SuffixSizePt,
+                SampleValue = item.SampleValue ?? string.Empty,
+                Alignment = item.Alignment ?? "left",
+                Font = item.Font ?? string.Empty,
+                SizePt = item.SizePt,
+                ColorHex = item.ColorHex ?? "#000000",
+                XMm = item.XMm,
+                YMm = item.YMm,
+                WidthMm = item.WidthMm,
+                HeightMm = item.HeightMm
+            });
+        }
+
+        var pageCfg = new SavedPageTemplateConfig
+        {
+            PageIndex = pageIdx,
+            FieldOverrides = savedOverrides,
+            ColumnMappings = new Dictionary<string, string>(_userColumnChoices, StringComparer.OrdinalIgnoreCase),
+            DataPath = (MergeDataPathTextBox.Text ?? string.Empty).Trim(),
+            PhotosDir = (MergePhotosDirTextBox.Text ?? string.Empty).Trim(),
+            PhotoScale = GetSelectedComboTag(MergePhotoScaleComboBox, "fill"),
+            CdrVersion = GetSelectedComboTag(MergeCdrVersionComboBox, "0"),
+            TextAlignOverride = GetSelectedComboTag(MergeTextAlignComboBox, string.Empty),
+            ExportOutputFolder = (OutputFolderTextBox.Text ?? string.Empty).Trim(),
+            MergeOutputFolder = (MergeOutputFolderTextBox.Text ?? string.Empty).Trim(),
+            AutoHindiFontMap = AutoHindiFontMapCheckBox.IsChecked == true
+        };
+
+        docCfg.DocumentName = _currentSnapshot.DocumentName;
+        docCfg.Pages[pageKey] = pageCfg;
+        TemplateDesignConfigStore.Save(docCfg);
+    }
+
+    private static string GetSelectedComboTag(ComboBox combo, string fallback)
+        => combo.SelectedItem is ComboBoxItem cbi && cbi.Tag != null ? cbi.Tag.ToString() ?? fallback : fallback;
+
+    private static void SelectComboTag(ComboBox combo, string? tag)
+    {
+        if (tag == null) return;
+        for (var i = 0; i < combo.Items.Count; i++)
+        {
+            if (combo.Items[i] is ComboBoxItem cbi &&
+                string.Equals(cbi.Tag?.ToString() ?? string.Empty, tag, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedIndex = i;
+                return;
+            }
+        }
     }
 }

@@ -23,6 +23,10 @@ public sealed class IdCardTextShapeInput
     public string Text { get; set; } = string.Empty;
     public string Font { get; set; } = string.Empty;
     public double SizePt { get; set; } = 10.0;
+    public string PrefixFont { get; set; } = string.Empty;
+    public double PrefixSizePt { get; set; }
+    public string SuffixFont { get; set; } = string.Empty;
+    public double SuffixSizePt { get; set; }
     public bool Bold { get; set; }
     public bool Italic { get; set; }
     public string Alignment { get; set; } = "left";
@@ -115,7 +119,11 @@ public sealed class IdCardFieldPlanItem
     public bool MultiLine { get; set; }
     public bool IsInlineKeyValuePart { get; set; }
     public string PrefixText { get; set; } = string.Empty;
+    public string PrefixFont { get; set; } = string.Empty;
+    public double PrefixSizePt { get; set; }
     public string SuffixText { get; set; } = string.Empty;
+    public string SuffixFont { get; set; } = string.Empty;
+    public double SuffixSizePt { get; set; }
     public int InlineLineStart { get; set; }
     public int InlineLineCount { get; set; }
     public double XMm { get; set; }
@@ -954,9 +962,25 @@ public static class IdCardTemplateAnalyzer
             {
                 sb.Append("      \"prefixText\": \"").Append(EscapeJson(f.PrefixText)).AppendLine("\",");
             }
+            if (!string.IsNullOrWhiteSpace(f.PrefixFont))
+            {
+                sb.Append("      \"prefixFont\": \"").Append(EscapeJson(f.PrefixFont)).AppendLine("\",");
+            }
+            if (f.PrefixSizePt > 1.0)
+            {
+                sb.Append("      \"prefixSizePt\": ").Append(f.PrefixSizePt.ToString("0.0", CultureInfo.InvariantCulture)).AppendLine(",");
+            }
             if (!string.IsNullOrEmpty(f.SuffixText))
             {
                 sb.Append("      \"suffixText\": \"").Append(EscapeJson(f.SuffixText)).AppendLine("\",");
+            }
+            if (!string.IsNullOrWhiteSpace(f.SuffixFont))
+            {
+                sb.Append("      \"suffixFont\": \"").Append(EscapeJson(f.SuffixFont)).AppendLine("\",");
+            }
+            if (f.SuffixSizePt > 1.0)
+            {
+                sb.Append("      \"suffixSizePt\": ").Append(f.SuffixSizePt.ToString("0.0", CultureInfo.InvariantCulture)).AppendLine(",");
             }
             sb.Append("      \"sampleValue\": \"").Append(EscapeJson(SingleLine(f.SampleValue))).AppendLine("\",");
             sb.Append("      \"multiLine\": ").Append(f.MultiLine ? "true" : "false").AppendLine(",");
