@@ -843,6 +843,23 @@ try
 	{
 		throw new InvalidOperationException("Multi-line partial Text Tool split failed.");
 	}
+
+	// 29. Legacy KrutiDev/Abbasi Yamini % Separator + Trailing CR + Middle Selection SuffixText Tests
+	if (!IdCardTemplateAnalyzer.SplitManualSelectionInline(" uxj % vgenkckn\r", null, null, out var kdPrefix, out var kdSuffix, out var kdLabel, out var kdVal, out _, out var kdLines) ||
+		kdLines != 1 || kdPrefix != " uxj % " || !string.IsNullOrEmpty(kdSuffix) || kdLabel != "uxj" || kdVal != "vgenkckn")
+	{
+		throw new InvalidOperationException("KrutiDev/Abbasi '%'-separator + trailing CR split failed.");
+	}
+	IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel("uxj", out var kdCityKey, out _);
+	if (kdCityKey != "city")
+	{
+		throw new InvalidOperationException("KrutiDev 'uxj' city key normalization failed.");
+	}
+	if (!IdCardTemplateAnalyzer.SplitManualSelectionInline("श्री अक्षय जैन जी\r", 5, 10, out var midPrefix, out var midSuffix, out _, out var midVal, out _, out var midLines) ||
+		midLines != 1 || midPrefix != "श्री " || midSuffix != " जी" || midVal != "अक्षय जैन")
+	{
+		throw new InvalidOperationException("Middle partial selection Prefix/Suffix split failed.");
+	}
 }
 finally
 {

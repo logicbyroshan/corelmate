@@ -473,9 +473,73 @@ internal static class CorelDrawDockerBridge
         public DateTime CapturedAtUtc { get; set; }
     }
 
+    public static void SetHostApplication(object? appObj)
+    {
+        if (appObj == null) return;
+        _cachedApp = appObj;
+        try { _cachedAppPid = Process.GetCurrentProcess().Id; } catch { }
+    }
+
+    private static dynamic? TryGetCachedOrRotCorelDraw()
+    {
+        var procs = Process.GetProcessesByName("CorelDRW");
+        if (procs.Length == 0)
+        {
+            _cachedApp = null;
+            _cachedAppPid = 0;
+            return null;
+        }
+
+        var current = Process.GetCurrentProcess();
+        var targetProc = string.Equals(current.ProcessName, "CorelDRW", StringComparison.OrdinalIgnoreCase)
+            ? current
+            : procs[0];
+
+        if (_cachedApp != null && _cachedAppPid == targetProc.Id)
+        {
+            try
+            {
+                dynamic cached = _cachedApp!;
+                _ = (int)cached.VersionMajor;
+                return cached;
+            }
+            catch
+            {
+                _cachedApp = null;
+            }
+        }
+
+        var progIds = new List<string>();
+        try
+        {
+            var major = targetProc.MainModule?.FileVersionInfo.ProductMajorPart ?? 0;
+            if (major >= 19) progIds.Add($"CorelDRAW.Application.{major}");
+        }
+        catch { }
+        progIds.Add("CorelDRAW.Application");
+
+        foreach (var progId in progIds)
+        {
+            try
+            {
+                var active = Marshal.GetActiveObject(progId);
+                if (active != null)
+                {
+                    _cachedApp = active;
+                    _cachedAppPid = targetProc.Id;
+                    return active;
+                }
+            }
+            catch { }
+        }
+
+        return null;
+    }
+
     public static CapturedTextSubSelection? TryCaptureActiveTextSubSelection()
     {
-        var app = TryConnectRunningCorelDraw();
+        // Never trigger Activator.CreateInstance during hover/pre-capture so Text Tool selection is never disrupted.
+        var app = TryGetCachedOrRotCorelDraw();
         if (app == null) return null;
 
         try
@@ -550,14 +614,16 @@ internal static class CorelDrawDockerBridge
             if (shape != null)
             {
                 var highlightedSuffix = false;
-                if (!string.IsNullOrEmpty(prefixText) && ReadInt(() => (int)shape.Type) == CdrTextShape)
+                if ((!string.IsNullOrEmpty(prefixText) || !string.IsNullOrEmpty(sampleValue)) &&
+                    !string.IsNullOrEmpty(prefixText) &&
+                    ReadInt(() => (int)shape.Type) == CdrTextShape)
                 {
                     try
                     {
                         var storyText = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty));
                         var startIdx = storyText.IndexOf(prefixText!, StringComparison.Ordinal);
                         var selFrom = startIdx >= 0 ? startIdx + prefixText!.Length : prefixText!.Length;
-                        var selTo = storyText.Length;
+                        var selTo = storyText.TrimEnd('\r', '\n').Length;
                         if (!string.IsNullOrWhiteSpace(sampleValue))
                         {
                             var valIdx = storyText.IndexOf(sampleValue!.Trim(), Math.Max(0, selFrom), StringComparison.Ordinal);
@@ -720,11 +786,12 @@ internal static class CorelDrawDockerBridge
                         }
                     }
 
-                    var isInlinePrefixSplit = IdCardTemplateAnalyzer.SplitManualSelectionInlinePrefix(
+                    var isInlinePrefixSplit = IdCardTemplateAnalyzer.SplitManualSelectionInline(
                         text,
                         partialStart,
                         partialLen,
                         out var prefixText,
+                        out var suffixText,
                         out var labelPart,
                         out var valuePart,
                         out var inlineLineIdx,
@@ -800,6 +867,7 @@ internal static class CorelDrawDockerBridge
                         SampleValue = isInlinePrefixSplit ? valuePart : text.Trim(),
                         IsInlineKeyValuePart = isInlinePrefixSplit,
                         PrefixText = isInlinePrefixSplit && !isMultiLinePartial ? prefixText : string.Empty,
+                        SuffixText = isInlinePrefixSplit && !isMultiLinePartial ? suffixText : string.Empty,
                         InlineLineStart = isInlinePrefixSplit ? inlineLineIdx : 0,
                         InlineLineCount = 1,
                         XMm = itemX,
@@ -1607,16 +1675,19 @@ internal static class CorelDrawDockerBridge
             if (itemsForShape.Exists(f => f.IsInlineKeyValuePart))
             {
                 var origStoryText = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty));
-                var isSingleLineShape = origStoryText.IndexOf('\n') < 0 &&
-                                        origStoryText.IndexOf('\r') < 0 &&
-                                        origStoryText.IndexOf('\u000b') < 0 &&
-                                        origStoryText.IndexOf('\u0003') < 0;
+                var isSingleLineShape = origStoryText
+                    .Replace("\r\n", "\n")
+                    .Replace("\r", "\n")
+                    .Replace('\u000b', '\n')
+                    .Replace('\u0003', '\n')
+                    .TrimEnd('\n')
+                    .IndexOf('\n') < 0;
                 if (!useMappingTagsInPdf &&
                     isSingleLineShape &&
                     itemsForShape.Count == 1 &&
-                    !string.IsNullOrEmpty(itemsForShape[0].PrefixText))
+                    (!string.IsNullOrEmpty(itemsForShape[0].PrefixText) || !string.IsNullOrEmpty(itemsForShape[0].SuffixText)))
                 {
-                    // Single-line inline fields render "prefix + value" together in CorelMeet; remove original shape cleanly.
+                    // Single-line inline fields render "prefix + value + suffix" together in CorelMeet; remove original shape cleanly.
                     shape.Delete();
                     anyMutation = true;
                 }
@@ -1704,12 +1775,12 @@ internal static class CorelDrawDockerBridge
                 replacedLines.Add(prefix + replacement);
                 skipUntilExclusive = matchItem.InlineLineStart + matchItem.InlineLineCount;
             }
-            else if (!string.IsNullOrEmpty(matchItem.PrefixText))
+            else if (!string.IsNullOrEmpty(matchItem.PrefixText) || !string.IsNullOrEmpty(matchItem.SuffixText))
             {
                 var tag = useMappingTagsInPdf
                     ? (string.IsNullOrWhiteSpace(matchItem.Placeholder) ? "@Field" : matchItem.Placeholder)
                     : string.Empty;
-                replacedLines.Add(matchItem.PrefixText + tag);
+                replacedLines.Add(matchItem.PrefixText + tag + matchItem.SuffixText);
                 skipUntilExclusive = matchItem.InlineLineStart + matchItem.InlineLineCount;
             }
             else
@@ -4538,8 +4609,17 @@ internal static class CorelDrawDockerBridge
         return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
     }
 
+    private static dynamic? _cachedApp;
+    private static int _cachedAppPid;
+
     private static dynamic? TryConnectRunningCorelDraw()
     {
+        var cachedOrRot = TryGetCachedOrRotCorelDraw();
+        if (cachedOrRot != null)
+        {
+            return cachedOrRot;
+        }
+
         var procs = Process.GetProcessesByName("CorelDRW");
         if (procs.Length == 0)
         {
@@ -4547,12 +4627,12 @@ internal static class CorelDrawDockerBridge
         }
 
         var progIds = new List<string>();
+        var current = Process.GetCurrentProcess();
+        var targetProc = string.Equals(current.ProcessName, "CorelDRW", StringComparison.OrdinalIgnoreCase)
+            ? current
+            : procs[0];
         try
         {
-            var current = Process.GetCurrentProcess();
-            var targetProc = string.Equals(current.ProcessName, "CorelDRW", StringComparison.OrdinalIgnoreCase)
-                ? current
-                : procs[0];
             var major = targetProc.MainModule?.FileVersionInfo.ProductMajorPart ?? 0;
             if (major >= 19)
             {
@@ -4568,23 +4648,16 @@ internal static class CorelDrawDockerBridge
         {
             try
             {
-                var active = Marshal.GetActiveObject(progId);
-                if (active != null) return active;
-            }
-            catch
-            {
-            }
-        }
-
-        foreach (var progId in progIds)
-        {
-            try
-            {
                 var comType = Type.GetTypeFromProgID(progId);
                 if (comType != null)
                 {
                     var inst = Activator.CreateInstance(comType);
-                    if (inst != null) return inst;
+                    if (inst != null)
+                    {
+                        _cachedApp = inst;
+                        _cachedAppPid = targetProc.Id;
+                        return inst;
+                    }
                 }
             }
             catch

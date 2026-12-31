@@ -111,6 +111,7 @@ public sealed class IdCardFieldPlanItem
     public bool MultiLine { get; set; }
     public bool IsInlineKeyValuePart { get; set; }
     public string PrefixText { get; set; } = string.Empty;
+    public string SuffixText { get; set; } = string.Empty;
     public int InlineLineStart { get; set; }
     public int InlineLineCount { get; set; }
     public double XMm { get; set; }
@@ -219,7 +220,7 @@ public static class IdCardTemplateAnalyzer
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex InlineColonLineRegex = new Regex(
-        "^([^:\\u0903\\uFF1A\\r\\n]{2,36}?)\\s*[:\\u0903\\uFF1A]-?\\s*(.*)$",
+        "^([^:\\u0903\\uFF1A%\\r\\n]{2,36}?)\\s*(?:[:\\u0903\\uFF1A]-?|%)\\s*(.*)$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex InlineDashLineRegex = new Regex(
@@ -667,7 +668,7 @@ public static class IdCardTemplateAnalyzer
             valueType = "address";
             return "@Address";
         }
-        if (ContainsAny(upper, "CITY", "TOWN", "VILLAGE", "NAGAR", "SHAHAR", "नगर", "शहर", "ग्राम") || ContainsWord(upper, "PLACE"))
+        if (ContainsAny(upper, "CITY", "TOWN", "VILLAGE", "NAGAR", "SHAHAR", "नगर", "शहर", "ग्राम") || ContainsWord(upper, "PLACE", "UXJ"))
         {
             canonicalKey = "city";
             valueType = "text";
@@ -921,6 +922,10 @@ public static class IdCardTemplateAnalyzer
             {
                 sb.Append("      \"prefixText\": \"").Append(EscapeJson(f.PrefixText)).AppendLine("\",");
             }
+            if (!string.IsNullOrEmpty(f.SuffixText))
+            {
+                sb.Append("      \"suffixText\": \"").Append(EscapeJson(f.SuffixText)).AppendLine("\",");
+            }
             sb.Append("      \"sampleValue\": \"").Append(EscapeJson(SingleLine(f.SampleValue))).AppendLine("\",");
             sb.Append("      \"multiLine\": ").Append(f.MultiLine ? "true" : "false").AppendLine(",");
             sb.Append("      \"xMm\": ").Append(f.XMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
@@ -1119,17 +1124,41 @@ public static class IdCardTemplateAnalyzer
         out int lineIndex,
         out int lineCount,
         string? exactSelectedText = null)
+        => SplitManualSelectionInline(
+            fullText,
+            partialSelStart,
+            partialSelLength,
+            out prefixText,
+            out _,
+            out labelPart,
+            out valuePart,
+            out lineIndex,
+            out lineCount,
+            exactSelectedText);
+
+    public static bool SplitManualSelectionInline(
+        string? fullText,
+        int? partialSelStart,
+        int? partialSelLength,
+        out string prefixText,
+        out string suffixText,
+        out string labelPart,
+        out string valuePart,
+        out int lineIndex,
+        out int lineCount,
+        string? exactSelectedText = null)
     {
         prefixText = string.Empty;
+        suffixText = string.Empty;
         labelPart = string.Empty;
         valuePart = string.Empty;
         lineIndex = 0;
 
-        var normalized = NormalizeLineBreaks(fullText);
+        var normalized = NormalizeLineBreaks(fullText).TrimEnd('\n');
         var lines = normalized.Split('\n');
         lineCount = Math.Max(1, lines.Length);
 
-        // 1. Explicit partial Text Tool selection (e.g. highlighted "अहमदाबाद" in "नगर : अहमदाबाद")
+        // 1. Explicit partial Text Tool selection (left, middle, or right substring inside CorelDRAW text)
         if (partialSelStart.HasValue && partialSelLength.HasValue &&
             partialSelStart.Value >= 0 && partialSelLength.Value > 0 &&
             partialSelStart.Value < normalized.Length)
@@ -1151,7 +1180,6 @@ public static class IdCardTemplateAnalyzer
                         lineIndex = i;
                         var colStart = start - lineStartOffset;
 
-                        // If CRLF vs CR shifted character index slightly, align using CorelDRAW's exact selected substring.
                         if (!string.IsNullOrEmpty(exactTrimmed) &&
                             !string.Equals(selectedSlice.Trim(), exactTrimmed, StringComparison.Ordinal))
                         {
@@ -1171,15 +1199,21 @@ public static class IdCardTemplateAnalyzer
                             ? lines[i].Substring(colStart + len)
                             : string.Empty;
 
-                        if (colStart > 0 && string.IsNullOrWhiteSpace(rawAfter) && selectedSlice.Trim().Length > 0)
+                        var trimmedSel = selectedSlice.Trim();
+                        if (trimmedSel.Length > 0 && trimmedSel.Length < lines[i].Trim().Length)
                         {
-                            // Include leading spaces between prefix and selection in PrefixText so SampleValue is strictly the selected value.
                             var leadWs = rawPrefix.Length == 0 || char.IsWhiteSpace(rawPrefix[rawPrefix.Length - 1])
                                 ? string.Empty
                                 : new string(selectedSlice.TakeWhile(char.IsWhiteSpace).ToArray());
+                            var trailWs = rawAfter.Length == 0 || char.IsWhiteSpace(rawAfter[0])
+                                ? string.Empty
+                                : new string(selectedSlice.Reverse().TakeWhile(char.IsWhiteSpace).Reverse().ToArray());
                             prefixText = rawPrefix + leadWs;
-                            valuePart = selectedSlice.Trim();
-                            labelPart = CleanLabelText(Regex.Replace(prefixText, "[\\s:\\u0903\\uFF1A–-]+$", string.Empty));
+                            suffixText = trailWs + rawAfter;
+                            valuePart = trimmedSel;
+                            labelPart = !string.IsNullOrEmpty(prefixText)
+                                ? CleanLabelText(Regex.Replace(prefixText, "[\\s:\\u0903\\uFF1A%–-]+$", string.Empty))
+                                : string.Empty;
                             return true;
                         }
                         break;
@@ -1189,7 +1223,7 @@ public static class IdCardTemplateAnalyzer
             }
         }
 
-        // 2. Pick-tool selection of a single-line "Label : Value" text object ("नगर : अहमदाबाद")
+        // 2. Pick-tool selection of a single-line "Label : Value" (or KrutiDev "uxj % vgenkckn")
         if (lines.Length == 1)
         {
             var line0 = lines[0];
@@ -1197,8 +1231,7 @@ public static class IdCardTemplateAnalyzer
                 !string.IsNullOrWhiteSpace(parsedRhs))
             {
                 var trimmedRhs = parsedRhs.Trim();
-                // Do not re-split if the entire text is already a pure "@Tag" token
-                if (!trimmedRhs.StartsWith("@", StringComparison.Ordinal) || line0.IndexOf(':') >= 0)
+                if (!trimmedRhs.StartsWith("@", StringComparison.Ordinal) || line0.IndexOf(':') >= 0 || line0.IndexOf('%') >= 0)
                 {
                     prefixText = line0.Length > trimmedRhs.Length && line0.EndsWith(trimmedRhs, StringComparison.Ordinal)
                         ? line0.Substring(0, line0.Length - trimmedRhs.Length)
@@ -1223,7 +1256,7 @@ public static class IdCardTemplateAnalyzer
         inlineFields = new List<IdCardFieldPlanItem>();
         staticLabelsJoined = string.Empty;
 
-        var lines = NormalizeLineBreaks(ts.Text).Split('\n');
+        var lines = NormalizeLineBreaks(ts.Text).TrimEnd('\n').Split('\n');
         var hasColonFieldLine = false;
         var inCardBody = ts.YMm >= pageHeightMm * 0.20 && ts.YMm < pageHeightMm * 0.90;
         foreach (var line in lines)
@@ -2161,7 +2194,14 @@ public static class IdCardTemplateAnalyzer
         {
             labelPart = colonMatch.Groups[1].Value.Trim();
             rhsPart = colonMatch.Groups[2].Value.Trim();
-            return true;
+            // Reject percentages like "90% off"; accept KrutiDev/Abbasi " % " key:value separators (e.g. "uxj % vgenkckn")
+            if (lineText.IndexOf('%') < 0 ||
+                (!double.TryParse(labelPart, NumberStyles.Any, CultureInfo.InvariantCulture, out _) &&
+                 (lineText.IndexOf(" % ", StringComparison.Ordinal) >= 0 ||
+                  (labelPart.Length > 0 && !char.IsDigit(labelPart[labelPart.Length - 1])))))
+            {
+                return true;
+            }
         }
 
         var dashMatch = InlineDashLineRegex.Match(lineText);
