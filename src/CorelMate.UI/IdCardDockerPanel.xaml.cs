@@ -346,6 +346,8 @@ public partial class IdCardDockerPanel : UserControl
             FieldNameTextBox.IsEnabled = false;
             FieldPrefixTextBox.Text = string.Empty;
             FieldPrefixTextBox.IsEnabled = false;
+            FieldSuffixTextBox.Text = string.Empty;
+            FieldSuffixTextBox.IsEnabled = false;
             ItemTypeComboBox.SelectedIndex = -1;
             ItemTypeComboBox.IsEnabled = false;
             ItemAlignComboBox.SelectedIndex = -1;
@@ -452,10 +454,10 @@ public partial class IdCardDockerPanel : UserControl
         FieldNameTextBox.Focus();
         FieldNameTextBox.SelectAll();
 
-        var firstPrefixNote = !string.IsNullOrEmpty(selectedItems[0].PrefixText)
-            ? $" (Kept '{selectedItems[0].PrefixText}' -> field '{selectedItems[0].SampleValue}')"
+        var firstFixNote = (!string.IsNullOrEmpty(selectedItems[0].PrefixText) || !string.IsNullOrEmpty(selectedItems[0].SuffixText))
+            ? $" (Kept '{selectedItems[0].PrefixText}' + [{selectedItems[0].SampleValue}] + '{selectedItems[0].SuffixText}')"
             : string.Empty;
-        SetStatus("success", $"Added {addedCount + updatedCount} field(s){firstPrefixNote}.");
+        SetStatus("success", $"Added {addedCount + updatedCount} field(s){firstFixNote}.");
     }
 
     private void RemoveFieldButton_Click(object sender, RoutedEventArgs e)
@@ -498,6 +500,8 @@ public partial class IdCardDockerPanel : UserControl
                 FieldNameTextBox.IsEnabled = item.Role != IdCardItemRole.PhotoFrame;
                 FieldPrefixTextBox.Text = item.PrefixText ?? string.Empty;
                 FieldPrefixTextBox.IsEnabled = item.Role != IdCardItemRole.PhotoFrame;
+                FieldSuffixTextBox.Text = item.SuffixText ?? string.Empty;
+                FieldSuffixTextBox.IsEnabled = item.Role != IdCardItemRole.PhotoFrame;
 
                 ItemTypeComboBox.IsEnabled = !item.IsInlineKeyValuePart;
                 var typeTag = item.Role == IdCardItemRole.PhotoFrame ? "PhotoFrame" : "DynamicValue";
@@ -591,25 +595,50 @@ public partial class IdCardDockerPanel : UserControl
         if (syncNameText && item.Role == IdCardItemRole.DynamicValue)
         {
             var rawPrefix = FieldPrefixTextBox.Text ?? string.Empty;
-            var rawOrig = !string.IsNullOrEmpty(item.OriginalText) ? item.OriginalText : (item.PrefixText + item.SampleValue);
-            if (!string.IsNullOrEmpty(rawPrefix))
+            var rawSuffix = FieldSuffixTextBox.Text ?? string.Empty;
+            var rawOrig = !string.IsNullOrEmpty(item.OriginalText) ? item.OriginalText : (item.PrefixText + item.SampleValue + item.SuffixText);
+            if (!string.IsNullOrEmpty(rawPrefix) || !string.IsNullOrEmpty(rawSuffix))
             {
                 item.PrefixText = rawPrefix;
+                item.SuffixText = rawSuffix;
                 item.IsInlineKeyValuePart = true;
                 item.PairingMode = "inline_key_value";
+
+                var working = (rawOrig ?? string.Empty).Replace("\r\n", "\n").Replace("\r", "\n");
+                var linesOrig = working.TrimEnd('\n').Split('\n');
+                var lineStr = item.InlineLineStart >= 0 && item.InlineLineStart < linesOrig.Length
+                    ? linesOrig[item.InlineLineStart]
+                    : working;
+
                 var trimmedPrefix = rawPrefix.TrimEnd();
-                if (!string.IsNullOrEmpty(rawOrig) && rawOrig.StartsWith(rawPrefix, StringComparison.Ordinal))
+                if (!string.IsNullOrEmpty(rawPrefix) && lineStr.StartsWith(rawPrefix, StringComparison.Ordinal))
                 {
-                    item.SampleValue = rawOrig.Substring(rawPrefix.Length).Trim();
+                    lineStr = lineStr.Substring(rawPrefix.Length);
                 }
-                else if (!string.IsNullOrEmpty(rawOrig) && rawOrig.StartsWith(trimmedPrefix, StringComparison.Ordinal))
+                else if (!string.IsNullOrEmpty(trimmedPrefix) && lineStr.StartsWith(trimmedPrefix, StringComparison.Ordinal))
                 {
-                    item.SampleValue = rawOrig.Substring(trimmedPrefix.Length).Trim();
+                    lineStr = lineStr.Substring(trimmedPrefix.Length);
+                }
+
+                var trimmedSuffix = rawSuffix.TrimStart();
+                if (!string.IsNullOrEmpty(rawSuffix) && lineStr.EndsWith(rawSuffix, StringComparison.Ordinal))
+                {
+                    lineStr = lineStr.Substring(0, lineStr.Length - rawSuffix.Length);
+                }
+                else if (!string.IsNullOrEmpty(trimmedSuffix) && lineStr.EndsWith(trimmedSuffix, StringComparison.Ordinal))
+                {
+                    lineStr = lineStr.Substring(0, lineStr.Length - trimmedSuffix.Length);
+                }
+
+                if (!string.IsNullOrWhiteSpace(lineStr))
+                {
+                    item.SampleValue = lineStr.Trim();
                 }
             }
-            else if (!string.IsNullOrEmpty(item.PrefixText))
+            else if (!string.IsNullOrEmpty(item.PrefixText) || !string.IsNullOrEmpty(item.SuffixText))
             {
                 item.PrefixText = string.Empty;
+                item.SuffixText = string.Empty;
                 item.IsInlineKeyValuePart = false;
                 if (!string.IsNullOrEmpty(item.OriginalText))
                 {
@@ -624,7 +653,7 @@ public partial class IdCardDockerPanel : UserControl
                 var stripped = normalizedTag.TrimStart('@');
                 item.Placeholder = normalizedTag;
                 item.Key = Regex.Replace(stripped, "([a-z0-9])([A-Z])", "$1_$2").ToLowerInvariant();
-                if (string.IsNullOrEmpty(item.PrefixText))
+                if (string.IsNullOrEmpty(item.PrefixText) && string.IsNullOrEmpty(item.SuffixText))
                 {
                     item.Label = stripped;
                 }
@@ -747,7 +776,11 @@ public partial class IdCardDockerPanel : UserControl
         SizePt = src.SizePt,
         Bold = src.Bold,
         Italic = src.Italic,
-        ColorHex = src.ColorHex
+        ColorHex = src.ColorHex,
+        OutlineWidthMm = src.OutlineWidthMm,
+        OutlineColorHex = src.OutlineColorHex,
+        OutlineBehindFill = src.OutlineBehindFill,
+        OutlineScaleWithObject = src.OutlineScaleWithObject
     };
 
     private void OpenFolderButton_Click(object sender, RoutedEventArgs e)

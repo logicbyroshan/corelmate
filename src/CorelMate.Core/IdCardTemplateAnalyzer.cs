@@ -27,6 +27,10 @@ public sealed class IdCardTextShapeInput
     public bool Italic { get; set; }
     public string Alignment { get; set; } = "left";
     public string ColorHex { get; set; } = "#000000";
+    public double OutlineWidthMm { get; set; }
+    public string OutlineColorHex { get; set; } = string.Empty;
+    public bool OutlineBehindFill { get; set; }
+    public bool OutlineScaleWithObject { get; set; }
     public double XMm { get; set; }
     public double YMm { get; set; }
     public double WidthMm { get; set; }
@@ -125,6 +129,10 @@ public sealed class IdCardFieldPlanItem
     public bool Bold { get; set; }
     public bool Italic { get; set; }
     public string ColorHex { get; set; } = "#000000";
+    public double OutlineWidthMm { get; set; }
+    public string OutlineColorHex { get; set; } = string.Empty;
+    public bool OutlineBehindFill { get; set; }
+    public bool OutlineScaleWithObject { get; set; }
 
     public string DisplayTitle =>
         Role == IdCardItemRole.PhotoFrame ? "Photo Frame" :
@@ -207,6 +215,7 @@ public static class IdCardTemplateAnalyzer
         "@Email",
         "@Address",
         "@City",
+        "@Age",
         "@ValidUpto",
         "@House",
         "@BusRoute",
@@ -296,6 +305,7 @@ public static class IdCardTemplateAnalyzer
         "ALT NO", "ALT. NO.", "ALTERNATE NO", "ALTERNATE NO.", "HOME NO", "HOME NO.", "RES. NO.",
         "ADDRESS", "RES. ADDRESS", "PERMANENT ADDRESS", "ADD.",
         "CITY", "TOWN", "VILLAGE", "PLACE", "DISTRICT", "STATE", "PIN", "PIN CODE", "PINCODE", "NAGAR", "SHAHAR",
+        "AGE", "आयु", "उम्र",
         "नगर", "ग्राम", "शहर", "जिला", "पता", "मोबाइल", "फ़ोन", "नाम",
         "NAME", "FULL NAME", "STUDENT NAME", "EMPLOYEE NAME", "STAFF NAME", "EMP NAME", "EMP. NAME", "CANDIDATE NAME", "MEMBER NAME", "HOLDER NAME", "CARD HOLDER", "CARD HOLDER NAME",
         "DESIGNATION", "POST", "ROLE", "JOB TITLE",
@@ -364,6 +374,10 @@ public static class IdCardTemplateAnalyzer
                         Italic = ts.Italic,
                         Alignment = ts.Alignment,
                         ColorHex = ts.ColorHex,
+                        OutlineWidthMm = ts.OutlineWidthMm,
+                        OutlineColorHex = ts.OutlineColorHex,
+                        OutlineBehindFill = ts.OutlineBehindFill,
+                        OutlineScaleWithObject = ts.OutlineScaleWithObject,
                         XMm = ts.XMm,
                         YMm = ts.YMm,
                         WidthMm = ts.WidthMm,
@@ -449,7 +463,11 @@ public static class IdCardTemplateAnalyzer
                 SizePt = st.SizePt,
                 Bold = st.Bold,
                 Italic = st.Italic,
-                ColorHex = st.ColorHex
+                ColorHex = st.ColorHex,
+                OutlineWidthMm = st.OutlineWidthMm,
+                OutlineColorHex = st.OutlineColorHex,
+                OutlineBehindFill = st.OutlineBehindFill,
+                OutlineScaleWithObject = st.OutlineScaleWithObject
             });
         }
 
@@ -574,6 +592,12 @@ public static class IdCardTemplateAnalyzer
             valueType = "phone";
             return "@Phone";
         }
+        if (ContainsAny(rawTrim, "आयु", "उम्र"))
+        {
+            canonicalKey = "age";
+            valueType = "text";
+            return "@Age";
+        }
         if (ContainsAny(rawTrim, "नाम"))
         {
             canonicalKey = "name";
@@ -583,6 +607,12 @@ public static class IdCardTemplateAnalyzer
 
         var upper = Regex.Replace(rawTrim.ToUpperInvariant(), "[^A-Z0-9\\s/]+", " ");
         upper = Regex.Replace(upper, "\\s+", " ").Trim();
+        if (ContainsWord(upper, "AGE") || ContainsAny(upper, "VK Q"))
+        {
+            canonicalKey = "age";
+            valueType = "text";
+            return "@Age";
+        }
 
         if (ContainsAny(upper, "DATE OF BIRTH", "DATE OF BITH", "D O B", "DOB", "BIRTH"))
         {
@@ -937,6 +967,13 @@ public static class IdCardTemplateAnalyzer
             sb.Append("      \"sizePt\": ").Append(f.SizePt.ToString("0.0", CultureInfo.InvariantCulture)).AppendLine(",");
             sb.Append("      \"bold\": ").Append(f.Bold ? "true" : "false").AppendLine(",");
             sb.Append("      \"italic\": ").Append(f.Italic ? "true" : "false").AppendLine(",");
+            if (f.OutlineWidthMm > 0.001 && !string.IsNullOrWhiteSpace(f.OutlineColorHex))
+            {
+                sb.Append("      \"outlineWidthMm\": ").Append(f.OutlineWidthMm.ToString("0.000", CultureInfo.InvariantCulture)).AppendLine(",");
+                sb.Append("      \"outlineColor\": \"").Append(EscapeJson(f.OutlineColorHex)).AppendLine("\",");
+                sb.Append("      \"outlineBehindFill\": ").Append(f.OutlineBehindFill ? "true" : "false").AppendLine(",");
+                sb.Append("      \"outlineScaleWithObject\": ").Append(f.OutlineScaleWithObject ? "true" : "false").AppendLine(",");
+            }
             sb.Append("      \"color\": \"").Append(EscapeJson(f.ColorHex)).AppendLine("\"");
             sb.Append("    }");
             sb.AppendLine(i < plan.DynamicFields.Count - 1 ? "," : string.Empty);
@@ -1223,7 +1260,7 @@ public static class IdCardTemplateAnalyzer
             }
         }
 
-        // 2. Pick-tool selection of a single-line "Label : Value" (or KrutiDev "uxj % vgenkckn")
+        // 2. Pick-tool selection of a single-line "Label : Value" (or KrutiDev "uxj % vgenkckn") or "29 वर्ष"
         if (lines.Length == 1)
         {
             var line0 = lines[0];
@@ -1233,17 +1270,55 @@ public static class IdCardTemplateAnalyzer
                 var trimmedRhs = parsedRhs.Trim();
                 if (!trimmedRhs.StartsWith("@", StringComparison.Ordinal) || line0.IndexOf(':') >= 0 || line0.IndexOf('%') >= 0)
                 {
-                    prefixText = line0.Length > trimmedRhs.Length && line0.EndsWith(trimmedRhs, StringComparison.Ordinal)
-                        ? line0.Substring(0, line0.Length - trimmedRhs.Length)
-                        : parsedLabel + " : ";
+                    if (TrySplitTrailingUnitSuffix(line0, trimmedRhs, out var coreVal, out var autoSuffix))
+                    {
+                        var valIdx = line0.LastIndexOf(trimmedRhs, StringComparison.Ordinal);
+                        prefixText = valIdx >= 0 ? line0.Substring(0, valIdx) : parsedLabel + " : ";
+                        suffixText = autoSuffix;
+                        valuePart = coreVal;
+                    }
+                    else
+                    {
+                        prefixText = line0.Length > trimmedRhs.Length && line0.EndsWith(trimmedRhs, StringComparison.Ordinal)
+                            ? line0.Substring(0, line0.Length - trimmedRhs.Length)
+                            : parsedLabel + " : ";
+                        valuePart = trimmedRhs;
+                    }
                     labelPart = CleanLabelText(parsedLabel);
-                    valuePart = trimmedRhs;
                     lineIndex = 0;
                     return true;
                 }
             }
+            else if (TrySplitTrailingUnitSuffix(line0, line0.Trim(), out var standaloneCore, out var standaloneSuffix))
+            {
+                var leadIdx = line0.IndexOf(line0.Trim(), StringComparison.Ordinal);
+                prefixText = leadIdx > 0 ? line0.Substring(0, leadIdx) : string.Empty;
+                suffixText = standaloneSuffix;
+                valuePart = standaloneCore;
+                labelPart = "Age";
+                lineIndex = 0;
+                return true;
+            }
         }
 
+        return false;
+    }
+
+    private static readonly Regex TrailingUnitRegex = new Regex(
+        "^([0-9Xx?]{1,4})(\\s+(?:वर्ष|yrs\\.?|years?|y|o[\"']?kZ))$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    private static bool TrySplitTrailingUnitSuffix(string fullLine, string rhs, out string coreValue, out string suffixText)
+    {
+        var m = TrailingUnitRegex.Match((rhs ?? string.Empty).Trim());
+        if (m.Success)
+        {
+            coreValue = m.Groups[1].Value;
+            suffixText = m.Groups[2].Value;
+            return true;
+        }
+        coreValue = rhs ?? string.Empty;
+        suffixText = string.Empty;
         return false;
     }
 
@@ -1301,16 +1376,19 @@ public static class IdCardTemplateAnalyzer
                 if (treatAsInlineField)
                 {
                     var keyPlaceholder = NormalizePlaceholderFromLabel(labelPart, out var key, out var valueType);
+                    var hasUnitSuffix = TrySplitTrailingUnitSuffix(lineText, rhsPart, out var coreRhs, out var unitSuffix);
                     var isSingleLineInline = lineCount == 1;
                     var colonOffsetFraction = Math.Min(0.65, Math.Max(0.22, (labelPart.Length + 2.0) / Math.Max(8.0, lineText.Length)));
-                    var estX = isSingleLineInline ? ts.XMm : ts.XMm + ts.WidthMm * colonOffsetFraction;
-                    var estW = isSingleLineInline ? ts.WidthMm : Math.Max(8.0, ts.WidthMm - ts.WidthMm * colonOffsetFraction);
+                    var useFullLineSpan = isSingleLineInline || hasUnitSuffix;
+                    var estX = useFullLineSpan ? ts.XMm : ts.XMm + ts.WidthMm * colonOffsetFraction;
+                    var estW = useFullLineSpan ? ts.WidthMm : Math.Max(8.0, ts.WidthMm - ts.WidthMm * colonOffsetFraction);
                     var prefixText = string.Empty;
-                    if (isSingleLineInline)
+                    var suffixText = string.Empty;
+                    if (useFullLineSpan)
                     {
-                        prefixText = lineText.Length > rhsPart.Length && lineText.EndsWith(rhsPart, StringComparison.Ordinal)
-                            ? lineText.Substring(0, lineText.Length - rhsPart.Length)
-                            : labelPart + " : ";
+                        var rhsIdx = lineText.LastIndexOf(rhsPart, StringComparison.Ordinal);
+                        prefixText = rhsIdx >= 0 ? lineText.Substring(0, rhsIdx) : labelPart + " : ";
+                        suffixText = hasUnitSuffix ? unitSuffix : string.Empty;
                     }
 
                     currentInline = new IdCardFieldPlanItem
@@ -1325,9 +1403,10 @@ public static class IdCardTemplateAnalyzer
                         ValueType = valueType,
                         PairingMode = "inline_key_value",
                         OriginalText = lineText,
-                        SampleValue = rhsPart,
+                        SampleValue = hasUnitSuffix ? coreRhs : rhsPart,
                         IsInlineKeyValuePart = true,
                         PrefixText = prefixText,
+                        SuffixText = suffixText,
                         InlineLineStart = i,
                         InlineLineCount = 1,
                         XMm = estX,
@@ -1339,7 +1418,11 @@ public static class IdCardTemplateAnalyzer
                         SizePt = ts.SizePt,
                         Bold = ts.Bold,
                         Italic = ts.Italic,
-                        ColorHex = ts.ColorHex
+                        ColorHex = ts.ColorHex,
+                        OutlineWidthMm = ts.OutlineWidthMm,
+                        OutlineColorHex = ts.OutlineColorHex,
+                        OutlineBehindFill = ts.OutlineBehindFill,
+                        OutlineScaleWithObject = ts.OutlineScaleWithObject
                     };
                     inlineFields.Add(currentInline);
                     labelLines.Add(labelPart);
@@ -1390,7 +1473,11 @@ public static class IdCardTemplateAnalyzer
             SizePt = ts.SizePt,
             Bold = ts.Bold,
             Italic = ts.Italic,
-            ColorHex = ts.ColorHex
+            ColorHex = ts.ColorHex,
+            OutlineWidthMm = ts.OutlineWidthMm,
+            OutlineColorHex = ts.OutlineColorHex,
+            OutlineBehindFill = ts.OutlineBehindFill,
+            OutlineScaleWithObject = ts.OutlineScaleWithObject
         };
 
         // Handle explicit @Tag, #Tag, or <<Placeholder>> written directly by designer
@@ -1964,7 +2051,11 @@ public static class IdCardTemplateAnalyzer
             SizePt = ts.SizePt,
             Bold = ts.Bold,
             Italic = ts.Italic,
-            ColorHex = ts.ColorHex
+            ColorHex = ts.ColorHex,
+            OutlineWidthMm = ts.OutlineWidthMm,
+            OutlineColorHex = ts.OutlineColorHex,
+            OutlineBehindFill = ts.OutlineBehindFill,
+            OutlineScaleWithObject = ts.OutlineScaleWithObject
         };
     }
 

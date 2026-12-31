@@ -9,7 +9,7 @@ Files/areas affected: Updated `../CorelMeet/crates/print-merge/src/template.rs`,
 What changed:
 1. Added `emptyBackground`, `textAlignOverride`, and `prefixText` in `CorelMeet` (`template.rs`, `engine.rs`).
 2. Converted remaining static template text to curves inside `PrepareTemplateForCorelMeet` before `SaveAsCopy`, and pasted native CorelDRAW background shapes (`DropShadow` + curved static artwork) onto every merged page's `Background` layer below `Merged Fields` inside `OpenMergedDocumentSafely`.
-3. Added horizontal center inference for `cdrNoAlignment` text in `ReadTextShapeProperties`, centered `@Tag` insertion, single-line `prefixText`/`suffixText` handling, `MergeTextAlignComboBox` in `Template -> Merge`, cached COM `_cachedApp` without background polling timers, trailing-`\r` + KrutiDev/Abbasi ` % ` separator parsing, and connected prefix/suffix preservation (`SplitManualSelectionInline` + `MouseEnter` pre-capture + `CloneItem`/`ApplyManualOverrides` fixes).
+3. Added horizontal center inference for `cdrNoAlignment` text in `ReadTextShapeProperties`, centered `@Tag` insertion, `prefixText`/`suffixText` (`FieldPrefixTextBox` + `FieldSuffixTextBox` UI, age unit `29 वर्ष` auto-split, multi-line spacer preservation), text `Outline` (`Width`/`Color`/`BehindFill`/`ScaleWithShape`) end-to-end preservation into `CorelMeet` `Stroke`/`TextSpan.outline`, `MergeTextAlignComboBox`, cached COM `_cachedApp`, and trailing-`\r` + KrutiDev/Abbasi ` % ` separator parsing.
 
 ## 2026-12-29: Rename `IDCard` -> `Template`, Font Preservation & Auto Background `CorelMeet`
 

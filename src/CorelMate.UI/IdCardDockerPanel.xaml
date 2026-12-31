@@ -189,12 +189,22 @@
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="42" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="8" />
+                <ColumnDefinition Width="40" />
+                <ColumnDefinition Width="*" />
               </Grid.ColumnDefinitions>
               <TextBlock Grid.Column="0" Text="Prefix" Style="{StaticResource DockerFieldLabelStyle}" />
               <TextBox x:Name="FieldPrefixTextBox"
                        Grid.Column="1"
                        IsEnabled="False"
                        ToolTip="Connected text kept before the field value (not included in the merged variable)"
+                       PreviewKeyDown="FieldNameTextBox_PreviewKeyDown"
+                       Style="{StaticResource DockerCompactTextBoxStyle}" />
+              <TextBlock Grid.Column="3" Text="Suffix" Style="{StaticResource DockerFieldLabelStyle}" />
+              <TextBox x:Name="FieldSuffixTextBox"
+                       Grid.Column="4"
+                       IsEnabled="False"
+                       ToolTip="Connected text kept after the field value (e.g. ' वर्ष')"
                        PreviewKeyDown="FieldNameTextBox_PreviewKeyDown"
                        Style="{StaticResource DockerCompactTextBoxStyle}" />
             </Grid>

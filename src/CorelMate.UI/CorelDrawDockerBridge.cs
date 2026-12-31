@@ -739,6 +739,7 @@ internal static class CorelDrawDockerBridge
                 if (type == CdrTextShape)
                 {
                     ReadTextShapeProperties(
+                        doc,
                         (object)shape,
                         xMm,
                         wMm,
@@ -749,7 +750,11 @@ internal static class CorelDrawDockerBridge
                         out bool bold,
                         out bool italic,
                         out string alignment,
-                        out string colorHex);
+                        out string colorHex,
+                        out double outlineWidthMm,
+                        out string outlineColorHex,
+                        out bool outlineBehindFill,
+                        out bool outlineScaleWithObject);
 
                     int? partialStart = null;
                     int? partialLen = null;
@@ -842,7 +847,8 @@ internal static class CorelDrawDockerBridge
                     var itemY = isMultiLinePartial ? yMm + inlineLineIdx * itemLineH : yMm;
                     var itemX = xMm;
                     var itemW = wMm;
-                    if (isMultiLinePartial && !string.IsNullOrEmpty(prefixText))
+                    var keepPrefixSuffixOnMultiLine = !isMultiLinePartial || !string.IsNullOrEmpty(suffixText);
+                    if (isMultiLinePartial && !keepPrefixSuffixOnMultiLine && !string.IsNullOrEmpty(prefixText))
                     {
                         var totalChars = Math.Max(8.0, prefixText.Length + valuePart.Length);
                         var frac = Math.Min(0.65, Math.Max(0.22, prefixText.Length / totalChars));
@@ -866,8 +872,8 @@ internal static class CorelDrawDockerBridge
                         OriginalText = text,
                         SampleValue = isInlinePrefixSplit ? valuePart : text.Trim(),
                         IsInlineKeyValuePart = isInlinePrefixSplit,
-                        PrefixText = isInlinePrefixSplit && !isMultiLinePartial ? prefixText : string.Empty,
-                        SuffixText = isInlinePrefixSplit && !isMultiLinePartial ? suffixText : string.Empty,
+                        PrefixText = isInlinePrefixSplit && keepPrefixSuffixOnMultiLine ? prefixText : string.Empty,
+                        SuffixText = isInlinePrefixSplit && keepPrefixSuffixOnMultiLine ? suffixText : string.Empty,
                         InlineLineStart = isInlinePrefixSplit ? inlineLineIdx : 0,
                         InlineLineCount = 1,
                         XMm = itemX,
@@ -879,7 +885,11 @@ internal static class CorelDrawDockerBridge
                         SizePt = sizePt,
                         Bold = bold,
                         Italic = italic,
-                        ColorHex = colorHex
+                        ColorHex = colorHex,
+                        OutlineWidthMm = outlineWidthMm,
+                        OutlineColorHex = outlineColorHex,
+                        OutlineBehindFill = outlineBehindFill,
+                        OutlineScaleWithObject = outlineScaleWithObject
                     });
                 }
                 else
@@ -1481,6 +1491,7 @@ internal static class CorelDrawDockerBridge
             if (shapeType == CdrTextShape)
             {
                 ReadTextShapeProperties(
+                    doc,
                     (object)shape,
                     xMm,
                     wMm,
@@ -1491,7 +1502,11 @@ internal static class CorelDrawDockerBridge
                     out bool bold,
                     out bool italic,
                     out string alignment,
-                    out string colorHex);
+                    out string colorHex,
+                    out double outlineWidthMm,
+                    out string outlineColorHex,
+                    out bool outlineBehindFill,
+                    out bool outlineScaleWithObject);
 
                 input.TextShapes.Add(new IdCardTextShapeInput
                 {
@@ -1505,6 +1520,10 @@ internal static class CorelDrawDockerBridge
                     Italic = italic,
                     Alignment = alignment,
                     ColorHex = colorHex,
+                    OutlineWidthMm = outlineWidthMm,
+                    OutlineColorHex = outlineColorHex,
+                    OutlineBehindFill = outlineBehindFill,
+                    OutlineScaleWithObject = outlineScaleWithObject,
                     XMm = xMm,
                     YMm = yMm,
                     WidthMm = wMm,
@@ -1766,11 +1785,20 @@ internal static class CorelDrawDockerBridge
                 }
             }
 
-            if (delimIdx >= 0)
+            if (!useMappingTagsInPdf &&
+                (!string.IsNullOrEmpty(matchItem.PrefixText) || !string.IsNullOrEmpty(matchItem.SuffixText)))
+            {
+                // Multi-line shape where CorelMeet renders full line "Prefix + Value + Suffix":
+                // replace this line with a blank spacer so vertical spacing of sibling lines stays exact.
+                replacedLines.Add(" ");
+                skipUntilExclusive = matchItem.InlineLineStart + matchItem.InlineLineCount;
+            }
+            else if (delimIdx >= 0)
             {
                 var prefix = line.Substring(0, delimIdx + delimLen).TrimEnd();
                 var replacement = useMappingTagsInPdf
-                    ? " " + (string.IsNullOrWhiteSpace(matchItem.Placeholder) ? "@Field" : matchItem.Placeholder)
+                    ? " " + (string.IsNullOrWhiteSpace(matchItem.Placeholder) ? "@Field" : matchItem.Placeholder) +
+                      (!string.IsNullOrEmpty(matchItem.SuffixText) ? matchItem.SuffixText : string.Empty)
                     : string.Empty;
                 replacedLines.Add(prefix + replacement);
                 skipUntilExclusive = matchItem.InlineLineStart + matchItem.InlineLineCount;
@@ -1891,6 +1919,7 @@ internal static class CorelDrawDockerBridge
     };
 
     private static void ReadTextShapeProperties(
+        dynamic doc,
         object shapeObj,
         double xMm,
         double wMm,
@@ -1901,7 +1930,11 @@ internal static class CorelDrawDockerBridge
         out bool bold,
         out bool italic,
         out string alignment,
-        out string colorHex)
+        out string colorHex,
+        out double outlineWidthMm,
+        out string outlineColorHex,
+        out bool outlineBehindFill,
+        out bool outlineScaleWithObject)
     {
         dynamic shape = shapeObj;
         text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty))
@@ -1944,6 +1977,38 @@ internal static class CorelDrawDockerBridge
         alignment = MapAlignmentName(alignInt);
 
         colorHex = ReadTextColorHex(shape);
+
+        outlineWidthMm = 0.0;
+        outlineColorHex = string.Empty;
+        outlineBehindFill = false;
+        outlineScaleWithObject = false;
+        try
+        {
+            dynamic? outl = null;
+            if (ReadInt(() => (int)shape.Outline.Type, CdrNoOutline) != CdrNoOutline)
+            {
+                outl = shape.Outline;
+            }
+            else if (ReadInt(() => (int)shape.Text.Story.Outline.Type, CdrNoOutline) != CdrNoOutline)
+            {
+                outl = shape.Text.Story.Outline;
+            }
+
+            if (outl != null)
+            {
+                var rawWidthMm = ToMillimeters(doc, ReadDouble(() => (double)outl.Width, 0.0));
+                if (rawWidthMm > 0.001)
+                {
+                    outlineWidthMm = rawWidthMm;
+                    outlineColorHex = ReadColorRgbHex(outl.Color);
+                    outlineBehindFill = ReadBool(() => (bool)outl.BehindFill);
+                    outlineScaleWithObject = ReadBool(() => (bool)outl.ScaleWithShape);
+                }
+            }
+        }
+        catch
+        {
+        }
     }
 
     private static string ReadTextColorHex(dynamic shape)
