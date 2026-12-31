@@ -290,7 +290,7 @@ try {
 } catch {}
 
 # 7. Patch all active Draw .cdws workspaces (v19 - v28) and verify
-Write-Host 'Patching CorelDRAW Draw workspaces (.cdws) with Tools, IDCard & Hindi Dockers...' -ForegroundColor Cyan
+Write-Host 'Patching CorelDRAW Draw workspaces (.cdws) with Tools, Template & Hindi Dockers...' -ForegroundColor Cyan
 $patchMsg = ''
 [bool]$patched = [CorelMate.Core.CorelWorkspacePatcher]::PatchAllUserWorkspaces('', [ref]$patchMsg)
 Write-Host "  $patchMsg" -ForegroundColor $(if ($patched) { 'Green' } else { 'Yellow' })
@@ -358,7 +358,7 @@ if ($stillRunning.Count -gt 0) {
                 $app.FrameWork.AddDocker($idCardGuid, [CorelMate.Core.CorelWorkspacePatcher]::IdCardDockerClassName, $firstDeployedUi)
                 $app.FrameWork.AddDocker($hindiGuid, [CorelMate.Core.CorelWorkspacePatcher]::HindiDockerClassName, $firstDeployedUi)
                 $liveRegistered = $true
-                Write-Host '  [OK] Tools, IDCard, and Hindi Dockers registered on active CorelDRAW instance.' -ForegroundColor Green
+                Write-Host '  [OK] Tools, Template, and Hindi Dockers registered on active CorelDRAW instance.' -ForegroundColor Green
             } elseif ($hadLockedFiles) {
                 Write-Warning 'Skipped live AddDocker because old CorelMate.UI.dll is still locked in memory. Close CorelDRAW and re-run installer.'
             }
@@ -374,7 +374,7 @@ if ($stillRunning.Count -gt 0) {
 
 Write-Host "`n=== CorelMate Installation Complete! ===" -ForegroundColor Green
 Write-Host 'CorelMate Navbar menu (before Help) + right-side Dockers:' -ForegroundColor Cyan
-Write-Host '  CorelMate -> Tools  (Curves | Export | Color | Copy | Images)' -ForegroundColor White
-Write-Host '  CorelMate -> IDCard (Template | Split | Merge via CorelMeet)' -ForegroundColor White
-Write-Host '  CorelMate -> Hindi  (Font Map | English <-> Hindi)' -ForegroundColor White
-Write-Host 'Open CorelDRAW now (or look under Window -> Dockers -> Tools / IDCard / Hindi).' -ForegroundColor Gray
+Write-Host '  CorelMate -> Tools    (Curves | Export | Color | Copy | Images)' -ForegroundColor White
+Write-Host '  CorelMate -> Template (Fields | Split | Merge via CorelMeet)' -ForegroundColor White
+Write-Host '  CorelMate -> Hindi    (Font Map | English <-> Hindi)' -ForegroundColor White
+Write-Host 'Open CorelDRAW now (or look under Window -> Dockers -> Tools / Template / Hindi).' -ForegroundColor Gray

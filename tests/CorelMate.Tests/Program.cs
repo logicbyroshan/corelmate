@@ -47,9 +47,9 @@ try
 	}
 
 	var idCardDockerNode = wsXmlDoc.SelectSingleNode($"//dockers/dockerData[@guid='{CorelWorkspacePatcher.IdCardDockerGuid}']") as System.Xml.XmlElement;
-	if (idCardDockerNode == null || idCardDockerNode.GetAttribute("userCaption") != "IDCard" || idCardDockerNode.GetAttribute("caption") != "IDCard")
+	if (idCardDockerNode == null || idCardDockerNode.GetAttribute("userCaption") != "Template" || idCardDockerNode.GetAttribute("caption") != "Template")
 	{
-		throw new InvalidOperationException("IDCard Docker registration failed or caption is not 'IDCard'.");
+		throw new InvalidOperationException("Template Docker registration failed or caption is not 'Template'.");
 	}
 
 	var fontsDockerNode = wsXmlDoc.SelectSingleNode($"//dockers/dockerData[@guid='{CorelWorkspacePatcher.FontsDockerGuid}']") as System.Xml.XmlElement;
@@ -130,9 +130,9 @@ try
 	}
 
 	var idCardItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CmdIdCardDockerGuid}']") as System.Xml.XmlElement;
-	if (idCardItem == null || idCardItem.GetAttribute("type") != "checkButton" || idCardItem.GetAttribute("check") != $"*Docker('{CorelWorkspacePatcher.IdCardDockerGuid}')" || idCardItem.GetAttribute("userCaption") != "IDCard" || idCardItem.GetAttribute("noBmpOnMenu") != "true" || idCardItem.SelectSingleNode("userSmallBitmap") != null)
+	if (idCardItem == null || idCardItem.GetAttribute("type") != "checkButton" || idCardItem.GetAttribute("check") != $"*Docker('{CorelWorkspacePatcher.IdCardDockerGuid}')" || idCardItem.GetAttribute("userCaption") != "Template" || idCardItem.GetAttribute("noBmpOnMenu") != "true" || idCardItem.SelectSingleNode("userSmallBitmap") != null)
 	{
-		throw new InvalidOperationException("IDCard menu item must be single-word text-only checkButton bound to IDCard Docker.");
+		throw new InvalidOperationException("Template menu item must be single-word text-only checkButton bound to Template Docker.");
 	}
 
 	var fontsItem = wsXmlDoc.SelectSingleNode($"//items/itemData[@guid='{CorelWorkspacePatcher.CmdFontsDockerGuid}']") as System.Xml.XmlElement;
@@ -611,7 +611,7 @@ try
 
 	var inspectSummary = CorelWorkspacePatcher.InspectWorkspaceArchive(syntheticCdws);
 	if (!inspectSummary.Contains("menubar=True") || !inspectSummary.Contains("menu=True") ||
-		!inspectSummary.Contains("tools=True") || !inspectSummary.Contains("idcard=True") ||
+		!inspectSummary.Contains("tools=True") || !inspectSummary.Contains("template=True") ||
 		!inspectSummary.Contains("hindi=True"))
 	{
 		throw new InvalidOperationException($"InspectWorkspaceArchive returned unexpected summary: {inspectSummary}");

@@ -113,7 +113,7 @@ public static class CorelWorkspacePatcher
         if (dockersNode != null)
         {
             EnsureDockerData(dockersNode, ToolsDockerGuid, "Tools", ToolsDockerHostedItemGuid);
-            EnsureDockerData(dockersNode, IdCardDockerGuid, "IDCard", IdCardDockerHostedItemGuid);
+            EnsureDockerData(dockersNode, IdCardDockerGuid, "Template", IdCardDockerHostedItemGuid);
             EnsureDockerData(dockersNode, HindiDockerGuid, "Hindi", HindiDockerHostedItemGuid);
         }
 
@@ -218,8 +218,8 @@ public static class CorelWorkspacePatcher
             {
                 ["type"] = "checkButton",
                 ["check"] = $"*Docker('{IdCardDockerGuid}')",
-                ["userCaption"] = "IDCard",
-                ["userToolTip"] = "Toggle ID Card Template Export Docker"
+                ["userCaption"] = "Template",
+                ["userToolTip"] = "Toggle Template Export, Split & Print Merge Docker"
             });
 
             EnsureItemData(itemsNode, CmdHindiConverterModalGuid, new Dictionary<string, string>
@@ -587,9 +587,9 @@ public static class CorelWorkspacePatcher
             var hasMenuBar = xml.SelectSingleNode($"//commandBarData[@guid='{MenuBarGuid}']/menubar") != null;
             var hasCorelMate = xml.SelectSingleNode($"//items/itemData[@guid='{CorelMateMenuFlyoutGuid}']") != null;
             var hasTools = xml.SelectSingleNode($"//dockers/dockerData[@guid='{ToolsDockerGuid}']") != null;
-            var hasIdCard = xml.SelectSingleNode($"//dockers/dockerData[@guid='{IdCardDockerGuid}']") != null;
+            var hasTemplate = xml.SelectSingleNode($"//dockers/dockerData[@guid='{IdCardDockerGuid}']") != null;
             var hasHindi = xml.SelectSingleNode($"//dockers/dockerData[@guid='{HindiDockerGuid}']") != null;
-            return $"menubar={hasMenuBar}, menu={hasCorelMate}, tools={hasTools}, idcard={hasIdCard}, hindi={hasHindi}";
+            return $"menubar={hasMenuBar}, menu={hasCorelMate}, tools={hasTools}, template={hasTemplate}, hindi={hasHindi}";
         }
         catch (Exception ex)
         {
@@ -698,7 +698,7 @@ public static class CorelWorkspacePatcher
         </dockerData>
       </xsl:if>
       <xsl:if test=""not(./dockerData[@guid='{IdCardDockerGuid}'])"">
-        <dockerData guid=""{IdCardDockerGuid}"" userCaption=""IDCard"" caption=""IDCard"" dock=""fill"" focusStyle=""noThrow"">
+        <dockerData guid=""{IdCardDockerGuid}"" userCaption=""Template"" caption=""Template"" dock=""fill"" focusStyle=""noThrow"">
           <container><item dock=""fill"" guidRef=""{IdCardDockerHostedItemGuid}""/></container>
         </dockerData>
       </xsl:if>
@@ -794,7 +794,7 @@ public static class CorelWorkspacePatcher
         <itemData guid=""a63f9c4c-cmd-mtool-3a15c783d5e7"" type=""checkButton"" check=""*Docker('{ToolsDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""Tools"" userToolTip=""Toggle Curves, Export, Color &amp; Copy Tools Docker""/>
       </xsl:if>
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-midcd-3a15c783d5e5'])"">
-        <itemData guid=""a63f9c4c-cmd-midcd-3a15c783d5e5"" type=""checkButton"" check=""*Docker('{IdCardDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""IDCard"" userToolTip=""Toggle ID Card Template Export Docker""/>
+        <itemData guid=""a63f9c4c-cmd-midcd-3a15c783d5e5"" type=""checkButton"" check=""*Docker('{IdCardDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""Template"" userToolTip=""Toggle Template Export, Split &amp; Print Merge Docker""/>
       </xsl:if>
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
         <itemData guid=""a63f9c4c-cmd-mhind-3a15c783d5e4"" type=""checkButton"" check=""*Docker('{HindiDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""Hindi"" userToolTip=""Toggle Hindi Text Converter Docker""/>

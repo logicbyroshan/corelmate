@@ -48,7 +48,7 @@
           </Grid.ColumnDefinitions>
           <Button x:Name="TemplateTabButton"
                   Grid.Column="0"
-                  Content="Template"
+                  Content="Fields"
                   Click="TabButton_Click"
                   Style="{StaticResource DockerTabActiveStyle}" />
           <Button x:Name="SplitTabButton"
@@ -627,6 +627,12 @@
             <ComboBoxItem Content="CorelDRAW 2017 (v19)" Tag="19" />
           </ComboBox>
         </Grid>
+
+        <CheckBox x:Name="AutoHindiFontMapCheckBox"
+                  Content="Auto Hindi font (Unicode -&gt; DevLys/Kruti)"
+                  IsChecked="True"
+                  Margin="0,0,0,6"
+                  Style="{StaticResource DockerCheckBoxStyle}" />
 
         <Grid>
           <Grid.ColumnDefinitions>

@@ -16,6 +16,15 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 44) - Rename `IDCard` -> `Template`, Font & Multilingual Preservation & Auto Background `CorelMeet`
+
+- **Renamed Docker (`CorelWorkspacePatcher`, `IdCardDockerPanel`, Installer)**:
+  - Renamed the **`IDCard`** Docker & navbar/Window/tray item to **`Template`** (`Fields | Split | Merge` internal tabs).
+- **Preserved Fonts & All Languages (`CorelMeet/fonts.rs`, `CorelMeetClient.cs`, `IdCardDockerPanel`)**:
+  - Added system & background `.cdr` font-table lookup in **`CorelMeet`** (`build_cdr_previews` + `document_to_cdr_version_with`) so DevLys, Kruti Dev, Shree Dev, Shree Lipi, Nirmala UI, Mangal, Noto, and custom fonts stay intact without falling back.
+  - Added **`Auto Hindi font`** option in `Template -> Merge` (`TryPrepareHindiMappedInlineDataAsync`) to convert Devanagari Unicode CSV/XLSX cells into legacy Hindi font encodings when targeting DevLys/KrutiDev/ShreeDev template fields without altering fonts.
+  - Auto-starts/connects `corelmeet.exe serve` in the background when the `Template` Docker loads.
+
 ## CorelMate 1.18.1 (Update 43) - `CorelMeet` Background Print Merge Integration & Template Field Alignment
 
 - **Connected to Standalone `CorelMeet` Engine (`../CorelMeet`, `CorelMeetClient.cs`, `IdCardDockerPanel`)**:
