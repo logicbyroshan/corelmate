@@ -16,6 +16,17 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 45) - Native Curved Background, Intact Shadows & Centered Text Alignment
+
+- **Intact Shadows & Curved Static Background (`CorelDrawDockerBridge`, `CorelMeet`)**:
+  - Added `emptyBackground` support in **`CorelMeet`** (`MergeRequest`) so when driven by CorelMate, CorelMeet writes clean exact-sized merged pages with an empty `Background` layer below `Merged Fields`.
+  - Updated `PrepareTemplateForCorelMeet` to convert all remaining static text on the active template page into native CorelDRAW curves (`ConvertTextInRangeRecursive`) inside its temporary undoable command group before `SaveAsCopy`, leaving original template shapes untouched on `Undo()`.
+  - Updated `OpenMergedDocumentSafely` to copy the native CorelDRAW background page (including all DropShadows, Gradients, PowerClips, and curved static elements) onto every page's `Background` layer strictly beneath `Merged Fields` without shifting shadows or altering static typography.
+- **Centered Text Alignment & Single-Line Inline Fix (`IdCardTemplateAnalyzer`, `CorelDrawDockerBridge`, `IdCardDockerPanel`, `CorelMeet`)**:
+  - Inferred `"center"` alignment in `ReadTextShapeProperties` when CorelDRAW Artistic Text uses `cdrNoAlignment` (`0`) and is horizontally centered on the card, and centered newly inserted `@Tag`s (`InsertFieldOnActivePage`).
+  - Added single-line `prefixText` handling in `IdCardTemplateAnalyzer`, `ApplyTemporaryTemplateMutations`, and `CorelMeet` (`build_aligned_text_shape`) so inline fields like `नगर : इंदौर` render as one centered line without leaving duplicate curved text underneath.
+  - Added **`Text`** alignment selector (`Keep Field Align`, `Center All`, `Left All`, `Right All`) in `Template -> Merge` (`MergeTextAlignComboBox`) wired to `MergeRequest.textAlignOverride`.
+
 ## CorelMate 1.18.1 (Update 44) - Rename `IDCard` -> `Template`, Font & Multilingual Preservation & Auto Background `CorelMeet`
 
 - **Renamed Docker (`CorelWorkspacePatcher`, `IdCardDockerPanel`, Installer)**:

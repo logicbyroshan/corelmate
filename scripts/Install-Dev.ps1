@@ -245,7 +245,7 @@ try {
 Write-Host "`n=== Installation Complete! ===" -ForegroundColor Green
 Write-Host "CorelMate single-word Navbar menu + right-side Dockers installed:" -ForegroundColor Cyan
 Write-Host "  CorelMate (Navbar before Help, text-only)" -ForegroundColor White
-Write-Host "    -> Tools   (Right-side native Docker: Curves | Export | Color)" -ForegroundColor White
-Write-Host "    -> IDCard  (Right-side native Docker: Template | Split Cards)" -ForegroundColor White
+Write-Host "    -> Tools   (Right-side native Docker: Curves | Export | Color | Copy | Images | Split)" -ForegroundColor White
+Write-Host "    -> Template(Right-side native Docker: Fields | Merge via CorelMeet)" -ForegroundColor White
 Write-Host "    -> Hindi   (Right-side native Docker: Font Map | English <-> Hindi)" -ForegroundColor White
 Write-Host "  (Restart CorelDRAW to load updated workspace Dockers & menus)`n" -ForegroundColor Gray

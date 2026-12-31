@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -16,14 +17,17 @@ public partial class ToolsDockerPanel : UserControl
         Export,
         Color,
         Copy,
-        Images
+        Images,
+        Split
     }
 
     private ToolsDocumentSnapshot? _snapshot;
+    private CardSheetSnapshot? _currentSheetSnapshot;
     private ToolsTab _activeTab = ToolsTab.Curves;
     private string _activePageContextKey = string.Empty;
     private string _lastExportedFilePath = string.Empty;
     private bool _suppressImageSelectionJump;
+    private bool _suppressSplitSelectionJump;
 
     public string Title => "Tools";
     public string Caption => "Tools";
@@ -66,6 +70,7 @@ public partial class ToolsDockerPanel : UserControl
                 "color" => ToolsTab.Color,
                 "copy" => ToolsTab.Copy,
                 "images" => ToolsTab.Images,
+                "split" => ToolsTab.Split,
                 "curves" => ToolsTab.Curves,
                 _ => _activeTab
             };
@@ -84,6 +89,7 @@ public partial class ToolsDockerPanel : UserControl
         ColorTabPanel.Visibility = tab == ToolsTab.Color ? Visibility.Visible : Visibility.Collapsed;
         CopyTabPanel.Visibility = tab == ToolsTab.Copy ? Visibility.Visible : Visibility.Collapsed;
         ImagesTabPanel.Visibility = tab == ToolsTab.Images ? Visibility.Visible : Visibility.Collapsed;
+        SplitTabPanel.Visibility = tab == ToolsTab.Split ? Visibility.Visible : Visibility.Collapsed;
 
         var active = (Style)FindResource("DockerTabActiveStyle");
         var inactive = (Style)FindResource("DockerTabInactiveStyle");
@@ -92,6 +98,7 @@ public partial class ToolsDockerPanel : UserControl
         ColorTabButton.Style = tab == ToolsTab.Color ? active : inactive;
         CopyTabButton.Style = tab == ToolsTab.Copy ? active : inactive;
         ImagesTabButton.Style = tab == ToolsTab.Images ? active : inactive;
+        SplitTabButton.Style = tab == ToolsTab.Split ? active : inactive;
     }
 
     private void TabButton_Click(object sender, RoutedEventArgs e)
@@ -111,6 +118,10 @@ public partial class ToolsDockerPanel : UserControl
         else if (ReferenceEquals(sender, ImagesTabButton))
         {
             ApplyActiveTab(ToolsTab.Images);
+        }
+        else if (ReferenceEquals(sender, SplitTabButton))
+        {
+            ApplyActiveTab(ToolsTab.Split);
         }
         else
         {
@@ -155,6 +166,7 @@ public partial class ToolsDockerPanel : UserControl
             UpdateColorUi(snap);
             UpdateCopyUi(snap);
             UpdateImagesUi(snap);
+            UpdateSplitUi();
         }
         else
         {
@@ -181,11 +193,22 @@ public partial class ToolsDockerPanel : UserControl
             CopyBannerText.Foreground = warnBrush;
             CopyToPagesButton.Content = "Copy to Pages";
 
+            _currentSheetSnapshot = null;
+            SplitTabButton.Content = "Split";
+            SheetBannerText.Text = "No active document";
+            SheetBannerText.Foreground = warnBrush;
+            SheetCardSizeText.Text = "Size: —";
+            SheetBreakdownText.Visibility = Visibility.Collapsed;
+            DetectedCardsHeaderText.Text = "Cards (0)";
+            DetectedCardsListBox.ItemsSource = null;
+            SplitToPagesButton.Content = "Split to Pages";
+
             SetTabStatus(CurvesStatusText, "warning", snap.StatusMessage);
             SetTabStatus(ExportStatusText, "warning", snap.StatusMessage);
             SetTabStatus(ColorStatusText, "warning", snap.StatusMessage);
             SetTabStatus(CopyStatusText, "warning", snap.StatusMessage);
             SetTabStatus(ImagesStatusText, "warning", snap.StatusMessage);
+            SetTabStatus(SplitStatusLineText, "warning", snap.StatusMessage);
         }
 
         UpdateActionButtonsState();
@@ -294,6 +317,10 @@ public partial class ToolsDockerPanel : UserControl
         ImagesConvertButton.IsEnabled = hasDoc;
         ImagesScanButton.IsEnabled = hasDoc;
         ImagesUndoButton.IsEnabled = hasDoc;
+        DetectCardsButton.IsEnabled = hasDoc;
+        SplitUndoButton.IsEnabled = hasDoc;
+        var splittable = _currentSheetSnapshot?.Plan.SplitCandidateCards ?? 0;
+        SplitToPagesButton.IsEnabled = hasDoc && splittable > 0;
     }
 
     private void UpdateImagesUi(ToolsDocumentSnapshot snap)
@@ -640,6 +667,7 @@ public partial class ToolsDockerPanel : UserControl
             ToolsTab.Color => ColorStatusText,
             ToolsTab.Copy => CopyStatusText,
             ToolsTab.Images => ImagesStatusText,
+            ToolsTab.Split => SplitStatusLineText,
             _ => CurvesStatusText
         };
 
@@ -651,6 +679,171 @@ public partial class ToolsDockerPanel : UserControl
         else
         {
             SetTabStatus(targetStatus, "warning", msg);
+        }
+    }
+
+    private SheetScopeMode GetSelectedSheetScope()
+    {
+        if (SheetScopeComboBox.SelectedItem is ComboBoxItem cbi &&
+            Enum.TryParse<SheetScopeMode>(cbi.Tag?.ToString(), out var mode))
+        {
+            return mode;
+        }
+        return SheetScopeMode.AllPages;
+    }
+
+    private void SheetScopeComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        RefreshCardSheetState();
+    }
+
+    private void DetectCardsButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshDocumentState(preserveCustomFolder: true);
+        if (_snapshot?.HasActiveDocument == true)
+        {
+            RefreshCardSheetState();
+        }
+    }
+
+    private void UpdateSplitUi()
+    {
+        if (_activeTab == ToolsTab.Split)
+        {
+            RefreshCardSheetState();
+        }
+    }
+
+    private void RefreshCardSheetState()
+    {
+        if (!IsLoaded) return;
+        var sheetSnapshot = CorelDrawDockerBridge.InspectDocumentForCardSheet(GetSelectedSheetScope());
+        _currentSheetSnapshot = sheetSnapshot;
+
+        var plan = sheetSnapshot.Plan;
+        var splittable = plan.SplitCandidateCards;
+        SplitTabButton.Content = splittable > 0 ? $"Split ({splittable})" : "Split";
+
+        if (!sheetSnapshot.HasActiveDocument)
+        {
+            SheetBannerText.Text = "No active CorelDRAW document";
+            SheetBannerText.Foreground = (Brush)FindResource("CorelDockerWarningFg");
+            SheetCardSizeText.Text = "Card Size: —";
+            SheetBreakdownText.Visibility = Visibility.Collapsed;
+            DetectedCardsHeaderText.Text = "Cards (0)";
+            DetectedCardsListBox.ItemsSource = null;
+            SplitToPagesButton.Content = "Split to Pages";
+            SetTabStatus(SplitStatusLineText, "warning", sheetSnapshot.StatusMessage);
+            UpdateActionButtonsState();
+            return;
+        }
+
+        if (splittable > 0)
+        {
+            var gridNote = plan.PageSummaries.Count == 1 &&
+                           plan.PageSummaries[0].ColumnCount > 0 &&
+                           plan.PageSummaries[0].RowCount > 0
+                ? $" • {plan.PageSummaries[0].ColumnCount}×{plan.PageSummaries[0].RowCount}"
+                : string.Empty;
+            var pgWord = plan.NeedsSplitPageCount == 1 ? "page" : "pages";
+            SheetBannerText.Text = $"✓ {splittable} Card(s) Detected ({plan.NeedsSplitPageCount} {pgWord}{gridNote})";
+            SheetBannerText.Foreground = (Brush)FindResource("CorelDockerSuccessFg");
+
+            var sizeLabel = plan.HasMixedSizes
+                ? $"{plan.CanonicalCardWidthMm:0.#} × {plan.CanonicalCardHeightMm:0.#} mm (mixed sizes)"
+                : $"{plan.CanonicalCardWidthMm:0.#} × {plan.CanonicalCardHeightMm:0.#} mm ({plan.CardOrientation})";
+            SheetCardSizeText.Text = $"Card Size: {sizeLabel}";
+
+            if (plan.PageSummaries.Count > 1)
+            {
+                var breakdownParts = plan.PageSummaries
+                    .Where(ps => ps.Cards.Count > 0)
+                    .Select(ps => $"P{ps.PageIndex}:{ps.Cards.Count}");
+                SheetBreakdownText.Text = "Pages: " + string.Join("  ", breakdownParts);
+                SheetBreakdownText.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                SheetBreakdownText.Visibility = Visibility.Collapsed;
+            }
+
+            _suppressSplitSelectionJump = true;
+            try
+            {
+                DetectedCardsListBox.ItemsSource = plan.Cards;
+            }
+            finally
+            {
+                _suppressSplitSelectionJump = false;
+            }
+
+            DetectedCardsHeaderText.Text = $"Cards ({plan.Cards.Count})";
+            SplitToPagesButton.Content = $"Split {splittable} Card(s) → Pages";
+            SetTabStatus(SplitStatusLineText, "success", $"{plan.StatusSummary} Click to move each card onto its own page.");
+        }
+        else
+        {
+            SheetBannerText.Text = plan.TotalCards > 0
+                ? "✓ Already 1 card per card-sized page"
+                : "No multi-card sheet detected";
+            SheetBannerText.Foreground = plan.TotalCards > 0
+                ? (Brush)FindResource("CorelDockerSuccessFg")
+                : (Brush)FindResource("CorelDockerWarningFg");
+
+            SheetCardSizeText.Text = plan.CanonicalCardWidthMm > 0
+                ? $"Card Size: {plan.CanonicalCardWidthMm:0.#} × {plan.CanonicalCardHeightMm:0.#} mm"
+                : "Tip: Group each card or use a border box if cards overlap.";
+            SheetBreakdownText.Visibility = Visibility.Collapsed;
+            DetectedCardsHeaderText.Text = "Cards (0)";
+            DetectedCardsListBox.ItemsSource = null;
+            SplitToPagesButton.Content = "Split to Pages";
+            SetTabStatus(SplitStatusLineText, "normal", sheetSnapshot.StatusMessage);
+        }
+
+        UpdateActionButtonsState();
+    }
+
+    private void DetectedCardsListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressSplitSelectionJump) return;
+        if (DetectedCardsListBox.SelectedItem is DetectedSheetCard card)
+        {
+            CorelDrawDockerBridge.SelectCardShapesOnPage(card.SourcePageIndex, card.ShapeStaticIds);
+        }
+    }
+
+    private void SplitToPagesButton_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshCardSheetState();
+        if (_currentSheetSnapshot == null ||
+            !_currentSheetSnapshot.HasActiveDocument ||
+            _currentSheetSnapshot.Plan.SplitCandidateCards <= 0)
+        {
+            SetTabStatus(SplitStatusLineText, "warning", "No splittable cards found on the chosen scope.");
+            return;
+        }
+
+        var options = new CardSheetSplitOptions
+        {
+            ResizePageToCardSize = ResizeCardPageCheckBox.IsChecked == true,
+            CenterCardOnPage = CenterCardPageCheckBox.IsChecked == true,
+            RemoveOrphanSheetChrome = CleanSheetChromeCheckBox.IsChecked == true,
+            GroupEachCard = GroupCardShapesCheckBox.IsChecked == true
+        };
+
+        SetTabStatus(SplitStatusLineText, "normal", "Moving cards onto separate card-sized pages...");
+        var res = CorelDrawDockerBridge.SplitCardsToSeparatePages(_currentSheetSnapshot, options);
+        if (res.Success)
+        {
+            RefreshDocumentState(preserveCustomFolder: true);
+            ApplyActiveTab(ToolsTab.Split);
+            RefreshCardSheetState();
+            SetTabStatus(SplitStatusLineText, "success", res.Message);
+        }
+        else
+        {
+            SetTabStatus(SplitStatusLineText, "error", res.Message);
         }
     }
 

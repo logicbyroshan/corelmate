@@ -419,6 +419,18 @@ public static class HindiConverterTests
         if (detBilingualArial.RecommendedProfileId == EnglishPhoneticProfile.ProfileId)
             throw new InvalidOperationException("AutoDetector must not falsely classify legacy Remington text as English when font hint is Arial.");
 
+        // 10. Abbasi* Remington Legacy Font Matching -> Unicode <-> DevLys 010
+        var abbasiProfile = registry.FindByFontName("Abbasi Yamini");
+        if (abbasiProfile == null || abbasiProfile.Id != DevLys010Profile.ProfileId)
+            throw new InvalidOperationException("Expected 'Abbasi Yamini' to resolve to DevLys 010 profile.");
+        var abbasiConv = engine.Convert(new ConversionRequest
+        {
+            InputText = "सलौनी जैन",
+            SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+            DestinationProfileId = abbasiProfile.Id
+        });
+        AssertEqual("Unicode -> Abbasi/DevLys 'सलौनी जैन'", "lykSuh tSu", abbasiConv.OutputText);
+
         // English -> Unicode Hindi (Title Case, Lexicon, Clusters, Sanscript/ITRANS)
         AssertEqual("English 'roshan damor' -> Unicode", "रोशन डामोर", bilingualEngine.Convert(new ConversionRequest
         {

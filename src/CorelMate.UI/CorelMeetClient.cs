@@ -32,10 +32,13 @@ internal sealed class CorelMeetMergeRequest
     public string DataPath { get; set; } = string.Empty;
     public List<string> InlineHeaders { get; set; } = new();
     public List<List<string>> InlineRows { get; set; } = new();
+    public Dictionary<string, string> FieldColumnOverrides { get; } = new(StringComparer.OrdinalIgnoreCase);
     public string PhotosDir { get; set; } = string.Empty;
     public string PhotoScale { get; set; } = "fill";
     public int PhotoAnchor { get; set; } = 4;
     public int TargetCdrVersion { get; set; } = 27;
+    public bool EmptyBackground { get; set; }
+    public string TextAlignOverride { get; set; } = string.Empty;
     public string OutputCdrPath { get; set; } = string.Empty;
 }
 
@@ -265,6 +268,23 @@ internal static class CorelMeetClient
         sb.Append($"\"photoScale\":\"{EscapeJson(req.PhotoScale)}\",");
         sb.Append($"\"photoAnchor\":{req.PhotoAnchor},");
         sb.Append($"\"targetCdrVersion\":{req.TargetCdrVersion},");
+        sb.Append($"\"emptyBackground\":{(req.EmptyBackground ? "true" : "false")},");
+        if (!string.IsNullOrWhiteSpace(req.TextAlignOverride))
+        {
+            sb.Append($"\"textAlignOverride\":\"{EscapeJson(req.TextAlignOverride)}\",");
+        }
+        if (req.FieldColumnOverrides.Count > 0)
+        {
+            sb.Append("\"fieldOverrides\":{");
+            var firstOv = true;
+            foreach (var kv in req.FieldColumnOverrides)
+            {
+                if (!firstOv) sb.Append(',');
+                firstOv = false;
+                sb.Append($"\"{EscapeJson(kv.Key)}\":{{\"columnName\":\"{EscapeJson(kv.Value)}\"}}");
+            }
+            sb.Append("},");
+        }
         sb.Append($"\"outputCdrPath\":\"{EscapeJson(req.OutputCdrPath)}\"");
         sb.Append('}');
 
@@ -292,6 +312,7 @@ internal static class CorelMeetClient
     public static async Task<(bool HasOverrides, List<string> Headers, List<List<string>> Rows)> TryPrepareHindiMappedInlineDataAsync(
         IdCardTemplatePlan plan,
         string dataPath,
+        IReadOnlyDictionary<string, string>? fieldColumnOverrides = null,
         CancellationToken ct = default)
     {
         if (plan == null || string.IsNullOrWhiteSpace(dataPath))
@@ -303,16 +324,34 @@ internal static class CorelMeetClient
         var colTargetProfiles = new Dictionary<int, string>();
         var engine = new ConversionEngine(registry);
 
-        // Quick check if any dynamic field uses a non-Unicode legacy Hindi font (DevLys/Kruti/ShreeDev/ShreeLipi)
+        // Quick check if any dynamic field uses a non-Unicode legacy Hindi font (DevLys/Kruti/ShreeDev/ShreeLipi/Abbasi)
         var legacyFields = new List<(IdCardFieldPlanItem Field, string ProfileId)>();
+        AutoDetector? detector = null;
         foreach (var field in plan.DynamicFields)
         {
             if (string.IsNullOrWhiteSpace(field.Font)) continue;
             var profile = registry.FindByFontName(field.Font);
-            if (profile != null &&
-                !string.Equals(profile.Id, UnicodeDevanagariProfile.ProfileId, StringComparison.OrdinalIgnoreCase))
+            if (profile != null)
             {
-                legacyFields.Add((field, profile.Id));
+                if (!string.Equals(profile.Id, UnicodeDevanagariProfile.ProfileId, StringComparison.OrdinalIgnoreCase))
+                {
+                    legacyFields.Add((field, profile.Id));
+                }
+                continue;
+            }
+
+            // Fallback: unknown custom font name whose template sample text is already legacy Hindi ASCII (e.g. Remington/DevLys)
+            var sample = !string.IsNullOrWhiteSpace(field.SampleValue) ? field.SampleValue : field.OriginalText;
+            if (!string.IsNullOrWhiteSpace(sample) && !ContainsDevanagariUnicode(sample))
+            {
+                detector ??= new AutoDetector(registry);
+                var det = detector.Detect(sample);
+                if (!string.IsNullOrWhiteSpace(det.RecommendedProfileId) &&
+                    det.Confidence >= 0.20 &&
+                    !string.Equals(det.RecommendedProfileId, UnicodeDevanagariProfile.ProfileId, StringComparison.OrdinalIgnoreCase))
+                {
+                    legacyFields.Add((field, det.RecommendedProfileId!));
+                }
             }
         }
 
@@ -329,7 +368,34 @@ internal static class CorelMeetClient
 
         foreach (var (field, profileId) in legacyFields)
         {
-            var colIdx = FindMatchingColumnIndex(field, inspected.Headers);
+            var colIdx = -1;
+            string? explicitCol = null;
+            if (fieldColumnOverrides != null)
+            {
+                if (!string.IsNullOrWhiteSpace(field.Id) && fieldColumnOverrides.TryGetValue(field.Id, out var cById))
+                {
+                    explicitCol = cById;
+                }
+                else if (!string.IsNullOrWhiteSpace(field.Placeholder) && fieldColumnOverrides.TryGetValue(field.Placeholder, out var cByPh))
+                {
+                    explicitCol = cByPh;
+                }
+                else if (!string.IsNullOrWhiteSpace(field.Key) && fieldColumnOverrides.TryGetValue(field.Key, out var cByKey))
+                {
+                    explicitCol = cByKey;
+                }
+            }
+
+            if (explicitCol != null)
+            {
+                if (string.IsNullOrWhiteSpace(explicitCol)) continue;
+                colIdx = FindExactHeaderIndex(explicitCol, inspected.Headers);
+            }
+            else
+            {
+                colIdx = FindMatchingColumnIndex(field, inspected.Headers);
+            }
+
             if (colIdx >= 0 && !colTargetProfiles.ContainsKey(colIdx))
             {
                 colTargetProfiles[colIdx] = profileId;
@@ -383,6 +449,44 @@ internal static class CorelMeetClient
         return false;
     }
 
+    public static string ResolveBestMatchingColumn(IdCardFieldPlanItem field, IReadOnlyList<string> headers)
+    {
+        var idx = FindMatchingColumnIndex(field, headers);
+        return idx >= 0 && idx < headers.Count ? headers[idx] : string.Empty;
+    }
+
+    public static string ResolveBestMatchingPhotoColumn(IReadOnlyList<string> headers, IReadOnlyList<string>? kinds = null)
+    {
+        var dummy = new IdCardFieldPlanItem { Placeholder = "@Photo", Label = "Photo", Key = "photo" };
+        var idx = FindMatchingColumnIndex(dummy, headers);
+        if (idx >= 0 && idx < headers.Count) return headers[idx];
+
+        if (kinds != null)
+        {
+            for (var i = 0; i < Math.Min(headers.Count, kinds.Count); i++)
+            {
+                if (string.Equals(kinds[i], "Image", StringComparison.OrdinalIgnoreCase))
+                {
+                    return headers[i];
+                }
+            }
+        }
+        return string.Empty;
+    }
+
+    private static int FindExactHeaderIndex(string columnName, IReadOnlyList<string> headers)
+    {
+        var trimmed = (columnName ?? string.Empty).Trim();
+        for (var i = 0; i < headers.Count; i++)
+        {
+            if (string.Equals(headers[i].Trim(), trimmed, StringComparison.OrdinalIgnoreCase))
+            {
+                return i;
+            }
+        }
+        return -1;
+    }
+
     private static int FindMatchingColumnIndex(IdCardFieldPlanItem field, IReadOnlyList<string> headers)
     {
         var targets = new[]
@@ -424,6 +528,40 @@ internal static class CorelMeetClient
                 {
                     return i;
                 }
+            }
+        }
+
+        // Common synonym fallbacks matching CorelMeet engine
+        string[][] synonyms =
+        {
+            new[] { "name", "fullname", "studentname", "candidatename", "membername" },
+            new[] { "fathername", "father", "fname", "guardian" },
+            new[] { "mobile", "phone", "phoneno", "mobileno", "contact", "tel" },
+            new[] { "city", "town", "place", "village", "district", "nagar" },
+            new[] { "address", "addr", "residence" },
+            new[] { "age", "years", "varsh" },
+            new[] { "type", "category", "role", "group", "designation" },
+            new[] { "photo", "image", "img", "pic", "picture", "avatar" }
+        };
+
+        foreach (var group in synonyms)
+        {
+            var matchesField = false;
+            foreach (var t in targets)
+            {
+                var nt = Norm(t);
+                if (!string.IsNullOrEmpty(nt) && Array.IndexOf(group, nt) >= 0)
+                {
+                    matchesField = true;
+                    break;
+                }
+            }
+            if (!matchesField) continue;
+
+            for (var i = 0; i < headers.Count; i++)
+            {
+                var nh = Norm(headers[i]);
+                if (Array.IndexOf(group, nh) >= 0) return i;
             }
         }
 

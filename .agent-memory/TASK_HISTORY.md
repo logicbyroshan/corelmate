@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-31: Native Curved Background, Intact Shadows & Centered Text Alignment
+
+Task: Fix CorelMeet Print Merge defects where drop shadows separated/shifted, static Hindi text changed instead of staying curved in the background, and dynamic text drifted off-center.
+
+Files/areas affected: Updated `../CorelMeet/crates/print-merge/src/template.rs`, `src/engine.rs`, `tests/merge_tests.rs`; updated `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/CorelMeetClient.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Added `emptyBackground`, `textAlignOverride`, and `prefixText` in `CorelMeet` (`template.rs`, `engine.rs`).
+2. Converted remaining static template text to curves inside `PrepareTemplateForCorelMeet` before `SaveAsCopy`, and pasted native CorelDRAW background shapes (`DropShadow` + curved static artwork) onto every merged page's `Background` layer below `Merged Fields` inside `OpenMergedDocumentSafely`.
+3. Added horizontal center inference for `cdrNoAlignment` text in `ReadTextShapeProperties`, centered `@Tag` insertion, single-line `prefixText` handling, and `MergeTextAlignComboBox` in `Template -> Merge`.
+
 ## 2026-12-29: Rename `IDCard` -> `Template`, Font Preservation & Auto Background `CorelMeet`
 
 Task: Rename `IDCard` to `Template`, ensure `CorelMeet` preserves all existing fonts (DevLys/KrutiDev/ShreeDev/ShreeLipi/Nirmala UI/custom) across all languages, auto-map Unicode Hindi CSV/XLSX cells to legacy Hindi template fonts when needed, auto-run `CorelMeet` in the background from CorelMate, and install both on PC.
