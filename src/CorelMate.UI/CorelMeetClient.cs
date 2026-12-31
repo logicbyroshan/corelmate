@@ -341,7 +341,9 @@ internal static class CorelMeetClient
             }
 
             // Fallback: unknown custom font name whose template sample text is already legacy Hindi ASCII (e.g. Remington/DevLys)
-            var sample = !string.IsNullOrWhiteSpace(field.SampleValue) ? field.SampleValue : field.OriginalText;
+            var sample = !string.IsNullOrWhiteSpace(field.OriginalText)
+                ? field.OriginalText
+                : field.SampleValue;
             if (!string.IsNullOrWhiteSpace(sample) && !ContainsDevanagariUnicode(sample))
             {
                 detector ??= new AutoDetector(registry);

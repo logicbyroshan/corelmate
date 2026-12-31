@@ -896,6 +896,35 @@ try
 	{
 		throw new InvalidOperationException("SuffixText or Outline JSON export failed.");
 	}
+
+	// 31. Exact BaselineYMm / AnchorXMm JSON + Multi-Line Full-Width Prefix Preservation Tests
+	var mlCard = new IdCardPageAnalysisInput { DocumentName = "ExactPos", PageIndex = 1, PageWidthMm = 90.0, PageHeightMm = 130.0 };
+	mlCard.TextShapes.Add(new IdCardTextShapeInput
+	{
+		StaticId = 301,
+		Text = "आयु : 29 साल\rनगर : अहमदाबाद\rमो.नं.: 9876543210",
+		Font = "Nirmala UI",
+		SizePt = 11.0,
+		XMm = 14.0,
+		YMm = 50.0,
+		WidthMm = 62.0,
+		HeightMm = 18.0
+	});
+	var mlPlan = IdCardTemplateAnalyzer.AnalyzePage(mlCard);
+	if (mlPlan.DynamicFields.Count != 3 ||
+		mlPlan.DynamicFields[0].PrefixText != "आयु : " || mlPlan.DynamicFields[0].SuffixText != " साल" ||
+		mlPlan.DynamicFields[1].PrefixText != "नगर : " || Math.Abs(mlPlan.DynamicFields[1].XMm - 14.0) > 0.01 ||
+		mlPlan.DynamicFields[2].PrefixText != "मो.नं.: " || Math.Abs(mlPlan.DynamicFields[2].WidthMm - 62.0) > 0.01)
+	{
+		throw new InvalidOperationException("Multi-line full-width Prefix/Suffix preservation test failed.");
+	}
+	mlPlan.DynamicFields[0].AnchorXMm = 14.0;
+	mlPlan.DynamicFields[0].BaselineYMm = 54.25;
+	var mlJson = IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(mlPlan);
+	if (!mlJson.Contains("\"anchorXMm\": 14.000") || !mlJson.Contains("\"baselineYMm\": 54.250"))
+	{
+		throw new InvalidOperationException("AnchorXMm / BaselineYMm JSON export failed.");
+	}
 }
 finally
 {

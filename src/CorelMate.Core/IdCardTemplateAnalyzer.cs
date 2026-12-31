@@ -122,6 +122,8 @@ public sealed class IdCardFieldPlanItem
     public double YMm { get; set; }
     public double WidthMm { get; set; }
     public double HeightMm { get; set; }
+    public double? AnchorXMm { get; set; }
+    public double? BaselineYMm { get; set; }
     public double CenterYMm => YMm + HeightMm / 2.0;
     public string Alignment { get; set; } = "left";
     public string Font { get; set; } = string.Empty;
@@ -306,7 +308,7 @@ public static class IdCardTemplateAnalyzer
         "ADDRESS", "RES. ADDRESS", "PERMANENT ADDRESS", "ADD.",
         "CITY", "TOWN", "VILLAGE", "PLACE", "DISTRICT", "STATE", "PIN", "PIN CODE", "PINCODE", "NAGAR", "SHAHAR",
         "AGE", "आयु", "उम्र",
-        "नगर", "ग्राम", "शहर", "जिला", "पता", "मोबाइल", "फ़ोन", "नाम",
+        "नगर", "ग्राम", "शहर", "जिला", "पता", "मोबाइल", "मो.नं.", "मो.नं", "मो नं", "मो.", "फ़ोन", "फोन", "नाम",
         "NAME", "FULL NAME", "STUDENT NAME", "EMPLOYEE NAME", "STAFF NAME", "EMP NAME", "EMP. NAME", "CANDIDATE NAME", "MEMBER NAME", "HOLDER NAME", "CARD HOLDER", "CARD HOLDER NAME",
         "DESIGNATION", "POST", "ROLE", "JOB TITLE",
         "DEPARTMENT", "DEPT.", "DEPT", "BRANCH", "STREAM", "COURSE", "BATCH", "SEMESTER", "SEM",
@@ -580,7 +582,7 @@ public static class IdCardTemplateAnalyzer
             valueType = "text";
             return "@City";
         }
-        if (ContainsAny(rawTrim, "मोबाइल"))
+        if (ContainsAny(rawTrim, "मोबाइल", "मो.नं", "मो नं", "मो."))
         {
             canonicalKey = "mobile";
             valueType = "phone";
@@ -962,6 +964,14 @@ public static class IdCardTemplateAnalyzer
             sb.Append("      \"yMm\": ").Append(f.YMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
             sb.Append("      \"widthMm\": ").Append(f.WidthMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
             sb.Append("      \"heightMm\": ").Append(f.HeightMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
+            if (f.AnchorXMm.HasValue)
+            {
+                sb.Append("      \"anchorXMm\": ").Append(f.AnchorXMm.Value.ToString("0.000", CultureInfo.InvariantCulture)).AppendLine(",");
+            }
+            if (f.BaselineYMm.HasValue)
+            {
+                sb.Append("      \"baselineYMm\": ").Append(f.BaselineYMm.Value.ToString("0.000", CultureInfo.InvariantCulture)).AppendLine(",");
+            }
             sb.Append("      \"alignment\": \"").Append(EscapeJson(f.Alignment)).AppendLine("\",");
             sb.Append("      \"font\": \"").Append(EscapeJson(f.Font)).AppendLine("\",");
             sb.Append("      \"sizePt\": ").Append(f.SizePt.ToString("0.0", CultureInfo.InvariantCulture)).AppendLine(",");
@@ -1305,7 +1315,7 @@ public static class IdCardTemplateAnalyzer
     }
 
     private static readonly Regex TrailingUnitRegex = new Regex(
-        "^([0-9Xx?]{1,4})(\\s+(?:वर्ष|yrs\\.?|years?|y|o[\"']?kZ))$",
+        "^([0-9Xx?]{1,4})(\\s+(?:वर्ष|साल|माह|महीने|दिन|बजे|yrs?\\.?|years?|y\\.?|o\\s*[\"']?kZ))$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     private static bool TrySplitTrailingUnitSuffix(string fullLine, string rhs, out string coreValue, out string suffixText)
@@ -1377,19 +1387,9 @@ public static class IdCardTemplateAnalyzer
                 {
                     var keyPlaceholder = NormalizePlaceholderFromLabel(labelPart, out var key, out var valueType);
                     var hasUnitSuffix = TrySplitTrailingUnitSuffix(lineText, rhsPart, out var coreRhs, out var unitSuffix);
-                    var isSingleLineInline = lineCount == 1;
-                    var colonOffsetFraction = Math.Min(0.65, Math.Max(0.22, (labelPart.Length + 2.0) / Math.Max(8.0, lineText.Length)));
-                    var useFullLineSpan = isSingleLineInline || hasUnitSuffix;
-                    var estX = useFullLineSpan ? ts.XMm : ts.XMm + ts.WidthMm * colonOffsetFraction;
-                    var estW = useFullLineSpan ? ts.WidthMm : Math.Max(8.0, ts.WidthMm - ts.WidthMm * colonOffsetFraction);
-                    var prefixText = string.Empty;
-                    var suffixText = string.Empty;
-                    if (useFullLineSpan)
-                    {
-                        var rhsIdx = lineText.LastIndexOf(rhsPart, StringComparison.Ordinal);
-                        prefixText = rhsIdx >= 0 ? lineText.Substring(0, rhsIdx) : labelPart + " : ";
-                        suffixText = hasUnitSuffix ? unitSuffix : string.Empty;
-                    }
+                    var rhsIdx = lineText.LastIndexOf(rhsPart, StringComparison.Ordinal);
+                    var prefixText = rhsIdx >= 0 ? lineText.Substring(0, rhsIdx) : labelPart + " : ";
+                    var suffixText = hasUnitSuffix ? unitSuffix : string.Empty;
 
                     currentInline = new IdCardFieldPlanItem
                     {
@@ -1409,9 +1409,9 @@ public static class IdCardTemplateAnalyzer
                         SuffixText = suffixText,
                         InlineLineStart = i,
                         InlineLineCount = 1,
-                        XMm = estX,
+                        XMm = ts.XMm,
                         YMm = ts.YMm + i * lineHeightMm,
-                        WidthMm = estW,
+                        WidthMm = ts.WidthMm,
                         HeightMm = lineHeightMm,
                         Alignment = ts.Alignment,
                         Font = ts.Font,

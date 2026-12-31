@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-31: Exact Baseline/Anchor Position, Mixed Hindi+English Scripts & Complete Prefix/Suffix Support
+
+Task: Fix fonts losing vertical/horizontal position (especially Hindi and English mixed text), ensure Prefix/Suffix works across single-line and multi-line shapes, ensure mixed Hindi/English conversion/rendering works cleanly, and install cleanly.
+
+Files/areas affected: Updated `../CorelMeet/crates/print-merge/src/fonts.rs`, `src/template.rs`, `src/engine.rs`, `tests/merge_tests.rs`; updated `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.HindiConverter/Profiles/KrutiDev010Profile.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/CorelMeetClient.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Measured exact `BaselineYMm` and `AnchorXMm` via `MeasureExactTextAnchorsInCommandGroup` in CorelDRAW before `Undo()` and applied `origin_y = page_h - baseline_y_mm` + `anchor_x_mm` in `CorelMeet` (`0.00 mm` baseline drift on English, Hindi, mixed, and multi-line shapes).
+2. Preserved `PrefixText`, `SuffixText`, and full-line `XMm`/`WidthMm` across multi-line and single-line inline fields; expanded unit suffix regex (`वर्ष`, `साल`, `माह`, `महीने`, `दिन`, `बजे`, `yrs`, `years`, `o"kZ`).
+3. Added Devanagari glyph capability detection (`font_supports_devanagari` including `.ttc`) and mixed-script span splitting (`build_mixed_script_spans`) in `CorelMeet`, mixed-run font detection (`ResolveMixedRunFont`) in `CorelMate`, and `OriginalText` fallback for `Auto Hindi font`.
+
 ## 2026-12-31: Native Curved Background, Intact Shadows & Centered Text Alignment
 
 Task: Fix CorelMeet Print Merge defects where drop shadows separated/shifted, static Hindi text changed instead of staying curved in the background, and dynamic text drifted off-center.
