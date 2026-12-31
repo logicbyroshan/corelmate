@@ -47,6 +47,7 @@ internal sealed class IdCardDocumentSnapshot
 {
     public bool CorelConnected { get; set; }
     public bool HasActiveDocument { get; set; }
+    public bool IsMergedOutputDocument { get; set; }
     public string DocumentName { get; set; } = string.Empty;
     public string DocumentFullPath { get; set; } = string.Empty;
     public string BaseName { get; set; } = "Untitled_IDCard";
@@ -450,12 +451,15 @@ internal static class CorelDrawDockerBridge
 
             snapshot.PageWidthMm = ToMillimeters(doc, ReadDouble(() => (double)activePage.SizeWidth));
             snapshot.PageHeightMm = ToMillimeters(doc, ReadDouble(() => (double)activePage.SizeHeight));
+            snapshot.IsMergedOutputDocument = IdCardTemplateAnalyzer.IsMergedOutputLayerNames(ReadPageLayerNames(activePage));
 
             var analysisInput = CollectPageAnalysisInput(doc, activePage, snapshot.BaseName, snapshot.ActivePageIndex);
             snapshot.AnalysisInput = analysisInput;
             snapshot.Plan = IdCardTemplateAnalyzer.AnalyzePage(analysisInput);
 
-            snapshot.StatusMessage = $"{snapshot.DocumentName} • {snapshot.PageWidthMm:0.#} × {snapshot.PageHeightMm:0.#} mm ({snapshot.Plan.Orientation})";
+            snapshot.StatusMessage = snapshot.IsMergedOutputDocument
+                ? $"{snapshot.DocumentName} (Merged Output) • {snapshot.PageWidthMm:0.#} × {snapshot.PageHeightMm:0.#} mm"
+                : $"{snapshot.DocumentName} • {snapshot.PageWidthMm:0.#} × {snapshot.PageHeightMm:0.#} mm ({snapshot.Plan.Orientation})";
         }
         catch (Exception ex)
         {
@@ -463,6 +467,33 @@ internal static class CorelDrawDockerBridge
         }
 
         return snapshot;
+    }
+
+    private static List<string> ReadPageLayerNames(dynamic page)
+    {
+        var names = new List<string>();
+        dynamic? layers = null;
+        try { layers = page.Layers; } catch { }
+        if (layers == null) return names;
+
+        var layerCount = ReadInt(() => (int)layers.Count, 0);
+        for (var li = 1; li <= layerCount; li++)
+        {
+            try
+            {
+                dynamic? layer = layers.Item(li);
+                if (layer == null) continue;
+                var layerName = ReadString(() => (string)(layer.Name ?? string.Empty)).Trim();
+                if (!string.IsNullOrWhiteSpace(layerName))
+                {
+                    names.Add(layerName);
+                }
+            }
+            catch
+            {
+            }
+        }
+        return names;
     }
 
     internal sealed class CapturedTextSubSelection

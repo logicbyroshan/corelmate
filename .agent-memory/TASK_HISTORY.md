@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-31: Preserve User Column Mappings Across Print Merge & Refreshes
+
+Task: Fix bug where clicking Run Print Merge cleared manually mapped Excel/CSV columns, triggered unwanted Auto-Match, and changed/scrambled field mappings.
+
+Files/areas affected: Updated `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Prevented `MergeFieldMappingRow.SelectedColumn` (`TwoWay` binding teardown `null` -> `(Skip)`), row callback teardown, and `SyncMergeMappingRows` sync events from overwriting `_userColumnChoices` or saving `(Skip)` to disk.
+2. Fixed `InspectAndLoadDataHeadersAsync` (`preserveUserChoices` parameter honored instead of `&& sameFile`), cleared stale choices cleanly on doc context change before loading saved config, and eliminated the async inspect race inside `RunPrintMergeButton_Click` via `triggerAsyncDataInspect: false`.
+3. Switched persisted/in-memory column choice keys to `IdCardTemplateAnalyzer.GetStableColumnKey` (`shape:{StaticId}:{InlineLineStart}`) with legacy migration (`TryResolveSavedColumnChoice`), added `IsMergedOutputDocument` (`Background` + `Merged Fields`) guard so opening merged `.cdr` files preserves template state, and prevented resurrecting deleted text shapes in `ApplyManualEditsToPlan`.
+
 ## 2026-12-31: Exact Baseline/Anchor Position, Mixed Hindi+English Scripts & Complete Prefix/Suffix Support
 
 Task: Fix fonts losing vertical/horizontal position (especially Hindi and English mixed text), ensure Prefix/Suffix works across single-line and multi-line shapes, ensure mixed Hindi/English conversion/rendering works cleanly, and install cleanly.
