@@ -860,6 +860,42 @@ try
 	{
 		throw new InvalidOperationException("Middle partial selection Prefix/Suffix split failed.");
 	}
+
+	// 30. Age Unit Auto-Suffix ("आयु : 29 वर्ष") + Text Outline JSON Export Tests
+	var ageCard = new IdCardPageAnalysisInput { DocumentName = "AgeOutline", PageIndex = 1, PageWidthMm = 90.0, PageHeightMm = 130.0 };
+	ageCard.TextShapes.Add(new IdCardTextShapeInput
+	{
+		StaticId = 201,
+		Text = "आयु : 29 वर्ष",
+		Font = "Nirmala UI",
+		SizePt = 12.0,
+		ColorHex = "#660022",
+		OutlineWidthMm = 0.45,
+		OutlineColorHex = "#FFFFFF",
+		OutlineBehindFill = true,
+		OutlineScaleWithObject = true,
+		XMm = 10.0,
+		YMm = 40.0,
+		WidthMm = 60.0,
+		HeightMm = 6.0
+	});
+	var agePlan = IdCardTemplateAnalyzer.AnalyzePage(ageCard);
+	if (agePlan.DynamicFields.Count != 1 ||
+		agePlan.DynamicFields[0].Placeholder != "@Age" ||
+		agePlan.DynamicFields[0].PrefixText != "आयु : " ||
+		agePlan.DynamicFields[0].SuffixText != " वर्ष" ||
+		agePlan.DynamicFields[0].SampleValue != "29")
+	{
+		throw new InvalidOperationException("Age unit Prefix/Suffix split failed.");
+	}
+	var ageJson = IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(agePlan);
+	if (!ageJson.Contains("\"suffixText\": \" वर्ष\"") ||
+		!ageJson.Contains("\"outlineWidthMm\": 0.450") ||
+		!ageJson.Contains("\"outlineColor\": \"#FFFFFF\"") ||
+		!ageJson.Contains("\"outlineBehindFill\": true"))
+	{
+		throw new InvalidOperationException("SuffixText or Outline JSON export failed.");
+	}
 }
 finally
 {
