@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-29: `CorelMeet` Background Print Merge & Field Alignment
+
+Task: Extract Print Merge from TraceDraw into a standalone background engine (`../CorelMeet`), connect it to CorelMate (`IDCard` Docker), preserve Left/Center/Right template field alignment, capture clean backgrounds safely, and reopen merged `.cdr` files in CorelDRAW with generated text on top and the background behind.
+
+Files/areas affected: Created `../CorelMeet` workspace (`crates/print-merge`, `app/`); created `src/CorelMate.UI/CorelMeetClient.cs`; updated `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `scripts/Build-Installer.ps1`, `packaging/Install-CorelMate.ps1`, `packaging/Uninstall-CorelMate.ps1`, `README.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Built standalone `CorelMeet` workspace (`corelmeet.exe` localhost HTTP daemon + CLI) extracting CSV/XLSX parsing, counters/random fields, ClipFrame photo placement, QR paths, and v7..=27 `.cdr` writer (`Background` layer behind `Merged Fields` layer).
+2. Added `Align` (`Left`/`Center`/`Right`/`Justify`) override editor in `IDCard -> Template` tab (synced via `Text.Story.Alignment`) and 3rd **`Merge`** tab wired via `CorelMeetClient`.
+3. Added `PrepareTemplateForCorelMeet` (`SaveAsCopy` + `Undo()`) and `OpenMergedDocumentSafely` (`OpenDocument` + layer Z-order check) + bundled `corelmeet.exe` in `Build-Installer.ps1` / `Install-CorelMate.ps1`.
+
 ## 2026-12-29: `Images` Inspector/Converter Tab & `Export` Page Range
 
 Task: Add a `Tools` feature to scan whole document / current page / selection bitmaps (showing DPI & RGB/CMYK mode) and batch-convert their DPI and color mode, plus add custom page `Range` alongside `Current Page` and `All Pages` in `Export`.

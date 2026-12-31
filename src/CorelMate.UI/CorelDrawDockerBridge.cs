@@ -562,7 +562,11 @@ internal static class CorelDrawDockerBridge
                     var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
                     var bold = ReadBool(() => (bool)shape.Text.Story.Bold);
                     var italic = ReadBool(() => (bool)shape.Text.Story.Italic);
-                    var alignInt = ReadInt(() => (int)shape.Text.AlignProperties.Alignment, 1);
+                    var alignInt = ReadInt(() => (int)shape.Text.Story.Alignment, 0);
+                if (alignInt == 0)
+                {
+                    alignInt = ReadInt(() => (int)shape.Text.AlignProperties.Alignment, 1);
+                }
 
                     var inferredTag = IdCardTemplateAnalyzer.InferTagForManualSelection(
                         name,
@@ -741,6 +745,250 @@ internal static class CorelDrawDockerBridge
         }
     }
 
+    public static int DetectHostCdrMajorVersion()
+    {
+        try
+        {
+            var procs = Process.GetProcessesByName("CorelDRW");
+            if (procs.Length > 0)
+            {
+                var major = procs[0].MainModule?.FileVersionInfo.ProductMajorPart ?? 27;
+                return Math.Max(19, Math.Min(27, major));
+            }
+        }
+        catch
+        {
+        }
+        return 27;
+    }
+
+    public static bool PrepareTemplateForCorelMeet(
+        IdCardDocumentSnapshot snapshot,
+        string outputDirectory,
+        out string templateJsonPath,
+        out string backgroundCdrPath,
+        out string outputCdrPath,
+        out int pageIndex,
+        out string errorMessage)
+    {
+        templateJsonPath = string.Empty;
+        backgroundCdrPath = string.Empty;
+        outputCdrPath = string.Empty;
+        pageIndex = Math.Max(1, snapshot.Plan.PageIndex);
+        errorMessage = string.Empty;
+
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            errorMessage = "CorelDRAW is not running.";
+            return false;
+        }
+
+        dynamic? doc = null;
+        var wasDirty = true;
+        var tempMutationsApplied = false;
+        try
+        {
+            doc = app.ActiveDocument;
+            if (doc == null)
+            {
+                errorMessage = "No active document.";
+                return false;
+            }
+            dynamic? activePage = doc.ActivePage;
+            if (activePage == null)
+            {
+                errorMessage = "No active page.";
+                return false;
+            }
+
+            wasDirty = ReadBool(() => (bool)doc.Dirty, true);
+            var origFullPath = ReadString(() => (string)(doc.FullFileName ?? string.Empty));
+            var origDocName = ReadString(() => (string)(doc.Name ?? string.Empty));
+            IdCardTemplateAnalyzer.RebalanceAfterOverrides(snapshot.Plan);
+
+            var outDir = string.IsNullOrWhiteSpace(outputDirectory)
+                ? ReadDefaultOutputDir(doc)
+                : outputDirectory.Trim();
+            Directory.CreateDirectory(outDir);
+
+            templateJsonPath = Path.Combine(outDir, $"{snapshot.BaseName}_Fields.json");
+            var workDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "CorelMeet",
+                "staging");
+            Directory.CreateDirectory(workDir);
+            backgroundCdrPath = Path.Combine(workDir, $"{snapshot.BaseName}_Background_{DateTime.Now:yyyyMMddHHmmss}.cdr");
+            outputCdrPath = Path.Combine(outDir, $"{snapshot.BaseName}_Merged.cdr");
+            if (File.Exists(outputCdrPath))
+            {
+                outputCdrPath = Path.Combine(outDir, $"{snapshot.BaseName}_Merged_{DateTime.Now:HHmmss}.cdr");
+            }
+
+            var json = IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(snapshot.Plan);
+            File.WriteAllText(templateJsonPath, json, new UTF8Encoding(false));
+
+            doc.BeginCommandGroup("CorelMate: Temporary Background Capture");
+            try
+            {
+                tempMutationsApplied = ApplyTemporaryTemplateMutations(activePage, snapshot.Plan, useMappingTagsInPdf: false);
+            }
+            finally
+            {
+                doc.EndCommandGroup();
+            }
+
+            dynamic saveOpts = app.CreateStructSaveAsOptions();
+            doc.SaveAsCopy(backgroundCdrPath, saveOpts);
+            if (string.IsNullOrWhiteSpace(origFullPath) && !string.IsNullOrWhiteSpace(origDocName))
+            {
+                try { doc.Name = origDocName; } catch { }
+            }
+            return File.Exists(backgroundCdrPath);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Template preparation failed: {ex.Message}";
+            return false;
+        }
+        finally
+        {
+            if (tempMutationsApplied && doc is not null)
+            {
+                try { doc!.Undo(); } catch { }
+                if (!wasDirty)
+                {
+                    try { doc!.Dirty = false; } catch { }
+                }
+            }
+            try { app.Refresh(); } catch { }
+        }
+    }
+
+    public static void UpdateShapeAlignment(int pageIndex, int staticId, string alignment)
+    {
+        if (staticId <= 0) return;
+        var app = TryConnectRunningCorelDraw();
+        if (app == null) return;
+
+        dynamic? doc = null;
+        var commandGroupStarted = false;
+        try
+        {
+            dynamic? activeDoc = app.ActiveDocument;
+            if (activeDoc is null) return;
+            doc = activeDoc;
+            dynamic? page = pageIndex >= 1 ? activeDoc!.Pages.Item(pageIndex) : activeDoc!.ActivePage;
+            if (page is null) return;
+
+            object? shapeObj = FindShapeByStaticIdRecursive(page!.Shapes.All(), staticId, new HashSet<int>());
+            if (shapeObj == null) return;
+            dynamic shape = shapeObj;
+            if (ReadInt(() => (int)shape.Type) != CdrTextShape) return;
+
+            var cdrAlign = (alignment ?? "left").Trim().ToLowerInvariant() switch
+            {
+                "center" => 3,
+                "right" => 2,
+                "justify" => 4,
+                _ => 1
+            };
+            if (ReadInt(() => (int)shape.Text.Story.Alignment, 0) == cdrAlign) return;
+
+            activeDoc!.BeginCommandGroup("CorelMate: Update Alignment");
+            commandGroupStarted = true;
+            shape.Text.Story.Alignment = cdrAlign;
+        }
+        catch
+        {
+        }
+        finally
+        {
+            if (commandGroupStarted && doc is not null)
+            {
+                try { doc!.EndCommandGroup(); } catch { }
+            }
+            try { app.Refresh(); } catch { }
+        }
+    }
+
+    public static bool OpenMergedDocumentSafely(string outputCdrPath, out string message)
+    {
+        message = string.Empty;
+        if (string.IsNullOrWhiteSpace(outputCdrPath) || !File.Exists(outputCdrPath))
+        {
+            message = "Merged CDR output file was not created.";
+            return false;
+        }
+
+        var app = TryConnectRunningCorelDraw();
+        if (app == null)
+        {
+            message = "CorelDRAW is not running.";
+            return false;
+        }
+
+        try
+        {
+            dynamic mergedDoc = app.OpenDocument(outputCdrPath);
+            if (mergedDoc == null)
+            {
+                message = $"CorelDRAW could not open '{Path.GetFileName(outputCdrPath)}'.";
+                return false;
+            }
+
+            try
+            {
+                dynamic pages = mergedDoc.Pages;
+                var total = ReadInt(() => (int)pages.Count, 0);
+                for (var i = 1; i <= total; i++)
+                {
+                    dynamic? p = null;
+                    try { p = pages.Item(i); } catch { continue; }
+                    if (p == null) continue;
+
+                    dynamic? bgLayer = null;
+                    dynamic? fgLayer = null;
+                    try
+                    {
+                        dynamic layers = p!.Layers;
+                        var lc = ReadInt(() => (int)layers.Count, 0);
+                        for (var li = 1; li <= lc; li++)
+                        {
+                            dynamic l = layers.Item(li);
+                            var lname = ReadString(() => (string)(l.Name ?? string.Empty));
+                            if (string.Equals(lname, "Background", StringComparison.OrdinalIgnoreCase)) bgLayer = l;
+                            else if (string.Equals(lname, "Merged Fields", StringComparison.OrdinalIgnoreCase)) fgLayer = l;
+                        }
+                        if (bgLayer is not null && fgLayer is not null)
+                        {
+                            dynamic bg = bgLayer;
+                            dynamic fg = fgLayer;
+                            bg.MoveBelow(fg);
+                        }
+                    }
+                    catch { }
+                }
+
+                if (total >= 1)
+                {
+                    try { mergedDoc.Pages.Item(1).Activate(); } catch { }
+                }
+                try { mergedDoc.Dirty = false; } catch { }
+            }
+            catch { }
+
+            try { app.Refresh(); } catch { }
+            message = $"Opened {Path.GetFileName(outputCdrPath)} in CorelDRAW ({ReadInt(() => (int)mergedDoc.Pages.Count, 1)} page(s), text on top).";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = $"Failed to open merged CDR: {ex.Message}";
+            return false;
+        }
+    }
+
     private static IdCardPageAnalysisInput CollectPageAnalysisInput(
         dynamic doc,
         dynamic page,
@@ -786,7 +1034,11 @@ internal static class CorelDrawDockerBridge
                 var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
                 var bold = ReadBool(() => (bool)shape.Text.Story.Bold);
                 var italic = ReadBool(() => (bool)shape.Text.Story.Italic);
-                var alignInt = ReadInt(() => (int)shape.Text.AlignProperties.Alignment, 1);
+                var alignInt = ReadInt(() => (int)shape.Text.Story.Alignment, 0);
+                if (alignInt == 0)
+                {
+                    alignInt = ReadInt(() => (int)shape.Text.AlignProperties.Alignment, 1);
+                }
 
                 input.TextShapes.Add(new IdCardTextShapeInput
                 {

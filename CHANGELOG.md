@@ -16,6 +16,14 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 43) - `CorelMeet` Background Print Merge Integration & Template Field Alignment
+
+- **Connected to Standalone `CorelMeet` Engine (`../CorelMeet`, `CorelMeetClient.cs`, `IdCardDockerPanel`)**:
+  - Extracted Print Merge (`CSV`/`XLSX`, counters, random numbers, photos with ClipFrame masking, QR codes, and `.cdr` v7–27 output) from TraceDraw into a standalone background service/CLI (`CorelMeet/target/release/corelmeet.exe`).
+  - Added **`Align`** (`Left` / `Center` / `Right` / `Justify`) override editor on the `IDCard` -> `Template` tab (synced with CorelDRAW `Text.Story.Alignment` and exported in `*_Fields.json`).
+  - Added 3rd **`Merge`** tab inside `IDCard` Docker to inspect CSV/XLSX files, auto-start/connect to background `CorelMeet`, safely capture clean `*_Background.cdr` via `SaveAsCopy` + `Undo()`, run the Print Merge in `CorelMeet`, and automatically reopen `*_Merged.cdr` inside running CorelDRAW with **`Merged Fields`** strictly on top of **`Background`**.
+  - Updated `Build-Installer.ps1`, `Install-CorelMate.ps1`, and `Uninstall-CorelMate.ps1` to bundle and stage `corelmeet.exe`.
+
 ## CorelMate 1.18.1 (Update 42) - `Images` Inspector/Converter Tab & `Export` Page Range
 
 - **`Images` Tab (`ToolsDockerPanel`, `CorelDrawDockerBridge`, `ImageInspectionHelper`)**:
