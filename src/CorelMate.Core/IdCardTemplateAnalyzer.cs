@@ -1104,6 +1104,97 @@ public static class IdCardTemplateAnalyzer
         return false;
     }
 
+    /// <summary>
+    /// Extracts a connected inline prefix (e.g. <c>"नगर : "</c> or <c>"City : "</c>) when the user
+    /// selects either a partial substring inside CorelDRAW's Text Tool or an inline key-value text shape,
+    /// leaving only the selected/RHS portion as the template field's dynamic value.
+    /// </summary>
+    public static bool SplitManualSelectionInlinePrefix(
+        string? fullText,
+        int? partialSelStart,
+        int? partialSelLength,
+        out string prefixText,
+        out string labelPart,
+        out string valuePart,
+        out int lineIndex,
+        out int lineCount)
+    {
+        prefixText = string.Empty;
+        labelPart = string.Empty;
+        valuePart = string.Empty;
+        lineIndex = 0;
+
+        var normalized = NormalizeLineBreaks(fullText);
+        var lines = normalized.Split('\n');
+        lineCount = Math.Max(1, lines.Length);
+
+        // 1. Explicit partial Text Tool selection (e.g. highlighted "अहमदाबाद" in "नगर : अहमदाबाद")
+        if (partialSelStart.HasValue && partialSelLength.HasValue &&
+            partialSelStart.Value >= 0 && partialSelLength.Value > 0 &&
+            partialSelStart.Value < normalized.Length)
+        {
+            var start = partialSelStart.Value;
+            var len = Math.Min(partialSelLength.Value, normalized.Length - start);
+            var selectedSlice = normalized.Substring(start, len);
+
+            if (!string.IsNullOrWhiteSpace(selectedSlice) && selectedSlice.IndexOf('\n') < 0)
+            {
+                var lineStartOffset = 0;
+                for (var i = 0; i < lines.Length; i++)
+                {
+                    var lineEndOffset = lineStartOffset + lines[i].Length;
+                    if (start >= lineStartOffset && start <= lineEndOffset)
+                    {
+                        lineIndex = i;
+                        var colStart = start - lineStartOffset;
+                        var rawPrefix = lines[i].Substring(0, colStart);
+                        var rawAfter = colStart + len < lines[i].Length
+                            ? lines[i].Substring(colStart + len)
+                            : string.Empty;
+
+                        if (colStart > 0 && string.IsNullOrWhiteSpace(rawAfter) && selectedSlice.Trim().Length > 0)
+                        {
+                            // Include leading spaces between prefix and selection in PrefixText so SampleValue is strictly the selected value.
+                            var leadWs = rawPrefix.Length == 0 || char.IsWhiteSpace(rawPrefix[rawPrefix.Length - 1])
+                                ? string.Empty
+                                : new string(selectedSlice.TakeWhile(char.IsWhiteSpace).ToArray());
+                            prefixText = rawPrefix + leadWs;
+                            valuePart = selectedSlice.Trim();
+                            labelPart = CleanLabelText(Regex.Replace(prefixText, "[\\s:–-]+$", string.Empty));
+                            return true;
+                        }
+                        break;
+                    }
+                    lineStartOffset = lineEndOffset + 1;
+                }
+            }
+        }
+
+        // 2. Pick-tool selection of a single-line "Label : Value" text object ("नगर : अहमदाबाद")
+        if (lines.Length == 1)
+        {
+            var line0 = lines[0];
+            if (TryMatchInlineKeyValueLine(line0.Trim(), out var parsedLabel, out var parsedRhs) &&
+                !string.IsNullOrWhiteSpace(parsedRhs))
+            {
+                var trimmedRhs = parsedRhs.Trim();
+                // Do not re-split if the entire text is already a pure "@Tag" token
+                if (!trimmedRhs.StartsWith("@", StringComparison.Ordinal) || line0.IndexOf(':') >= 0)
+                {
+                    prefixText = line0.Length > trimmedRhs.Length && line0.EndsWith(trimmedRhs, StringComparison.Ordinal)
+                        ? line0.Substring(0, line0.Length - trimmedRhs.Length)
+                        : parsedLabel + " : ";
+                    labelPart = CleanLabelText(parsedLabel);
+                    valuePart = trimmedRhs;
+                    lineIndex = 0;
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static bool TryAnalyzeCompositeInlineLines(
         IdCardTextShapeInput ts,
         double pageHeightMm,

@@ -826,6 +826,23 @@ try
 	{
 		throw new InvalidOperationException("Hindi label normalization failed for 'नगर'.");
 	}
+
+	// 28. Manual Selection Partial Text Tool & Inline Key-Value Split Tests
+	if (!IdCardTemplateAnalyzer.SplitManualSelectionInlinePrefix("नगर : अहमदाबाद", 6, 8, out var p1Prefix, out var p1Label, out var p1Val, out var p1Line, out var p1Cnt) ||
+		p1Prefix != "नगर : " || p1Label != "नगर" || p1Val != "अहमदाबाद" || p1Line != 0 || p1Cnt != 1)
+	{
+		throw new InvalidOperationException("Partial Text Tool selection split failed for 'नगर : अहमदाबाद'.");
+	}
+	if (!IdCardTemplateAnalyzer.SplitManualSelectionInlinePrefix("नगर : अहमदाबाद", null, null, out var p2Prefix, out var p2Label, out var p2Val, out _, out _) ||
+		p2Prefix != "नगर : " || p2Label != "नगर" || p2Val != "अहमदाबाद")
+	{
+		throw new InvalidOperationException("Whole-shape inline split failed for 'नगर : अहमदाबाद'.");
+	}
+	if (!IdCardTemplateAnalyzer.SplitManualSelectionInlinePrefix("गुरु भक्त\nनगर : अहमदाबाद", 16, 8, out var p3Prefix, out var p3Label, out var p3Val, out var p3Line, out var p3Cnt) ||
+		p3Prefix != "नगर : " || p3Label != "नगर" || p3Val != "अहमदाबाद" || p3Line != 1 || p3Cnt != 2)
+	{
+		throw new InvalidOperationException("Multi-line partial Text Tool split failed.");
+	}
 }
 finally
 {

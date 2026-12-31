@@ -213,6 +213,19 @@ public partial class IdCardDockerPanel : UserControl
                 existing.Label = ov.Label;
                 existing.ValueType = ov.ValueType;
                 existing.PairingMode = ov.PairingMode;
+                existing.IsInlineKeyValuePart = ov.IsInlineKeyValuePart;
+                existing.PrefixText = ov.PrefixText;
+                if (!string.IsNullOrWhiteSpace(ov.SampleValue))
+                {
+                    existing.SampleValue = ov.SampleValue;
+                }
+                if (ov.WidthMm > 0)
+                {
+                    existing.XMm = ov.XMm;
+                    existing.YMm = ov.YMm;
+                    existing.WidthMm = ov.WidthMm;
+                    existing.HeightMm = ov.HeightMm;
+                }
                 if (!string.IsNullOrWhiteSpace(ov.Alignment))
                 {
                     existing.Alignment = ov.Alignment;
@@ -357,12 +370,32 @@ public partial class IdCardDockerPanel : UserControl
         var updatedCount = 0;
         foreach (var sel in selectedItems)
         {
-            var overrideKey = $"{_currentSnapshot.Plan.PageIndex}:{sel.ShapeStaticId}:0";
-            var existing = _currentSnapshot.Plan.AllItems.FirstOrDefault(i => i.ShapeStaticId == sel.ShapeStaticId && !i.IsInlineKeyValuePart);
+            var overrideKey = $"{_currentSnapshot.Plan.PageIndex}:{sel.ShapeStaticId}:{sel.InlineLineStart}";
+            var existing = _currentSnapshot.Plan.AllItems.FirstOrDefault(i =>
+                i.ShapeStaticId == sel.ShapeStaticId &&
+                i.InlineLineStart == sel.InlineLineStart);
 
             if (existing != null)
             {
-                if (existing.Role == IdCardItemRole.StaticKept)
+                if (sel.IsInlineKeyValuePart)
+                {
+                    existing.Role = IdCardItemRole.DynamicValue;
+                    existing.IsInlineKeyValuePart = true;
+                    existing.PrefixText = sel.PrefixText;
+                    existing.SampleValue = sel.SampleValue;
+                    existing.PairingMode = sel.PairingMode;
+                    existing.Label = sel.Label;
+                    existing.Placeholder = sel.Placeholder;
+                    existing.Key = sel.Key;
+                    existing.ValueType = sel.ValueType;
+                    existing.XMm = sel.XMm;
+                    existing.YMm = sel.YMm;
+                    existing.WidthMm = sel.WidthMm;
+                    existing.HeightMm = sel.HeightMm;
+                    EnsureUniqueManualKey(_currentSnapshot.Plan, existing);
+                    updatedCount++;
+                }
+                else if (existing.Role == IdCardItemRole.StaticKept)
                 {
                     existing.Role = sel.Role != IdCardItemRole.StaticKept ? sel.Role : IdCardItemRole.DynamicValue;
                     if (string.IsNullOrWhiteSpace(existing.Placeholder) ||
@@ -641,6 +674,7 @@ public partial class IdCardDockerPanel : UserControl
         SampleValue = src.SampleValue,
         MultiLine = src.MultiLine,
         IsInlineKeyValuePart = src.IsInlineKeyValuePart,
+        PrefixText = src.PrefixText,
         InlineLineStart = src.InlineLineStart,
         InlineLineCount = src.InlineLineCount,
         XMm = src.XMm,
