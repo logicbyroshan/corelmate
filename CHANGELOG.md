@@ -16,6 +16,16 @@ Project branding and open-source documentation details are recorded in [.agents/
  
 Task 9 Modern UI Design System details are recorded in [.agents/CHANGELOG.md](.agents/CHANGELOG.md).
 
+## CorelMate 1.18.1 (Update 47) - Preserve User Column Mappings Across Print Merge & Refreshes
+
+- **Preserve User Excel/CSV Column Choices (`IdCardDockerPanel`, `IdCardTemplateAnalyzer`)**:
+  - Guarded `MergeFieldMappingRow.SelectedColumn` against `null` values pushed by WPF `ComboBox` `TwoWay` bindings when clearing/rebuilding rows, detached row callbacks prior to `Clear()`, and suppressed `OnRowColumnSelectionChanged` during syncs so clicking **`Run Print Merge`** or refreshing never resets user column selections to `(Skip)`.
+  - Fixed `InspectAndLoadDataHeadersAsync` (removed `&& sameFile` override) and `RefreshDocumentStateInternal` (`triggerAsyncDataInspect: false` inside `RunPrintMergeButton_Click`) so background/first-time header loading preserves loaded and manually chosen column mappings instead of wiping `_userColumnChoices` and re-running Auto-Match.
+  - Keyed stored column mappings by stable `GetStableColumnKey` (`shape:{StaticId}:{InlineLineStart}`) with automatic legacy fallback (`field_N` / `@Tag` via `TryResolveSavedColumnChoice`) so adding/reordering fields never shifts column mappings onto adjacent fields.
+- **Merged Output Guard & Deleted Shape Guard (`CorelDrawDockerBridge`, `IdCardDockerPanel`)**:
+  - Added `IsMergedOutputDocument` detection (`Background` + `Merged Fields` layers) so inspecting/switching to generated `*_Merged.cdr` output preserves active template state and blocks accidental merging of a merged output file.
+  - Restricted `ApplyManualEditsToPlan` fallback re-insertion to verified `PhotoFrame` graphic shapes so deleted text shapes are never resurrected.
+
 ## CorelMate 1.18.1 (Update 46) - Exact Anchor X, Zero Font Override, Mixed Font Spans & Saved Design Configs
 
 - **Strict Field Font Preservation (`CorelMeet/engine.rs`, `CorelMeetClient.cs`)**:

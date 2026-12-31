@@ -991,6 +991,43 @@ try
 	{
 		throw new InvalidOperationException("TemplateDesignConfigStore.Load round-trip mismatch.");
 	}
+
+	// 33. Stable Column Mapping Key Preservation & Merged Output Layer Detection Tests
+	var fShape9 = new IdCardFieldPlanItem { Id = "field_1", ShapeStaticId = 9, InlineLineStart = 0, Placeholder = "@City" };
+	var fShape12 = new IdCardFieldPlanItem { Id = "field_2", ShapeStaticId = 12, InlineLineStart = 0, Placeholder = "@Name" };
+	if (IdCardTemplateAnalyzer.GetStableColumnKey(fShape9) != "shape:9:0" ||
+		IdCardTemplateAnalyzer.GetStableColumnKey(fShape12) != "shape:12:0")
+	{
+		throw new InvalidOperationException("GetStableColumnKey mismatch.");
+	}
+
+	var choices = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+	{
+		["shape:9:0"] = "Nagar",
+		["field_2"] = "(Skip)"
+	};
+	var headersList = new[] { "FullName", "Nagar", "Mobile" };
+
+	// Even when sequential field.Id shifts from field_1 to field_3 after inserting/reordering fields, shape:9:0 keeps "Nagar"!
+	fShape9.Id = "field_3";
+	if (!IdCardTemplateAnalyzer.TryResolveSavedColumnChoice(fShape9, choices, headersList, "(Skip)", out var resolvedNagar, out var migratedNagar) ||
+		resolvedNagar != "Nagar" || migratedNagar)
+	{
+		throw new InvalidOperationException("Stable column key should preserve choice across field_N renumbering.");
+	}
+
+	// Legacy key field_2 migrates cleanly to shape:12:0 including explicit "(Skip)".
+	if (!IdCardTemplateAnalyzer.TryResolveSavedColumnChoice(fShape12, choices, headersList, "(Skip)", out var resolvedSkip, out var migratedSkip) ||
+		resolvedSkip != "(Skip)" || !migratedSkip)
+	{
+		throw new InvalidOperationException("Legacy key migration for (Skip) failed.");
+	}
+
+	if (!IdCardTemplateAnalyzer.IsMergedOutputLayerNames(new[] { "Guides", "Background", "Merged Fields" }) ||
+		IdCardTemplateAnalyzer.IsMergedOutputLayerNames(new[] { "Layer 1" }))
+	{
+		throw new InvalidOperationException("IsMergedOutputLayerNames detection failed.");
+	}
 }
 finally
 {

@@ -575,6 +575,87 @@ public static class IdCardTemplateAnalyzer
         }
     }
 
+    public static string GetStableColumnKey(IdCardFieldPlanItem? field)
+    {
+        if (field == null) return string.Empty;
+        if (field.ShapeStaticId > 0)
+        {
+            return $"shape:{field.ShapeStaticId}:{field.InlineLineStart}";
+        }
+        if (!string.IsNullOrWhiteSpace(field.Placeholder))
+        {
+            return $"tag:{field.Placeholder.Trim()}";
+        }
+        return field.Id ?? string.Empty;
+    }
+
+    public static bool TryResolveSavedColumnChoice(
+        IdCardFieldPlanItem? field,
+        IReadOnlyDictionary<string, string>? savedChoices,
+        IReadOnlyList<string> availableHeaders,
+        string skipColumnOption,
+        out string resolvedColumn,
+        out bool migratedFromLegacyKey)
+    {
+        resolvedColumn = string.Empty;
+        migratedFromLegacyKey = false;
+        if (field == null || savedChoices == null || savedChoices.Count == 0 || availableHeaders.Count == 0)
+        {
+            return false;
+        }
+
+        bool IsValidChoice(string? candidate)
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) return false;
+            if (string.Equals(candidate, skipColumnOption, StringComparison.Ordinal)) return true;
+            for (var i = 0; i < availableHeaders.Count; i++)
+            {
+                if (string.Equals(availableHeaders[i], candidate, StringComparison.Ordinal)) return true;
+            }
+            return false;
+        }
+
+        var stableKey = GetStableColumnKey(field);
+        if (!string.IsNullOrWhiteSpace(stableKey) &&
+            savedChoices.TryGetValue(stableKey, out var direct) &&
+            IsValidChoice(direct))
+        {
+            resolvedColumn = direct!;
+            return true;
+        }
+
+        // Migrate legacy configs previously keyed by sequential field.Id or Placeholder.
+        string?[] legacyKeys = { field.Id, field.Placeholder };
+        foreach (var legacyKey in legacyKeys)
+        {
+            if (!string.IsNullOrWhiteSpace(legacyKey) &&
+                !string.Equals(legacyKey, stableKey, StringComparison.OrdinalIgnoreCase) &&
+                savedChoices.TryGetValue(legacyKey!, out var legacyVal) &&
+                IsValidChoice(legacyVal))
+            {
+                resolvedColumn = legacyVal!;
+                migratedFromLegacyKey = true;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static bool IsMergedOutputLayerNames(IEnumerable<string>? layerNames)
+    {
+        if (layerNames == null) return false;
+        var hasBackground = false;
+        var hasMergedFields = false;
+        foreach (var name in layerNames)
+        {
+            if (string.Equals(name, "Background", StringComparison.OrdinalIgnoreCase)) hasBackground = true;
+            else if (string.Equals(name, "Merged Fields", StringComparison.OrdinalIgnoreCase)) hasMergedFields = true;
+            if (hasBackground && hasMergedFields) return true;
+        }
+        return false;
+    }
+
     public static string NormalizePlaceholderFromLabel(string labelText, out string canonicalKey, out string valueType)
     {
         var rawTrim = (labelText ?? string.Empty).Trim();

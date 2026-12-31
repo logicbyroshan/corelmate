@@ -48,6 +48,7 @@ internal sealed class MergeFieldMappingRow : INotifyPropertyChanged
 {
     private string _selectedColumn = IdCardDockerPanel.SkipColumnOption;
 
+    public string StableKey { get; set; } = string.Empty;
     public string OverrideKey { get; set; } = string.Empty;
     public IdCardFieldPlanItem? Field { get; set; }
     public bool IsPhotoSlot { get; set; }
@@ -62,10 +63,13 @@ internal sealed class MergeFieldMappingRow : INotifyPropertyChanged
         get => _selectedColumn;
         set
         {
+            // WPF TwoWay ComboBox bindings push null/empty when detaching/clearing rows; ignore so saved mappings stay intact.
+            if (string.IsNullOrWhiteSpace(value)) return;
             if (string.Equals(_selectedColumn, value, StringComparison.Ordinal)) return;
-            _selectedColumn = value ?? IdCardDockerPanel.SkipColumnOption;
+            _selectedColumn = value;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedColumn)));
-            SelectionChangedCallback?.Invoke(OverrideKey, _selectedColumn);
+            var callbackKey = !string.IsNullOrWhiteSpace(StableKey) ? StableKey : OverrideKey;
+            SelectionChangedCallback?.Invoke(callbackKey, _selectedColumn);
         }
     }
 
@@ -99,6 +103,8 @@ public partial class IdCardDockerPanel : UserControl
     private bool _suppressFieldEditorEvents;
     private bool _suppressShapeFocusOnBind;
     private bool _suppressConfigSave;
+    private bool _suppressColumnChoiceEvents;
+    private bool _isMergedDocumentActive;
     private string _lastMergedCdrPath = string.Empty;
     private TemplateDockTab _activeTab = TemplateDockTab.Fields;
     private CorelDrawDockerBridge.CapturedTextSubSelection? _lastTextSubSelection;
@@ -137,8 +143,31 @@ public partial class IdCardDockerPanel : UserControl
     }
 
     private void RefreshDocumentState(bool preserveCustomFolder, bool forceResetOverrides)
+        => RefreshDocumentStateInternal(preserveCustomFolder, forceResetOverrides, triggerAsyncDataInspect: true);
+
+    private void RefreshDocumentStateInternal(
+        bool preserveCustomFolder,
+        bool forceResetOverrides,
+        bool triggerAsyncDataInspect)
     {
         var snapshot = CorelDrawDockerBridge.InspectActiveDocumentForIdCard();
+        _isMergedDocumentActive = snapshot.HasActiveDocument && snapshot.IsMergedOutputDocument;
+
+        if (_isMergedDocumentActive &&
+            !forceResetOverrides &&
+            _currentSnapshot != null &&
+            _currentSnapshot.HasActiveDocument &&
+            !_currentSnapshot.IsMergedOutputDocument)
+        {
+            // Keep existing template fields, Excel column mappings, and design config intact while user previews merged CDR output.
+            DocSummaryText.Text = snapshot.StatusMessage;
+            DocSummaryText.ToolTip = snapshot.StatusMessage;
+            SetStatus("warning", "Merged output is open. Switch back to your template document to edit or run Print Merge.");
+            SetMergeStatus("warning", "Merged output is open. Switch back to your template document before re-running Print Merge.");
+            RefreshCorelMeetBadge();
+            return;
+        }
+
         var newDesignKey = snapshot.HasActiveDocument
             ? TemplateDesignConfigStore.BuildDesignKey(
                 snapshot.DocumentFullPath,
@@ -156,10 +185,11 @@ public partial class IdCardDockerPanel : UserControl
         if (forceResetOverrides || contextChanged)
         {
             _manualAddedOrUpdated.Clear();
+            _userColumnChoices.Clear();
             _activeDesignKey = newDesignKey;
             _activePageContextKey = newContextKey;
 
-            if (snapshot.HasActiveDocument)
+            if (snapshot.HasActiveDocument && !_isMergedDocumentActive)
             {
                 savedDataPathToLoad = LoadDesignConfigIntoMemory(newDesignKey, snapshot.ActivePageIndex);
             }
@@ -171,7 +201,7 @@ public partial class IdCardDockerPanel : UserControl
 
         if (snapshot.HasActiveDocument)
         {
-            ApplyManualEditsToPlan(snapshot.Plan);
+            ApplyManualEditsToPlan(snapshot.Plan, snapshot.AnalysisInput);
 
             if (!preserveCustomFolder || string.IsNullOrWhiteSpace(OutputFolderTextBox.Text))
             {
@@ -191,19 +221,28 @@ public partial class IdCardDockerPanel : UserControl
             UpdateActionButtonsState();
             UpdateMergeTemplateSummary(snapshot.Plan);
 
-            if (!string.IsNullOrWhiteSpace(savedDataPathToLoad) &&
+            if (triggerAsyncDataInspect &&
+                !string.IsNullOrWhiteSpace(savedDataPathToLoad) &&
                 File.Exists(savedDataPathToLoad) &&
                 !string.Equals(_inspectedDataPath, savedDataPathToLoad, StringComparison.OrdinalIgnoreCase))
             {
-                _ = InspectAndLoadDataHeadersAsync(savedDataPathToLoad!, preserveChoicesIfSameFile: true);
+                _ = InspectAndLoadDataHeadersAsync(savedDataPathToLoad!, preserveUserChoices: true);
             }
 
-            var fieldCount = snapshot.Plan.DynamicFields.Count + (snapshot.Plan.PhotoSlot.Found ? 1 : 0);
-            SetStatus(
-                fieldCount > 0 ? "success" : "warning",
-                fieldCount > 0
-                    ? $"{fieldCount} template field(s) ready on Page #{snapshot.Plan.PageIndex}."
-                    : "No fields detected. Select shapes in CorelDRAW and click + Add.");
+            if (_isMergedDocumentActive)
+            {
+                SetStatus("warning", "Merged output is open. Switch to your template document to edit or merge.");
+                SetMergeStatus("warning", "Merged output is open. Switch to your template document before running Print Merge.");
+            }
+            else
+            {
+                var fieldCount = snapshot.Plan.DynamicFields.Count + (snapshot.Plan.PhotoSlot.Found ? 1 : 0);
+                SetStatus(
+                    fieldCount > 0 ? "success" : "warning",
+                    fieldCount > 0
+                        ? $"{fieldCount} template field(s) ready on Page #{snapshot.Plan.PageIndex}."
+                        : "No fields detected. Select shapes in CorelDRAW and click + Add.");
+            }
         }
         else
         {
@@ -212,7 +251,7 @@ public partial class IdCardDockerPanel : UserControl
             PhotoSummaryText.Text = "Photo: —";
             FieldsHeaderText.Text = "Fields (0)";
             FieldsListBox.ItemsSource = null;
-            _mergeMappingRows.Clear();
+            ClearMergeMappingRows();
             UpdateMergeMappingEmptyVisibility();
             UpdateActionButtonsState();
             ClearSelectionEditor();
@@ -235,7 +274,7 @@ public partial class IdCardDockerPanel : UserControl
         CorelMeetConnectButton.IsEnabled = !_isSendingApi;
     }
 
-    private void ApplyManualEditsToPlan(IdCardTemplatePlan plan)
+    private void ApplyManualEditsToPlan(IdCardTemplatePlan plan, IdCardPageAnalysisInput? analysisInput = null)
     {
         if (_manualAddedOrUpdated.Count == 0) return;
 
@@ -283,7 +322,8 @@ public partial class IdCardDockerPanel : UserControl
                 }
                 changed = true;
             }
-            else if (ov.Role != IdCardItemRole.StaticKept)
+            else if (ov.Role == IdCardItemRole.PhotoFrame &&
+                     analysisInput?.GraphicShapes?.Any(g => g.StaticId == ov.ShapeStaticId) == true)
             {
                 plan.AllItems.Add(CloneItem(ov));
                 changed = true;
@@ -521,6 +561,8 @@ public partial class IdCardDockerPanel : UserControl
         item.PairingMode = "manual_removed";
         _manualAddedOrUpdated[overrideKey] = CloneItem(item);
 
+        var stableKey = IdCardTemplateAnalyzer.GetStableColumnKey(item);
+        if (!string.IsNullOrWhiteSpace(stableKey)) _userColumnChoices.Remove(stableKey);
         if (!string.IsNullOrWhiteSpace(item.Id)) _userColumnChoices.Remove(item.Id);
         if (!string.IsNullOrWhiteSpace(item.Placeholder)) _userColumnChoices.Remove(item.Placeholder);
 
@@ -706,6 +748,8 @@ public partial class IdCardDockerPanel : UserControl
                 FieldNameTextBox.Text = stripped;
 
                 // Clear stale user column choice for this renamed field so Auto-Match picks the new name if available
+                var stableKey = IdCardTemplateAnalyzer.GetStableColumnKey(item);
+                if (!string.IsNullOrWhiteSpace(stableKey)) _userColumnChoices.Remove(stableKey);
                 if (!string.IsNullOrWhiteSpace(item.Id)) _userColumnChoices.Remove(item.Id);
             }
         }
@@ -915,109 +959,141 @@ public partial class IdCardDockerPanel : UserControl
         MergeTemplateSummaryText.Text = $"Template: {plan.DynamicFields.Count} field(s){photoNote}";
     }
 
+    private void ClearMergeMappingRows()
+    {
+        foreach (var row in _mergeMappingRows)
+        {
+            row.SelectionChangedCallback = null;
+        }
+        _mergeMappingRows.Clear();
+    }
+
     private void SyncMergeMappingRows(bool preserveUserChoices)
     {
         if (!IsLoaded) return;
-        var plan = _currentSnapshot?.Plan;
-        if (plan == null || (plan.DynamicFields.Count == 0 && !plan.PhotoSlot.Found))
+        _suppressColumnChoiceEvents = true;
+        try
         {
-            _mergeMappingRows.Clear();
+            var plan = _currentSnapshot?.Plan;
+            if (plan == null || (plan.DynamicFields.Count == 0 && !plan.PhotoSlot.Found))
+            {
+                ClearMergeMappingRows();
+                UpdateMergeMappingEmptyVisibility();
+                UpdateActionButtonsState();
+                return;
+            }
+
+            var hasHeaders = _loadedHeaders.Count > 0;
+            var options = hasHeaders
+                ? new List<string>(_loadedHeaders.Count + 1) { SkipColumnOption }
+                : new List<string> { NoColumnsOption };
+            if (hasHeaders) options.AddRange(_loadedHeaders);
+
+            if (!preserveUserChoices) _userColumnChoices.Clear();
+
+            ClearMergeMappingRows();
+
+            foreach (var field in plan.DynamicFields)
+            {
+                var overrideKey = !string.IsNullOrWhiteSpace(field.Id) ? field.Id : field.Placeholder;
+                var stableKey = IdCardTemplateAnalyzer.GetStableColumnKey(field);
+                var chosen = NoColumnsOption;
+                if (hasHeaders)
+                {
+                    if (preserveUserChoices &&
+                        IdCardTemplateAnalyzer.TryResolveSavedColumnChoice(
+                            field,
+                            _userColumnChoices,
+                            _loadedHeaders,
+                            SkipColumnOption,
+                            out var saved,
+                            out var migratedFromLegacyKey))
+                    {
+                        chosen = saved;
+                        if (migratedFromLegacyKey && !string.IsNullOrWhiteSpace(stableKey))
+                        {
+                            _userColumnChoices[stableKey] = chosen;
+                        }
+                    }
+                    else
+                    {
+                        var matched = CorelMeetClient.ResolveBestMatchingColumn(field, _loadedHeaders);
+                        chosen = string.IsNullOrWhiteSpace(matched) ? SkipColumnOption : matched;
+                        if (!string.IsNullOrWhiteSpace(stableKey))
+                        {
+                            _userColumnChoices[stableKey] = chosen;
+                        }
+                    }
+                }
+
+                var previewSample = CompactPreview(!string.IsNullOrWhiteSpace(field.SampleValue) ? field.SampleValue : field.OriginalText, 20);
+                var fontHint = string.IsNullOrWhiteSpace(field.Font) ? "Default" : field.Font;
+                _mergeMappingRows.Add(new MergeFieldMappingRow
+                {
+                    StableKey = stableKey,
+                    OverrideKey = overrideKey,
+                    Field = field,
+                    IsPhotoSlot = false,
+                    FieldTitle = IdCardMappingRowViewModel.CleanFieldTitle(field),
+                    FieldSubHint = string.IsNullOrWhiteSpace(previewSample) ? fontHint : $"{fontHint} • \"{previewSample}\"",
+                    HasColumns = hasHeaders,
+                    AvailableColumns = options,
+                    SelectedColumn = chosen,
+                    SelectionChangedCallback = OnRowColumnSelectionChanged
+                });
+            }
+
+            if (plan.PhotoSlot.Found)
+            {
+                const string photoKey = "@Photo";
+                var chosen = NoColumnsOption;
+                if (hasHeaders)
+                {
+                    if (preserveUserChoices &&
+                        _userColumnChoices.TryGetValue(photoKey, out var saved) &&
+                        (string.Equals(saved, SkipColumnOption, StringComparison.Ordinal) ||
+                         _loadedHeaders.Any(h => string.Equals(h, saved, StringComparison.Ordinal))))
+                    {
+                        chosen = saved;
+                    }
+                    else
+                    {
+                        var matched = CorelMeetClient.ResolveBestMatchingPhotoColumn(_loadedHeaders, _loadedKinds);
+                        chosen = string.IsNullOrWhiteSpace(matched) ? SkipColumnOption : matched;
+                        _userColumnChoices[photoKey] = chosen;
+                    }
+                }
+
+                _mergeMappingRows.Add(new MergeFieldMappingRow
+                {
+                    StableKey = photoKey,
+                    OverrideKey = photoKey,
+                    IsPhotoSlot = true,
+                    FieldTitle = "Photo",
+                    FieldSubHint = $"{plan.PhotoSlot.WidthMm:0.#} × {plan.PhotoSlot.HeightMm:0.#} mm slot",
+                    HasColumns = hasHeaders,
+                    AvailableColumns = options,
+                    SelectedColumn = chosen,
+                    SelectionChangedCallback = OnRowColumnSelectionChanged
+                });
+            }
+
             UpdateMergeMappingEmptyVisibility();
             UpdateActionButtonsState();
-            return;
         }
-
-        var hasHeaders = _loadedHeaders.Count > 0;
-        var options = hasHeaders
-            ? new List<string>(_loadedHeaders.Count + 1) { SkipColumnOption }
-            : new List<string> { NoColumnsOption };
-        if (hasHeaders) options.AddRange(_loadedHeaders);
-
-        if (!preserveUserChoices) _userColumnChoices.Clear();
-
-        _mergeMappingRows.Clear();
-
-        foreach (var field in plan.DynamicFields)
+        finally
         {
-            var overrideKey = !string.IsNullOrWhiteSpace(field.Id) ? field.Id : field.Placeholder;
-            var chosen = NoColumnsOption;
-            if (hasHeaders)
-            {
-                if (preserveUserChoices &&
-                    _userColumnChoices.TryGetValue(overrideKey, out var saved) &&
-                    (string.Equals(saved, SkipColumnOption, StringComparison.Ordinal) ||
-                     _loadedHeaders.Any(h => string.Equals(h, saved, StringComparison.Ordinal))))
-                {
-                    chosen = saved;
-                }
-                else
-                {
-                    var matched = CorelMeetClient.ResolveBestMatchingColumn(field, _loadedHeaders);
-                    chosen = string.IsNullOrWhiteSpace(matched) ? SkipColumnOption : matched;
-                    _userColumnChoices[overrideKey] = chosen;
-                }
-            }
-
-            var previewSample = CompactPreview(!string.IsNullOrWhiteSpace(field.SampleValue) ? field.SampleValue : field.OriginalText, 20);
-            var fontHint = string.IsNullOrWhiteSpace(field.Font) ? "Default" : field.Font;
-            _mergeMappingRows.Add(new MergeFieldMappingRow
-            {
-                OverrideKey = overrideKey,
-                Field = field,
-                IsPhotoSlot = false,
-                FieldTitle = IdCardMappingRowViewModel.CleanFieldTitle(field),
-                FieldSubHint = string.IsNullOrWhiteSpace(previewSample) ? fontHint : $"{fontHint} • \"{previewSample}\"",
-                HasColumns = hasHeaders,
-                AvailableColumns = options,
-                SelectedColumn = chosen,
-                SelectionChangedCallback = OnRowColumnSelectionChanged
-            });
+            _suppressColumnChoiceEvents = false;
         }
-
-        if (plan.PhotoSlot.Found)
-        {
-            const string photoKey = "@Photo";
-            var chosen = NoColumnsOption;
-            if (hasHeaders)
-            {
-                if (preserveUserChoices &&
-                    _userColumnChoices.TryGetValue(photoKey, out var saved) &&
-                    (string.Equals(saved, SkipColumnOption, StringComparison.Ordinal) ||
-                     _loadedHeaders.Any(h => string.Equals(h, saved, StringComparison.Ordinal))))
-                {
-                    chosen = saved;
-                }
-                else
-                {
-                    var matched = CorelMeetClient.ResolveBestMatchingPhotoColumn(_loadedHeaders, _loadedKinds);
-                    chosen = string.IsNullOrWhiteSpace(matched) ? SkipColumnOption : matched;
-                    _userColumnChoices[photoKey] = chosen;
-                }
-            }
-
-            _mergeMappingRows.Add(new MergeFieldMappingRow
-            {
-                OverrideKey = photoKey,
-                IsPhotoSlot = true,
-                FieldTitle = "Photo",
-                FieldSubHint = $"{plan.PhotoSlot.WidthMm:0.#} × {plan.PhotoSlot.HeightMm:0.#} mm slot",
-                HasColumns = hasHeaders,
-                AvailableColumns = options,
-                SelectedColumn = chosen,
-                SelectionChangedCallback = OnRowColumnSelectionChanged
-            });
-        }
-
-        UpdateMergeMappingEmptyVisibility();
-        UpdateActionButtonsState();
     }
 
-    private void OnRowColumnSelectionChanged(string overrideKey, string selectedColumn)
+    private void OnRowColumnSelectionChanged(string storageKey, string selectedColumn)
     {
-        if (!string.IsNullOrWhiteSpace(overrideKey) &&
+        if (_suppressColumnChoiceEvents || _suppressConfigSave) return;
+        if (!string.IsNullOrWhiteSpace(storageKey) &&
             !string.Equals(selectedColumn, NoColumnsOption, StringComparison.Ordinal))
         {
-            _userColumnChoices[overrideKey] = selectedColumn;
+            _userColumnChoices[storageKey] = selectedColumn;
             SaveDesignConfigForCurrentContext();
         }
     }
@@ -1041,9 +1117,8 @@ public partial class IdCardDockerPanel : UserControl
         }
     }
 
-    private async System.Threading.Tasks.Task<bool> InspectAndLoadDataHeadersAsync(string dataPath, bool preserveChoicesIfSameFile)
+    private async System.Threading.Tasks.Task<bool> InspectAndLoadDataHeadersAsync(string dataPath, bool preserveUserChoices)
     {
-        var sameFile = string.Equals(_inspectedDataPath, dataPath, StringComparison.OrdinalIgnoreCase) && _loadedHeaders.Count > 0;
         MergeDataSummaryText.Text = "Inspecting data...";
         MergeDataSummaryText.Foreground = (Brush)FindResource("CorelDockerTextSecondary");
 
@@ -1055,7 +1130,7 @@ public partial class IdCardDockerPanel : UserControl
             _loadedHeaders.Clear();
             _loadedKinds.Clear();
             _inspectedDataPath = string.Empty;
-            SyncMergeMappingRows(preserveUserChoices: false);
+            SyncMergeMappingRows(preserveUserChoices: true);
             MergeDataSummaryText.Text = string.IsNullOrWhiteSpace(inspect.Error) ? "Failed to inspect file." : inspect.Error;
             MergeDataSummaryText.Foreground = (Brush)FindResource("CorelDockerErrorFg");
             SetMergeStatus("error", MergeDataSummaryText.Text);
@@ -1068,7 +1143,7 @@ public partial class IdCardDockerPanel : UserControl
         _loadedKinds.AddRange(inspect.Kinds);
         _inspectedDataPath = dataPath;
 
-        SyncMergeMappingRows(preserveUserChoices: preserveChoicesIfSameFile && sameFile);
+        SyncMergeMappingRows(preserveUserChoices: preserveUserChoices);
 
         MergeDataSummaryText.Text = $"✓ {inspect.RowCount} record(s) • {string.Join(", ", inspect.Headers)}";
         MergeDataSummaryText.Foreground = (Brush)FindResource("CorelDockerSuccessFg");
@@ -1129,7 +1204,8 @@ public partial class IdCardDockerPanel : UserControl
 
         try
         {
-            await InspectAndLoadDataHeadersAsync(dialog.FileName, preserveChoicesIfSameFile: false);
+            var sameFileSelected = string.Equals(_inspectedDataPath, dialog.FileName, StringComparison.OrdinalIgnoreCase);
+            await InspectAndLoadDataHeadersAsync(dialog.FileName, preserveUserChoices: sameFileSelected);
             SaveDesignConfigForCurrentContext();
         }
         catch (Exception ex)
@@ -1145,7 +1221,8 @@ public partial class IdCardDockerPanel : UserControl
         if (!string.IsNullOrWhiteSpace(dataPath) && File.Exists(dataPath) &&
             !string.Equals(_inspectedDataPath, dataPath, StringComparison.OrdinalIgnoreCase))
         {
-            await InspectAndLoadDataHeadersAsync(dataPath, preserveChoicesIfSameFile: false);
+            await InspectAndLoadDataHeadersAsync(dataPath, preserveUserChoices: false);
+            SaveDesignConfigForCurrentContext();
             return;
         }
 
@@ -1206,10 +1283,15 @@ public partial class IdCardDockerPanel : UserControl
     {
         if (_isSendingApi) return;
 
-        RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: false);
+        RefreshDocumentStateInternal(preserveCustomFolder: true, forceResetOverrides: false, triggerAsyncDataInspect: false);
         if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
         {
             SetMergeStatus("warning", "Open a template page in CorelDRAW first.");
+            return;
+        }
+        if (_isMergedDocumentActive)
+        {
+            SetMergeStatus("warning", "Active document is a merged output file. Switch back to your template document first.");
             return;
         }
 
@@ -1222,7 +1304,7 @@ public partial class IdCardDockerPanel : UserControl
 
         if (!string.Equals(_inspectedDataPath, dataPath, StringComparison.OrdinalIgnoreCase) || _loadedHeaders.Count == 0)
         {
-            if (!await InspectAndLoadDataHeadersAsync(dataPath, preserveChoicesIfSameFile: true))
+            if (!await InspectAndLoadDataHeadersAsync(dataPath, preserveUserChoices: true))
             {
                 return;
             }
@@ -1250,6 +1332,15 @@ public partial class IdCardDockerPanel : UserControl
 
         try
         {
+            foreach (var row in _mergeMappingRows)
+            {
+                if (!string.IsNullOrWhiteSpace(row.StableKey) &&
+                    row.HasColumns &&
+                    !string.Equals(row.SelectedColumn, NoColumnsOption, StringComparison.Ordinal))
+                {
+                    _userColumnChoices[row.StableKey] = row.SelectedColumn;
+                }
+            }
             SaveDesignConfigForCurrentContext();
             SetMergeStatus("normal", "Preparing template & clean background...");
             if (!CorelDrawDockerBridge.PrepareTemplateForCorelMeet(
