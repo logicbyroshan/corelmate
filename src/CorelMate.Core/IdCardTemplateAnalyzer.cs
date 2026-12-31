@@ -110,6 +110,7 @@ public sealed class IdCardFieldPlanItem
     public string SampleValue { get; set; } = string.Empty;
     public bool MultiLine { get; set; }
     public bool IsInlineKeyValuePart { get; set; }
+    public string PrefixText { get; set; } = string.Empty;
     public int InlineLineStart { get; set; }
     public int InlineLineCount { get; set; }
     public double XMm { get; set; }
@@ -204,6 +205,7 @@ public static class IdCardTemplateAnalyzer
         "@EmergencyContact",
         "@Email",
         "@Address",
+        "@City",
         "@ValidUpto",
         "@House",
         "@BusRoute",
@@ -292,6 +294,8 @@ public static class IdCardTemplateAnalyzer
         "FATHER MOB", "FATHER MOB.", "FATHER'S MOB.", "FATHER PHONE", "PARENT MOB", "PARENT MOB.", "PARENTS MOB.", "PARENT CONTACT",
         "ALT NO", "ALT. NO.", "ALTERNATE NO", "ALTERNATE NO.", "HOME NO", "HOME NO.", "RES. NO.",
         "ADDRESS", "RES. ADDRESS", "PERMANENT ADDRESS", "ADD.",
+        "CITY", "TOWN", "VILLAGE", "PLACE", "DISTRICT", "STATE", "PIN", "PIN CODE", "PINCODE", "NAGAR", "SHAHAR",
+        "नगर", "ग्राम", "शहर", "जिला", "पता", "मोबाइल", "फ़ोन", "नाम",
         "NAME", "FULL NAME", "STUDENT NAME", "EMPLOYEE NAME", "STAFF NAME", "EMP NAME", "EMP. NAME", "CANDIDATE NAME", "MEMBER NAME", "HOLDER NAME", "CARD HOLDER", "CARD HOLDER NAME",
         "DESIGNATION", "POST", "ROLE", "JOB TITLE",
         "DEPARTMENT", "DEPT.", "DEPT", "BRANCH", "STREAM", "COURSE", "BATCH", "SEMESTER", "SEM",
@@ -544,7 +548,39 @@ public static class IdCardTemplateAnalyzer
 
     public static string NormalizePlaceholderFromLabel(string labelText, out string canonicalKey, out string valueType)
     {
-        var upper = Regex.Replace((labelText ?? string.Empty).ToUpperInvariant(), "[^A-Z0-9\\s/]+", " ");
+        var rawTrim = (labelText ?? string.Empty).Trim();
+        if (ContainsAny(rawTrim, "पता"))
+        {
+            canonicalKey = "address";
+            valueType = "address";
+            return "@Address";
+        }
+        if (ContainsAny(rawTrim, "नगर", "शहर", "ग्राम"))
+        {
+            canonicalKey = "city";
+            valueType = "text";
+            return "@City";
+        }
+        if (ContainsAny(rawTrim, "मोबाइल"))
+        {
+            canonicalKey = "mobile";
+            valueType = "phone";
+            return "@Mobile";
+        }
+        if (ContainsAny(rawTrim, "फ़ोन", "फोन"))
+        {
+            canonicalKey = "phone";
+            valueType = "phone";
+            return "@Phone";
+        }
+        if (ContainsAny(rawTrim, "नाम"))
+        {
+            canonicalKey = "name";
+            valueType = "text";
+            return "@Name";
+        }
+
+        var upper = Regex.Replace(rawTrim.ToUpperInvariant(), "[^A-Z0-9\\s/]+", " ");
         upper = Regex.Replace(upper, "\\s+", " ").Trim();
 
         if (ContainsAny(upper, "DATE OF BIRTH", "DATE OF BITH", "D O B", "DOB", "BIRTH"))
@@ -625,11 +661,17 @@ public static class IdCardTemplateAnalyzer
             valueType = "phone";
             return "@Mobile";
         }
-        if (ContainsAny(upper, "ADDRESS", "RESIDENCE", "LOCATION") || ContainsWord(upper, "ADD"))
+        if (ContainsAny(upper, "ADDRESS", "RESIDENCE", "LOCATION", "पता") || ContainsWord(upper, "ADD"))
         {
             canonicalKey = "address";
             valueType = "address";
             return "@Address";
+        }
+        if (ContainsAny(upper, "CITY", "TOWN", "VILLAGE", "NAGAR", "SHAHAR", "नगर", "शहर", "ग्राम") || ContainsWord(upper, "PLACE"))
+        {
+            canonicalKey = "city";
+            valueType = "text";
+            return "@City";
         }
         if (ContainsAny(upper, "DESIGNATION", "JOB TITLE") || ContainsWord(upper, "POST", "ROLE"))
         {
@@ -875,6 +917,10 @@ public static class IdCardTemplateAnalyzer
             sb.Append("      \"label\": \"").Append(EscapeJson(f.Label)).AppendLine("\",");
             sb.Append("      \"valueType\": \"").Append(EscapeJson(f.ValueType)).AppendLine("\",");
             sb.Append("      \"pairingMode\": \"").Append(EscapeJson(f.PairingMode)).AppendLine("\",");
+            if (!string.IsNullOrEmpty(f.PrefixText))
+            {
+                sb.Append("      \"prefixText\": \"").Append(EscapeJson(f.PrefixText)).AppendLine("\",");
+            }
             sb.Append("      \"sampleValue\": \"").Append(EscapeJson(SingleLine(f.SampleValue))).AppendLine("\",");
             sb.Append("      \"multiLine\": ").Append(f.MultiLine ? "true" : "false").AppendLine(",");
             sb.Append("      \"xMm\": ").Append(f.XMm.ToString("0.00", CultureInfo.InvariantCulture)).AppendLine(",");
@@ -1112,9 +1158,17 @@ public static class IdCardTemplateAnalyzer
                 if (treatAsInlineField)
                 {
                     var keyPlaceholder = NormalizePlaceholderFromLabel(labelPart, out var key, out var valueType);
+                    var isSingleLineInline = lineCount == 1;
                     var colonOffsetFraction = Math.Min(0.65, Math.Max(0.22, (labelPart.Length + 2.0) / Math.Max(8.0, lineText.Length)));
-                    var estX = ts.XMm + ts.WidthMm * colonOffsetFraction;
-                    var estW = Math.Max(8.0, ts.WidthMm - ts.WidthMm * colonOffsetFraction);
+                    var estX = isSingleLineInline ? ts.XMm : ts.XMm + ts.WidthMm * colonOffsetFraction;
+                    var estW = isSingleLineInline ? ts.WidthMm : Math.Max(8.0, ts.WidthMm - ts.WidthMm * colonOffsetFraction);
+                    var prefixText = string.Empty;
+                    if (isSingleLineInline)
+                    {
+                        prefixText = lineText.Length > rhsPart.Length && lineText.EndsWith(rhsPart, StringComparison.Ordinal)
+                            ? lineText.Substring(0, lineText.Length - rhsPart.Length)
+                            : labelPart + " : ";
+                    }
 
                     currentInline = new IdCardFieldPlanItem
                     {
@@ -1130,6 +1184,7 @@ public static class IdCardTemplateAnalyzer
                         OriginalText = lineText,
                         SampleValue = rhsPart,
                         IsInlineKeyValuePart = true,
+                        PrefixText = prefixText,
                         InlineLineStart = i,
                         InlineLineCount = 1,
                         XMm = estX,

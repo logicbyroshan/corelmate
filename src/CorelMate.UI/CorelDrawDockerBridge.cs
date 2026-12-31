@@ -518,6 +518,7 @@ internal static class CorelDrawDockerBridge
             }
 
             var pageIndex = Math.Max(1, ReadInt(() => (int)page.Index, 1));
+            var pageWidthMm = ToMillimeters(doc, ReadDouble(() => (double)page.SizeWidth));
             var pageLeftX = ReadDouble(() => (double)page.LeftX);
             var pageTopY = ReadDouble(() => (double)page.TopY);
 
@@ -556,21 +557,18 @@ internal static class CorelDrawDockerBridge
 
                 if (type == CdrTextShape)
                 {
-                    var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty))
-                        .Replace('\u000b', '\r').Replace('\u0003', '\r');
-                    var font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
-                if (string.IsNullOrWhiteSpace(font))
-                {
-                    font = ReadString(() => (string)(shape.Text.Story.Runs.Item(1).Font ?? string.Empty));
-                }
-                    var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
-                    var bold = ReadBool(() => (bool)shape.Text.Story.Bold);
-                    var italic = ReadBool(() => (bool)shape.Text.Story.Italic);
-                    var alignInt = ReadInt(() => (int)shape.Text.Story.Alignment, 0);
-                if (alignInt == 0)
-                {
-                    alignInt = ReadInt(() => (int)shape.Text.AlignProperties.Alignment, 1);
-                }
+                    ReadTextShapeProperties(
+                        (object)shape,
+                        xMm,
+                        wMm,
+                        pageWidthMm,
+                        out string text,
+                        out string font,
+                        out double sizePt,
+                        out bool bold,
+                        out bool italic,
+                        out string alignment,
+                        out string colorHex);
 
                     var inferredTag = IdCardTemplateAnalyzer.InferTagForManualSelection(
                         name,
@@ -595,12 +593,12 @@ internal static class CorelDrawDockerBridge
                         YMm = yMm,
                         WidthMm = wMm,
                         HeightMm = hMm,
-                        Alignment = MapAlignmentName(alignInt),
+                        Alignment = alignment,
                         Font = font,
                         SizePt = sizePt,
                         Bold = bold,
                         Italic = italic,
-                        ColorHex = ReadShapeRgbHex(shape)
+                        ColorHex = colorHex
                     });
                 }
                 else
@@ -809,6 +807,9 @@ internal static class CorelDrawDockerBridge
             wasDirty = ReadBool(() => (bool)doc.Dirty, true);
             var origFullPath = ReadString(() => (string)(doc.FullFileName ?? string.Empty));
             var origDocName = ReadString(() => (string)(doc.Name ?? string.Empty));
+            var pageWidthRaw = ReadDouble(() => (double)activePage.SizeWidth);
+            var pageHeightRaw = ReadDouble(() => (double)activePage.SizeHeight);
+            var sourceUnit = ReadInt(() => (int)doc.Unit, 3);
             IdCardTemplateAnalyzer.RebalanceAfterOverrides(snapshot.Plan);
 
             var outDir = string.IsNullOrWhiteSpace(outputDirectory)
@@ -836,19 +837,70 @@ internal static class CorelDrawDockerBridge
             try
             {
                 tempMutationsApplied = ApplyTemporaryTemplateMutations(activePage, snapshot.Plan, useMappingTagsInPdf: false);
+                // Convert every remaining static text shape on the template page to curves
+                // so static typography never alters fonts/glyphs in the generated background.
+                var bgCurvesConverted = 0;
+                var bgCurvesSkipped = 0;
+                ConvertTextInRangeRecursive(
+                    (object)activePage.Shapes.All(),
+                    true,
+                    ref bgCurvesConverted,
+                    ref bgCurvesSkipped,
+                    new HashSet<int>());
+                if (bgCurvesConverted > 0)
+                {
+                    tempMutationsApplied = true;
+                }
             }
             finally
             {
                 doc.EndCommandGroup();
             }
 
-            dynamic saveOpts = app.CreateStructSaveAsOptions();
-            doc.SaveAsCopy(backgroundCdrPath, saveOpts);
-            if (string.IsNullOrWhiteSpace(origFullPath) && !string.IsNullOrWhiteSpace(origDocName))
+            // Copy mutated printable background shapes into a clean standalone document before Undo(),
+            // because SaveAsCopy on an active CorelDRAW document can miss uncommitted command-group edits
+            // and collide with the open original document if reopened in the same session.
+            dynamic? bgCaptureDoc = null;
+            var copiedToBgDoc = false;
+            try
             {
-                try { doc.Name = origDocName; } catch { }
+                dynamic? printableRange = BuildPrintableLocalShapeRange((object)app, (object)activePage);
+                bgCaptureDoc = app.CreateDocument();
+                if (bgCaptureDoc != null)
+                {
+                    dynamic nonNullBgDoc = bgCaptureDoc;
+                    try { nonNullBgDoc.Unit = sourceUnit; } catch { }
+                    try { nonNullBgDoc.ActivePage.SetSize(pageWidthRaw, pageHeightRaw); } catch { }
+                    if (printableRange != null)
+                    {
+                        dynamic nonNullRange = printableRange;
+                        if (ReadInt(() => (int)nonNullRange.Count, 0) > 0)
+                        {
+                            nonNullRange.Copy();
+                            try { nonNullBgDoc.ActiveLayer.Paste(); } catch { }
+                        }
+                    }
+
+                    dynamic saveOpts = app.CreateStructSaveAsOptions();
+                    nonNullBgDoc.SaveAs(backgroundCdrPath, saveOpts);
+                    copiedToBgDoc = File.Exists(backgroundCdrPath);
+                }
             }
-            return File.Exists(backgroundCdrPath);
+            finally
+            {
+                if (bgCaptureDoc is not null)
+                {
+                    try { bgCaptureDoc!.Dirty = false; } catch { }
+                    try { bgCaptureDoc!.Close(); } catch { }
+                }
+                try { doc.Activate(); } catch { }
+                if (string.IsNullOrWhiteSpace(origFullPath) && !string.IsNullOrWhiteSpace(origDocName))
+                {
+                    try { doc.Name = origDocName; } catch { }
+                }
+            }
+
+            return copiedToBgDoc;
         }
         catch (Exception ex)
         {
@@ -916,7 +968,14 @@ internal static class CorelDrawDockerBridge
         }
     }
 
-    public static bool OpenMergedDocumentSafely(string outputCdrPath, out string message)
+    public static bool OpenMergedDocumentSafely(string outputCdrPath, out string message) =>
+        OpenMergedDocumentSafely(outputCdrPath, null, 1, out message);
+
+    public static bool OpenMergedDocumentSafely(
+        string outputCdrPath,
+        string? nativeBackgroundCdrPath,
+        int backgroundPageIndex,
+        out string message)
     {
         message = string.Empty;
         if (string.IsNullOrWhiteSpace(outputCdrPath) || !File.Exists(outputCdrPath))
@@ -932,17 +991,59 @@ internal static class CorelDrawDockerBridge
             return false;
         }
 
+        dynamic? mergedDoc = null;
+        dynamic? bgDoc = null;
+        var optimizationSet = false;
+        var copiedBg = false;
         try
         {
-            dynamic mergedDoc = app.OpenDocument(outputCdrPath);
+            mergedDoc = app.OpenDocument(outputCdrPath);
             if (mergedDoc == null)
             {
                 message = $"CorelDRAW could not open '{Path.GetFileName(outputCdrPath)}'.";
                 return false;
             }
 
+            if (!string.IsNullOrWhiteSpace(nativeBackgroundCdrPath) && File.Exists(nativeBackgroundCdrPath))
+            {
+                try
+                {
+                    bgDoc = app.OpenDocument(nativeBackgroundCdrPath);
+                    if (bgDoc != null)
+                    {
+                        dynamic nonNullBgDoc = bgDoc;
+                        var bgTotal = ReadInt(() => (int)nonNullBgDoc.Pages.Count, 1);
+                        var targetBgPageIdx = Math.Max(1, Math.Min(backgroundPageIndex, bgTotal));
+                        dynamic bgPage = nonNullBgDoc.Pages.Item(targetBgPageIdx);
+                        dynamic? bgRange = BuildPrintableLocalShapeRange((object)app, (object)bgPage);
+                        if (bgRange != null)
+                        {
+                            dynamic nonNullBgRange = bgRange;
+                            if (ReadInt(() => (int)nonNullBgRange.Count, 0) > 0)
+                            {
+                                nonNullBgRange.Copy();
+                                copiedBg = true;
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                    copiedBg = false;
+                }
+            }
+
             try
             {
+                try
+                {
+                    app.Optimization = true;
+                    optimizationSet = true;
+                }
+                catch
+                {
+                }
+
                 dynamic pages = mergedDoc.Pages;
                 var total = ReadInt(() => (int)pages.Count, 0);
                 for (var i = 1; i <= total; i++)
@@ -950,6 +1051,8 @@ internal static class CorelDrawDockerBridge
                     dynamic? p = null;
                     try { p = pages.Item(i); } catch { continue; }
                     if (p == null) continue;
+
+                    try { p!.Activate(); } catch { }
 
                     dynamic? bgLayer = null;
                     dynamic? fgLayer = null;
@@ -964,32 +1067,96 @@ internal static class CorelDrawDockerBridge
                             if (string.Equals(lname, "Background", StringComparison.OrdinalIgnoreCase)) bgLayer = l;
                             else if (string.Equals(lname, "Merged Fields", StringComparison.OrdinalIgnoreCase)) fgLayer = l;
                         }
+
+                        if (bgLayer is null)
+                        {
+                            try { bgLayer = p!.CreateLayer("Background"); } catch { }
+                        }
+
+                        if (copiedBg && bgLayer is not null)
+                        {
+                            try
+                            {
+                                dynamic bg = bgLayer;
+                                bg.Activate();
+                                bg.Paste();
+                            }
+                            catch
+                            {
+                            }
+                        }
+
                         if (bgLayer is not null && fgLayer is not null)
                         {
                             dynamic bg = bgLayer;
                             dynamic fg = fgLayer;
                             bg.MoveBelow(fg);
                         }
+
+                        if (fgLayer is not null)
+                        {
+                            try
+                            {
+                                dynamic fg = fgLayer;
+                                fg.Activate();
+                            }
+                            catch
+                            {
+                            }
+                        }
                     }
                     catch { }
+                }
+
+                if (bgDoc is not null)
+                {
+                    try { bgDoc!.Dirty = false; } catch { }
+                    try { bgDoc!.Close(); } catch { }
+                    bgDoc = null;
                 }
 
                 if (total >= 1)
                 {
                     try { mergedDoc.Pages.Item(1).Activate(); } catch { }
                 }
+
+                if (copiedBg)
+                {
+                    try { mergedDoc.Save(); } catch { }
+                }
                 try { mergedDoc.Dirty = false; } catch { }
             }
             catch { }
 
+            if (optimizationSet)
+            {
+                try { app.Optimization = false; } catch { }
+                optimizationSet = false;
+            }
             try { app.Refresh(); } catch { }
-            message = $"Opened {Path.GetFileName(outputCdrPath)} in CorelDRAW ({ReadInt(() => (int)mergedDoc.Pages.Count, 1)} page(s), text on top).";
+
+            var pageCount = ReadInt(() => (int)mergedDoc.Pages.Count, 1);
+            message = copiedBg
+                ? $"Opened {Path.GetFileName(outputCdrPath)} ({pageCount} page(s), curved background & shadows preserved)."
+                : $"Opened {Path.GetFileName(outputCdrPath)} in CorelDRAW ({pageCount} page(s), text on top).";
             return true;
         }
         catch (Exception ex)
         {
             message = $"Failed to open merged CDR: {ex.Message}";
             return false;
+        }
+        finally
+        {
+            if (bgDoc is not null)
+            {
+                try { bgDoc!.Dirty = false; } catch { }
+                try { bgDoc!.Close(); } catch { }
+            }
+            if (optimizationSet)
+            {
+                try { app.Optimization = false; } catch { }
+            }
         }
     }
 
@@ -1032,21 +1199,18 @@ internal static class CorelDrawDockerBridge
 
             if (shapeType == CdrTextShape)
             {
-                var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty))
-                    .Replace('\u000b', '\r').Replace('\u0003', '\r');
-                var font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
-                if (string.IsNullOrWhiteSpace(font))
-                {
-                    font = ReadString(() => (string)(shape.Text.Story.Runs.Item(1).Font ?? string.Empty));
-                }
-                var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
-                var bold = ReadBool(() => (bool)shape.Text.Story.Bold);
-                var italic = ReadBool(() => (bool)shape.Text.Story.Italic);
-                var alignInt = ReadInt(() => (int)shape.Text.Story.Alignment, 0);
-                if (alignInt == 0)
-                {
-                    alignInt = ReadInt(() => (int)shape.Text.AlignProperties.Alignment, 1);
-                }
+                ReadTextShapeProperties(
+                    (object)shape,
+                    xMm,
+                    wMm,
+                    pageWidthMm,
+                    out string text,
+                    out string font,
+                    out double sizePt,
+                    out bool bold,
+                    out bool italic,
+                    out string alignment,
+                    out string colorHex);
 
                 input.TextShapes.Add(new IdCardTextShapeInput
                 {
@@ -1058,8 +1222,8 @@ internal static class CorelDrawDockerBridge
                     SizePt = sizePt,
                     Bold = bold,
                     Italic = italic,
-                    Alignment = MapAlignmentName(alignInt),
-                    ColorHex = ReadShapeRgbHex(shape),
+                    Alignment = alignment,
+                    ColorHex = colorHex,
                     XMm = xMm,
                     YMm = yMm,
                     WidthMm = wMm,
@@ -1229,12 +1393,23 @@ internal static class CorelDrawDockerBridge
             var itemsForShape = kvp.Value;
             if (itemsForShape.Exists(f => f.IsInlineKeyValuePart))
             {
-                var updatedText = BuildUpdatedInlineCompositeText(
-                    ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty)),
-                    itemsForShape,
-                    useMappingTagsInPdf);
-                ApplyPreservingFormatting(shape, updatedText, string.Empty);
-                anyMutation = true;
+                if (!useMappingTagsInPdf &&
+                    itemsForShape.Count == 1 &&
+                    !string.IsNullOrEmpty(itemsForShape[0].PrefixText))
+                {
+                    // Single-line inline fields render "prefix + value" together in CorelMeet; remove original shape cleanly.
+                    shape.Delete();
+                    anyMutation = true;
+                }
+                else
+                {
+                    var updatedText = BuildUpdatedInlineCompositeText(
+                        ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty)),
+                        itemsForShape,
+                        useMappingTagsInPdf);
+                    ApplyPreservingFormatting(shape, updatedText, string.Empty);
+                    anyMutation = true;
+                }
             }
             else
             {
@@ -1417,19 +1592,115 @@ internal static class CorelDrawDockerBridge
         _ => "left"
     };
 
+    private static void ReadTextShapeProperties(
+        object shapeObj,
+        double xMm,
+        double wMm,
+        double pageWidthMm,
+        out string text,
+        out string font,
+        out double sizePt,
+        out bool bold,
+        out bool italic,
+        out string alignment,
+        out string colorHex)
+    {
+        dynamic shape = shapeObj;
+        text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty))
+            .Replace('\u000b', '\r').Replace('\u0003', '\r');
+
+        font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
+        if (string.IsNullOrWhiteSpace(font))
+        {
+            font = ReadString(() => (string)(shape.Text.Story.Runs.Item(1).Font ?? string.Empty));
+        }
+
+        sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 0.0);
+        if (sizePt <= 0.1 || sizePt > 1000.0)
+        {
+            sizePt = ReadDouble(() => (double)shape.Text.Story.Runs.Item(1).Size, 10.0);
+        }
+        if (sizePt <= 0.1 || sizePt > 1000.0) sizePt = 10.0;
+
+        bold = ReadBool(() => (bool)shape.Text.Story.Bold);
+        if (!bold) bold = ReadBool(() => (bool)shape.Text.Story.Runs.Item(1).Bold);
+
+        italic = ReadBool(() => (bool)shape.Text.Story.Italic);
+        if (!italic) italic = ReadBool(() => (bool)shape.Text.Story.Runs.Item(1).Italic);
+
+        var alignInt = ReadInt(() => (int)shape.Text.Story.Alignment, 0);
+        if (alignInt == 0)
+        {
+            alignInt = ReadInt(() => (int)shape.Text.AlignProperties.Alignment, 0);
+        }
+        if (alignInt == 0 && pageWidthMm > 10.0)
+        {
+            // CorelDRAW artistic text often has cdrNoAlignment (0); preserve visual center if horizontally centered on the card.
+            var shapeCenterMm = xMm + wMm / 2.0;
+            var pageCenterMm = pageWidthMm / 2.0;
+            if (Math.Abs(shapeCenterMm - pageCenterMm) <= Math.Max(4.0, pageWidthMm * 0.14))
+            {
+                alignInt = 3;
+            }
+        }
+        alignment = MapAlignmentName(alignInt);
+
+        colorHex = ReadTextColorHex(shape);
+    }
+
+    private static string ReadTextColorHex(dynamic shape)
+    {
+        if (TryReadFillRgbHex(() => shape.Text.Story.Fill, out var hex)) return hex;
+        if (TryReadFillRgbHex(() => shape.Text.Story.Runs.Item(1).Fill, out hex)) return hex;
+        return ReadShapeRgbHex(shape);
+    }
+
     private static string ReadColorRgbHex(dynamic color)
     {
         try
         {
-            var r = Math.Max(0, Math.Min(255, ReadInt(() => (int)color.RGBRed)));
-            var g = Math.Max(0, Math.Min(255, ReadInt(() => (int)color.RGBGreen)));
-            var b = Math.Max(0, Math.Min(255, ReadInt(() => (int)color.RGBBlue)));
+            dynamic rgbColor = color;
+            try
+            {
+                // Convert CMYK/Spot/Grayscale/Lab copies safely so RGBRed/RGBGreen/RGBBlue reflect true screen RGB
+                if (ReadInt(() => (int)color.Type, 5) != 5)
+                {
+                    dynamic copy = color.GetCopy();
+                    copy.ConvertToRGB();
+                    rgbColor = copy;
+                }
+            }
+            catch
+            {
+            }
+
+            var r = Math.Max(0, Math.Min(255, ReadInt(() => (int)rgbColor.RGBRed)));
+            var g = Math.Max(0, Math.Min(255, ReadInt(() => (int)rgbColor.RGBGreen)));
+            var b = Math.Max(0, Math.Min(255, ReadInt(() => (int)rgbColor.RGBBlue)));
             return $"#{r:X2}{g:X2}{b:X2}";
         }
         catch
         {
             return "#000000";
         }
+    }
+
+    private static bool TryReadFillRgbHex(Func<dynamic> fillGetter, out string hex)
+    {
+        hex = "#000000";
+        try
+        {
+            dynamic fill = fillGetter();
+            if ((int)fill.Type == CdrUniformFill)
+            {
+                hex = ReadColorRgbHex(fill.UniformColor);
+                return true;
+            }
+        }
+        catch
+        {
+        }
+        return false;
     }
 
     private static bool ReadBool(Func<bool> getter, bool fallback = false)
@@ -1512,22 +1783,7 @@ internal static class CorelDrawDockerBridge
 
     private static string ReadShapeRgbHex(dynamic shape)
     {
-        try
-        {
-            if ((int)shape.Fill.Type == CdrUniformFill)
-            {
-                dynamic color = shape.Fill.UniformColor;
-                var r = Math.Max(0, Math.Min(255, ReadInt(() => (int)color.RGBRed)));
-                var g = Math.Max(0, Math.Min(255, ReadInt(() => (int)color.RGBGreen)));
-                var b = Math.Max(0, Math.Min(255, ReadInt(() => (int)color.RGBBlue)));
-                return $"#{r:X2}{g:X2}{b:X2}";
-            }
-        }
-        catch
-        {
-        }
-
-        return "#000000";
+        return TryReadFillRgbHex(() => shape.Fill, out var hex) ? hex : "#000000";
     }
 
     private static double ToMillimeters(dynamic doc, double valueInDocUnits)
@@ -1680,18 +1936,19 @@ internal static class CorelDrawDockerBridge
                 }
             }
             var insertYMm = Math.Min(pageHeightMm - 8.0, Math.Max(pageHeightMm * 0.35, lowestDynBottom + 2.5));
-            var insertXMm = 6.0;
+            var insertAnchorXMm = pageWidthMm / 2.0;
 
             var dominantFont = currentPlan != null && currentPlan.FontsUsed.Count > 0
                 ? currentPlan.FontsUsed[0]
                 : "Arial";
-            var textX = pageLeftX + FromMillimeters(doc, insertXMm);
+            var textX = pageLeftX + FromMillimeters(doc, insertAnchorXMm);
             var textBottomY = pageTopY - FromMillimeters(doc, insertYMm + 3.5);
 
             dynamic createdText = layer.CreateArtisticText(textX, textBottomY, formattedTag);
             try { createdText.Name = labelText; } catch { }
             try { createdText.Text.Story.Font = dominantFont; } catch { }
             try { createdText.Text.Story.Size = 8.5f; } catch { }
+            try { createdText.Text.Story.Alignment = 3; } catch { }
             try { doc.ClearSelection(); createdText.Selected = true; } catch { }
 
             var textId = ReadInt(() => (int)createdText.StaticID);
@@ -1699,6 +1956,8 @@ internal static class CorelDrawDockerBridge
             var hMm = 3.5;
             try { wMm = ToMillimeters(doc, (double)createdText.SizeWidth); } catch { }
             try { hMm = ToMillimeters(doc, (double)createdText.SizeHeight); } catch { }
+            var actualXMm = Math.Max(1.0, insertAnchorXMm - wMm / 2.0);
+            try { actualXMm = ToMillimeters(doc, ReadDouble(() => (double)createdText.LeftX) - pageLeftX); } catch { }
 
             createdItem = new IdCardFieldPlanItem
             {
@@ -1713,11 +1972,11 @@ internal static class CorelDrawDockerBridge
                 PairingMode = "manual_selection",
                 OriginalText = formattedTag,
                 SampleValue = formattedTag,
-                XMm = insertXMm,
+                XMm = actualXMm,
                 YMm = insertYMm,
                 WidthMm = wMm,
                 HeightMm = hMm,
-                Alignment = "left",
+                Alignment = "center",
                 Font = dominantFont,
                 SizePt = 8.5,
                 ColorHex = "#000000"

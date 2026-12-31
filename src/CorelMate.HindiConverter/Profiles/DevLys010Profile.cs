@@ -36,7 +36,10 @@ public static class DevLys010Profile
         profile.FontNameHints.AddRange(new[]
         {
             "DevLys 010",
-            "DevLys"
+            "DevLys",
+            "Abbasi",
+            "AkrutiDev",
+            "Kundli"
         });
 
         return profile;

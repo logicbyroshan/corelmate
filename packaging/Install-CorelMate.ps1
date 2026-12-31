@@ -374,7 +374,7 @@ if ($stillRunning.Count -gt 0) {
 
 Write-Host "`n=== CorelMate Installation Complete! ===" -ForegroundColor Green
 Write-Host 'CorelMate Navbar menu (before Help) + right-side Dockers:' -ForegroundColor Cyan
-Write-Host '  CorelMate -> Tools    (Curves | Export | Color | Copy | Images)' -ForegroundColor White
-Write-Host '  CorelMate -> Template (Fields | Split | Merge via CorelMeet)' -ForegroundColor White
+Write-Host '  CorelMate -> Tools    (Curves | Export | Color | Copy | Images | Split)' -ForegroundColor White
+Write-Host '  CorelMate -> Template (Fields | Merge via CorelMeet)' -ForegroundColor White
 Write-Host '  CorelMate -> Hindi    (Font Map | English <-> Hindi)' -ForegroundColor White
 Write-Host 'Open CorelDRAW now (or look under Window -> Dockers -> Tools / Template / Hindi).' -ForegroundColor Gray

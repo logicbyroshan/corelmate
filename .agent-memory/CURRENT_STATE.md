@@ -148,3 +148,7 @@ Updated 2026-09-16 during bootstrap.
 - Rename `IDCard` -> `Template`, Font & Multilingual Preservation & Auto Background `CorelMeet` (Update 44):
   - Renamed `IDCard` Docker/menu/tray item to **`Template`** (`Fields | Split | Merge`).
   - Preserved exact font tables across `.cdr` outputs via `build_cdr_previews` (`bg_doc.fonts` + Windows font scan) + `document_to_cdr_version_with`, added `Auto Hindi font` (`TryPrepareHindiMappedInlineDataAsync`) for DevLys/KrutiDev/ShreeDev/ShreeLipi templates, and auto-started `corelmeet.exe serve` on Docker load.
+- Native Curved Background, Intact Shadows & Centered Text Alignment (Update 45):
+  - `PrepareTemplateForCorelMeet` converts all remaining static text on the temporary template copy to curves (`ConvertTextInRangeRecursive`) before `SaveAsCopy`, then restores the live document with `Undo()`.
+  - `CorelMeet` accepts `emptyBackground`, `textAlignOverride`, and `prefixText`, and `OpenMergedDocumentSafely` pastes the native CorelDRAW background (DropShadows, curved static elements, effects intact) onto each merged page's `Background` layer below `Merged Fields`.
+  - Added `cdrNoAlignment` center inference (`ReadTextShapeProperties`), centered `@Tag` insertion (`InsertFieldOnActivePage`), single-line `prefixText` handling, and `MergeTextAlignComboBox` (`Keep Field Align` / `Center All` / `Left All` / `Right All`).

@@ -211,7 +211,7 @@ public static class CorelWorkspacePatcher
                 ["type"] = "checkButton",
                 ["check"] = $"*Docker('{ToolsDockerGuid}')",
                 ["userCaption"] = "Tools",
-                ["userToolTip"] = "Toggle Curves, Export & Color Tools Docker"
+                ["userToolTip"] = "Toggle Curves, Export, Color, Copy, Images & Split Docker"
             });
 
             EnsureItemData(itemsNode, CmdIdCardDockerGuid, new Dictionary<string, string>
@@ -219,7 +219,7 @@ public static class CorelWorkspacePatcher
                 ["type"] = "checkButton",
                 ["check"] = $"*Docker('{IdCardDockerGuid}')",
                 ["userCaption"] = "Template",
-                ["userToolTip"] = "Toggle Template Export, Split & Print Merge Docker"
+                ["userToolTip"] = "Toggle Template Fields & Print Merge Docker"
             });
 
             EnsureItemData(itemsNode, CmdHindiConverterModalGuid, new Dictionary<string, string>
@@ -794,7 +794,7 @@ public static class CorelWorkspacePatcher
         <itemData guid=""a63f9c4c-cmd-mtool-3a15c783d5e7"" type=""checkButton"" check=""*Docker('{ToolsDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""Tools"" userToolTip=""Toggle Curves, Export, Color &amp; Copy Tools Docker""/>
       </xsl:if>
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-midcd-3a15c783d5e5'])"">
-        <itemData guid=""a63f9c4c-cmd-midcd-3a15c783d5e5"" type=""checkButton"" check=""*Docker('{IdCardDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""Template"" userToolTip=""Toggle Template Export, Split &amp; Print Merge Docker""/>
+        <itemData guid=""a63f9c4c-cmd-midcd-3a15c783d5e5"" type=""checkButton"" check=""*Docker('{IdCardDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""Template"" userToolTip=""Toggle Template Fields &amp; Print Merge Docker""/>
       </xsl:if>
       <xsl:if test=""not(./itemData[@guid='a63f9c4c-cmd-mhind-3a15c783d5e4'])"">
         <itemData guid=""a63f9c4c-cmd-mhind-3a15c783d5e4"" type=""checkButton"" check=""*Docker('{HindiDockerGuid}')"" noBmpOnMenu=""true"" userCaption=""Hindi"" userToolTip=""Toggle Hindi Text Converter Docker""/>

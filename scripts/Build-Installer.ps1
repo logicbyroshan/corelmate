@@ -68,8 +68,8 @@ Supported Hosts: CorelDRAW Graphics Suite 2017 (v19) through 2026+ (v28) (32-bit
 Requirement: Windows 10/11 with .NET Framework 4.8+
 
 Included Tools:
-- Tools Docker    (Curves | Export | Color | Copy | Images tabs)
-- Template Docker (Fields | Split | Merge powered by CorelMeet)
+- Tools Docker    (Curves | Export | Color | Copy | Images | Split tabs)
+- Template Docker (Fields | Merge powered by CorelMeet)
 - Hindi Docker    (Unicode / DevLys 010 / Shree Dev 0714 / Shree Lipi / Kruti Dev 010 + English <-> Hindi)
 
 Install:

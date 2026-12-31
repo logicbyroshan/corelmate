@@ -789,6 +789,43 @@ try
 	{
 		throw new InvalidOperationException($"Unexpected image summary: {imgSummary}");
 	}
+
+	// 27. Single-line Inline Key-Value PrefixText + Full-Width Center Preservation Test
+	var singleInlineInput = new IdCardPageAnalysisInput
+	{
+		DocumentName = "InviteCard",
+		PageIndex = 1,
+		PageWidthMm = 90.0,
+		PageHeightMm = 130.0
+	};
+	singleInlineInput.TextShapes.Add(new IdCardTextShapeInput
+	{
+		StaticId = 101,
+		Text = "City : Indore",
+		Font = "Arial",
+		SizePt = 11.0,
+		Alignment = "center",
+		XMm = 20.0,
+		YMm = 30.0,
+		WidthMm = 50.0,
+		HeightMm = 5.0
+	});
+	var singleInlinePlan = IdCardTemplateAnalyzer.AnalyzePage(singleInlineInput);
+	if (singleInlinePlan.DynamicFields.Count != 1 ||
+		singleInlinePlan.DynamicFields[0].Placeholder != "@City" ||
+		singleInlinePlan.DynamicFields[0].PrefixText != "City : " ||
+		Math.Abs(singleInlinePlan.DynamicFields[0].XMm - 20.0) > 0.01 ||
+		Math.Abs(singleInlinePlan.DynamicFields[0].WidthMm - 50.0) > 0.01 ||
+		!IdCardTemplateAnalyzer.BuildPrintFlowTemplateJson(singleInlinePlan).Contains("\"prefixText\": \"City : \""))
+	{
+		throw new InvalidOperationException("Single-line inline PrefixText + full-width preservation test failed.");
+	}
+
+	IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel("नगर", out var hindiCityKey, out _);
+	if (hindiCityKey != "city")
+	{
+		throw new InvalidOperationException("Hindi label normalization failed for 'नगर'.");
+	}
 }
 finally
 {
