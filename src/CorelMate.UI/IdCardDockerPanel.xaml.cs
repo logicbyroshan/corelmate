@@ -10,7 +10,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Threading;
 using CorelMate.Core;
 
 namespace CorelMate.UI;
@@ -24,8 +23,8 @@ internal sealed class IdCardMappingRowViewModel
         : (string.IsNullOrWhiteSpace(Item.Alignment) ? "Text" : $"Text • {Capitalize(Item.Alignment)}");
     public string SubLine => Item.Role == IdCardItemRole.PhotoFrame
         ? $"{Item.WidthMm:0.#} × {Item.HeightMm:0.#} mm"
-        : (!string.IsNullOrEmpty(Item.PrefixText)
-            ? $"Prefix \"{Item.PrefixText}\" -> {Item.PreviewLine} • {(string.IsNullOrWhiteSpace(Item.Font) ? "Default" : Item.Font)} {Item.SizePt:0.#}pt"
+        : (!string.IsNullOrEmpty(Item.PrefixText) || !string.IsNullOrEmpty(Item.SuffixText)
+            ? $"Keep \"{Item.PrefixText}\" + [{Item.PreviewLine}]" + (!string.IsNullOrEmpty(Item.SuffixText) ? $" + \"{Item.SuffixText}\"" : string.Empty) + $" • {(string.IsNullOrWhiteSpace(Item.Font) ? "Default" : Item.Font)} {Item.SizePt:0.#}pt"
             : $"{Item.PreviewLine} • {(string.IsNullOrWhiteSpace(Item.Font) ? "Default" : Item.Font)} {Item.SizePt:0.#}pt");
     public Brush BadgeBrush { get; set; } = Brushes.Gray;
 
@@ -100,11 +99,15 @@ public partial class IdCardDockerPanel : UserControl
     private bool _suppressShapeFocusOnBind;
     private string _lastMergedCdrPath = string.Empty;
     private TemplateDockTab _activeTab = TemplateDockTab.Fields;
-    private readonly DispatcherTimer _textSubSelectionTimer;
     private CorelDrawDockerBridge.CapturedTextSubSelection? _lastTextSubSelection;
 
     public string Title => "Template";
     public string Caption => "Template";
+
+    public IdCardDockerPanel(object? corelApp) : this()
+    {
+        CorelDrawDockerBridge.SetHostApplication(corelApp);
+    }
 
     public IdCardDockerPanel()
     {
@@ -113,10 +116,9 @@ public partial class IdCardDockerPanel : UserControl
         OutputFolderTextBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         MergeOutputFolderTextBox.Text = OutputFolderTextBox.Text;
 
-        _textSubSelectionTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        _textSubSelectionTimer.Tick += (_, _) =>
+        MouseEnter += (_, _) =>
         {
-            if (_isSendingApi || _activeTab != TemplateDockTab.Fields || !IsVisible) return;
+            if (_isSendingApi || _activeTab != TemplateDockTab.Fields) return;
             var cap = CorelDrawDockerBridge.TryCaptureActiveTextSubSelection();
             if (cap != null)
             {
@@ -126,12 +128,10 @@ public partial class IdCardDockerPanel : UserControl
 
         Loaded += async (_, _) =>
         {
-            _textSubSelectionTimer.Start();
             RefreshDocumentState(preserveCustomFolder: false, forceResetOverrides: false);
             var ensured = await CorelMeetClient.EnsureRunningAsync();
             if (ensured.Ok) RefreshCorelMeetBadge();
         };
-        Unloaded += (_, _) => _textSubSelectionTimer.Stop();
     }
 
     private void RefreshDocumentState(bool preserveCustomFolder, bool forceResetOverrides)
@@ -233,6 +233,7 @@ public partial class IdCardDockerPanel : UserControl
                 existing.PairingMode = ov.PairingMode;
                 existing.IsInlineKeyValuePart = ov.IsInlineKeyValuePart;
                 existing.PrefixText = ov.PrefixText;
+                existing.SuffixText = ov.SuffixText;
                 if (!string.IsNullOrWhiteSpace(ov.SampleValue))
                 {
                     existing.SampleValue = ov.SampleValue;
@@ -405,6 +406,7 @@ public partial class IdCardDockerPanel : UserControl
                     existing.Role = IdCardItemRole.DynamicValue;
                     existing.IsInlineKeyValuePart = true;
                     existing.PrefixText = sel.PrefixText;
+                    existing.SuffixText = sel.SuffixText;
                     existing.SampleValue = sel.SampleValue;
                     existing.PairingMode = sel.PairingMode;
                     existing.Label = sel.Label;
@@ -447,16 +449,11 @@ public partial class IdCardDockerPanel : UserControl
         SyncMergeMappingRows(preserveUserChoices: true);
         UpdateMergeTemplateSummary(_currentSnapshot.Plan);
 
-        if (!_suppressShapeFocusOnBind && !string.IsNullOrEmpty(selectedItems[0].PrefixText))
-        {
-            CorelDrawDockerBridge.SelectShapeOnActivePage(selectedItems[0].ShapeStaticId, selectedItems[0].PrefixText, selectedItems[0].SampleValue);
-        }
-
         FieldNameTextBox.Focus();
         FieldNameTextBox.SelectAll();
 
         var firstPrefixNote = !string.IsNullOrEmpty(selectedItems[0].PrefixText)
-            ? $" (Prefix '{selectedItems[0].PrefixText}' kept connected -> value '{selectedItems[0].SampleValue}')"
+            ? $" (Kept '{selectedItems[0].PrefixText}' -> field '{selectedItems[0].SampleValue}')"
             : string.Empty;
         SetStatus("success", $"Added {addedCount + updatedCount} field(s){firstPrefixNote}.");
     }
@@ -646,10 +643,6 @@ public partial class IdCardDockerPanel : UserControl
         BindMappingRows(reselectShapeId: item.ShapeStaticId, reselectInlineLineStart: item.InlineLineStart);
         SyncMergeMappingRows(preserveUserChoices: true);
         UpdateMergeTemplateSummary(_currentSnapshot.Plan);
-        if (!string.IsNullOrEmpty(item.PrefixText))
-        {
-            CorelDrawDockerBridge.SelectShapeOnActivePage(item.ShapeStaticId, item.PrefixText, item.SampleValue);
-        }
 
         SetStatus("success", $"Updated '{IdCardMappingRowViewModel.CleanFieldTitle(item)}' ({item.Alignment}).");
     }
@@ -742,6 +735,7 @@ public partial class IdCardDockerPanel : UserControl
         MultiLine = src.MultiLine,
         IsInlineKeyValuePart = src.IsInlineKeyValuePart,
         PrefixText = src.PrefixText,
+        SuffixText = src.SuffixText,
         InlineLineStart = src.InlineLineStart,
         InlineLineCount = src.InlineLineCount,
         XMm = src.XMm,
