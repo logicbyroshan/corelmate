@@ -1,5 +1,16 @@
 # Task History
 
+## 2026-12-29: Rename `IDCard` -> `Template`, Font Preservation & Auto Background `CorelMeet`
+
+Task: Rename `IDCard` to `Template`, ensure `CorelMeet` preserves all existing fonts (DevLys/KrutiDev/ShreeDev/ShreeLipi/Nirmala UI/custom) across all languages, auto-map Unicode Hindi CSV/XLSX cells to legacy Hindi template fonts when needed, auto-run `CorelMeet` in the background from CorelMate, and install both on PC.
+
+Files/areas affected: Created `../CorelMeet/crates/print-merge/src/fonts.rs`; updated `../CorelMeet/crates/print-merge/Cargo.toml`, `src/engine.rs`, `src/template.rs`, `src/lib.rs`, `tests/merge_tests.rs`, `../CorelMeet/app/src/main.rs`; updated `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/CorelMeetClient.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `assets/vba/CorelMate.bas`, `packaging/Install-CorelMate.ps1`, `scripts/Build-Installer.ps1`, `tests/CorelMate.Tests/Program.cs`, `README.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
+
+What changed:
+1. Added Windows font directory & background `.cdr` font scanner (`fonts::build_cdr_previews`) wired to `document_to_cdr_version_with` in `CorelMeet`.
+2. Renamed user-facing `IDCard` Docker/menu/tray labels to **`Template`** (`Fields | Split | Merge`).
+3. Added `TryPrepareHindiMappedInlineDataAsync` + `AutoHindiFontMapCheckBox` and auto-started `corelmeet.exe serve` when the `Template` Docker loads.
+
 ## 2026-12-29: `CorelMeet` Background Print Merge & Field Alignment
 
 Task: Extract Print Merge from TraceDraw into a standalone background engine (`../CorelMeet`), connect it to CorelMate (`IDCard` Docker), preserve Left/Center/Right template field alignment, capture clean backgrounds safely, and reopen merged `.cdr` files in CorelDRAW with generated text on top and the background behind.
@@ -7,6 +18,7 @@ Task: Extract Print Merge from TraceDraw into a standalone background engine (`.
 Files/areas affected: Created `../CorelMeet` workspace (`crates/print-merge`, `app/`); created `src/CorelMate.UI/CorelMeetClient.cs`; updated `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `scripts/Build-Installer.ps1`, `packaging/Install-CorelMate.ps1`, `packaging/Uninstall-CorelMate.ps1`, `README.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Built standalone `CorelMeet` workspace (`corelmeet.exe` localhost HTTP daemon + CLI) extracting CSV/XLSX parsing, counters/random fields, ClipFrame photo placement, QR paths, and v7..=27 `.cdr` writer (`Background` layer behind `Merged Fields` layer).
 2. Added `Align` (`Left`/`Center`/`Right`/`Justify`) override editor in `IDCard -> Template` tab (synced via `Text.Story.Alignment`) and 3rd **`Merge`** tab wired via `CorelMeetClient`.
 3. Added `PrepareTemplateForCorelMeet` (`SaveAsCopy` + `Undo()`) and `OpenMergedDocumentSafely` (`OpenDocument` + layer Z-order check) + bundled `corelmeet.exe` in `Build-Installer.ps1` / `Install-CorelMate.ps1`.
@@ -18,6 +30,7 @@ Task: Add a `Tools` feature to scan whole document / current page / selection bi
 Files/areas affected: Created `src/CorelMate.Core/ImageInspectionHelper.cs`; updated `src/CorelMate.Core/PageRangeParser.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/Themes/CorelDockerTheme.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `README.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Added `ImageInspectionHelper` (`CorelMate.Core`) and `ScanImagesForTools` / `ConvertImagesDpiAndColor` / `FocusShapeByStaticId` (`CorelDrawDockerBridge`) to recursively inspect bitmaps (including Groups & PowerClips) and batch `Resample(0, 0, true, dpi, dpi)` + `ConvertTo(cdrImageType)` in an atomic command group.
 2. Added the 5th **`Images`** tab to `ToolsDockerPanel` with scope selector (`All Pages`, `Page`, `Selection`), click-to-focus scanned image list, editable DPI selector (`300`, `600`, `150`, `72`, custom, `Keep`), and color mode selector (`CMYK`, `RGB`, `Keep`).
 3. Added `ExportPageScope` and `ResolveExportPages` / `FormatPageRange` to `PageRangeParser`, wired `Range` radio + textbox into `Export` for both `PRINT PDF` and `Preview PDF`, and added unit tests `#25` and `#26` in `CorelMate.Tests`.
@@ -29,6 +42,7 @@ Task: Remove ID Card Template from `Tools` -> `Export`, add `PRINT PDF` and comp
 Files/areas affected: `src/CorelMate.UI/Themes/CorelDockerTheme.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `src/CorelMate.UI/HindiDockerPanel.xaml`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `README.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Added `CorelDrawDockerBridge.ExportPreviewCompressedPdf` using `ConvertToBitmapEx` (300 DPI RGB) + `PDFSettings` (`pdfJPEG`, quality 75, 300 DPI) inside an undo-restored command group so all elements export as compressed images.
 2. Removed ID Card Template from `Tools` -> `Export` and renamed options to **`PRINT PDF`** and **`Preview PDF`**.
 3. Updated `CorelDockerTheme.xaml` (`30px` primary buttons, `26px` secondary/tab buttons, `4px` corners, `DockerTabTrackStyle`) and tightened copy/labels across `ToolsDockerPanel`, `IdCardDockerPanel`, and `HindiDockerPanel`.
@@ -40,6 +54,7 @@ Task: Diagnose and fix why `Tools` Docker failed to open, install cleanly on the
 Files/areas affected: `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Diagnosed `_default.cdws` containing a deleted `%TEMP%\CorelMate-Setup-...\CorelMate.UI.dll` path (from running `AddDocker` when `Addons\CorelMate\CorelMate.UI.dll` was locked) and `UserDraw.xslt` referencing non-compiled `ToggleToolsDocker` GMS commands.
 2. Purged stale `,CorelMate.UI.` `wpfhost` items in `CorelWorkspacePatcher.PatchWorkspaceXml`, switched `GenerateUserDrawXslt` menu items to native `*Docker('{GUID}')` `checkButton` bindings, and prevented `Install-CorelMate.ps1` from ever passing a `%TEMP%` path to `AddDocker`.
 3. Built installer, installed cleanly on this PC, and verified live CorelDRAW `ShowDocker` / `IsDockerVisible` + multi-page `CopySelectionToPages` / `Curves` / `Color` / `Export` execution.
@@ -51,6 +66,7 @@ Task: Add a 1-click feature to copy any selected object/shape to multiple pages 
 Files/areas affected: Created `src/CorelMate.Core/PageRangeParser.cs`; updated `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/ToolsDockerPanel.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Added `PageRangeParser` supporting `AllPages`, `OddPages`, `EvenPages`, and `CustomRange` (`2-10, 12`) with source-page skip and unit tests.
 2. Added `CorelDrawDockerBridge.CopySelectionToPages` using `CopyToLayer` (clipboard-safe) + `ResolveTargetLayerForCopy` + `OrderToBack`/`OrderToFront`/`OrderBackOne`/`OrderForwardOne` + `KeepPosition`/`CenterOnPage`/`FitToPageSize` inside a single `BeginCommandGroup`.
 3. Added the **`Copy`** tab to `ToolsDockerPanel` (`Curves | Export | Color | Copy`), rebuilt the v19–v28 installer, and verified build, tests, and STA WPF checks.
@@ -62,6 +78,7 @@ Task: Fix v19 installation failure when CorelDRAW is already running (overwritin
 Files/areas affected: `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `packaging/Install-CorelMate.ps1`, `packaging/SetupStub.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Added `IsDrawWorkspacePath` and `InspectWorkspaceArchive` in `CorelWorkspacePatcher` so only `Draw\Workspace\*.cdws` files are patched and verified.
 2. Updated `Install-CorelMate.ps1` and `SetupStub.cs` to offer/perform graceful CorelDRAW shutdown (`CloseMainWindow`) before patching, seed `_default.cdws` if missing, print `InspectWorkspaceArchive` diagnostics, and fall back to `CorelDRAW.Application.<major>` live COM registration.
 3. Rebuilt `CorelMate-1.18.1-Setup.exe` & `CorelMate-1.18.1-v19-v28.zip` and verified tests + local install.
@@ -73,6 +90,7 @@ Task: Merge `Curves`, `Export`, and `Color` together as segmented tabs inside a 
 Files/areas affected: Created `src/CorelMate.UI/ToolsDockerPanel.xaml`, `src/CorelMate.UI/ToolsDockerPanel.xaml.cs`, `packaging/Install-CorelMate.ps1`, `packaging/Install-CorelMate.bat`, `packaging/Uninstall-CorelMate.ps1`, `packaging/Uninstall-CorelMate.bat`, `packaging/SetupStub.cs`, `scripts/Build-Installer.ps1`; updated `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.Dialogs/CorelDrawTextBridge.cs`, `assets/vba/CorelMate.bas`, `scripts/Install-Dev.ps1`, `scripts/Uninstall-Dev.ps1`, `tests/CorelMate.Tests/Program.cs`, `AGENTS.md`, `README.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Built `ToolsDockerPanel` with 3 segmented tabs (`Curves`, `Export`, `Color`), live CorelDRAW document/page/selection/text counts, contextual options, folder picker, and 1-click Undo.
 2. Added `InspectActiveDocumentForTools`, `ConvertTextToCurves`, `ExportPrintCmykPdf` (using verified `IPDFVBASettings` properties), and `ConvertColors` in `CorelDrawDockerBridge`, plus version-specific `CorelDRAW.Application.<major>` resolution for v19–v28.
 3. Registered `Tools` Docker (`{A63F9C4C-64A3-4E91-9AC9-3A15C783D5E7}`) alongside `IDCard` and `Hindi` in `CorelWorkspacePatcher` (patching all menubar modes, all user `.cdws` files, and `UserDraw.xslt`), `CorelMate.bas`, `Install-Dev.ps1`, and `Uninstall-Dev.ps1`.
@@ -86,6 +104,7 @@ Task: Fix the bug reported after live testing where 1 card (Page 2) was shifted 
 Files/areas affected: `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `CHANGELOG.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Reproduced live in CorelDRAW: changing `ActivePage` from sheet size (`210×420 mm`) to card size (`87×57 mm`) via `InsertPagesEx` shifts CorelDRAW's local origin (`(-61.5, -181.5)`), so pre-move center coordinates became stale on Page 2.
 2. Refactored `MoveCardToNewPageAfter` and Card #1 placement in `SplitCardsToSeparatePages` to call `ReadCardCenterDoc` only after `InsertPagesEx`/`SetSize`, `MoveToLayer`, and target page activation.
 3. Verified in live CorelDRAW across isolated 12-card single-sheet (`0/12` bad pages) and 10-card multi-sheet (`0/10` bad pages) splits.
@@ -97,6 +116,7 @@ Task: Add a feature inside CorelMate's `IDCard` Docker that detects how many rep
 Files/areas affected: Created `src/CorelMate.Core/CardSheetDetector.cs`; updated `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 1. Added `CardSheetDetector` in `CorelMate.Core` with two-pass size-hinted card slot detection (`group`, repeating `frame`, `repeating-anchor grid`, 2D whitespace gutter `grid`, and connected-component fallback), reading-order sorting, and sheet-chrome/cutline isolation.
 2. Added `InspectDocumentForCardSheet`, `SelectCardShapesOnPage`, and `SplitCardsToSeparatePages` in `CorelDrawDockerBridge` using `doc.InsertPagesEx`, `Page.SetSize`, `ShapeRange.MoveToLayer`, and `ShapeRange.Move` wrapped in `doc.BeginCommandGroup` and `app.Optimization`.
 3. Added a `Template` | `Split Cards` segmented switcher in `IdCardDockerPanel` that auto-highlights multi-card sheets, lets users inspect detected cards in CorelDRAW on click, and splits cards onto separate card-sized pages with 1-click Undo.
@@ -108,6 +128,7 @@ Task: Remove the 1-click PrintFlow API sender so `IDCard` Docker only exports PD
 Files/areas affected: Deleted `src/CorelMate.UI/PrintFlowApiClient.cs`, `src/CorelMate.Core/PrintFlowPayload.cs`, `docs/PRINTFLOW_API.md`; updated `SystemOneSchema.cs`, `SystemOneHttpClient.cs`, `IdCardDockerPanel.xaml`, `IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 1. Removed `PrintFlowApiClient`, `PrintFlowUploadRequest`, `Send to PrintFlow` button, `AutoStartPrint`, and PrintFlow URL/Key settings; promoted `Export Template` + `Folder` as the primary export-only UI.
 2. Moved `TryValidateEndpointUrl` and `SanitizeErrorSnippet` to `EndpointSecurityHelper` in `SystemOneSchema.cs`.
 
@@ -118,6 +139,7 @@ Task: Remove ProPanel client-field fetching from CorelMate (PrintFlow handles pa
 Files/areas affected: Deleted `src/CorelMate.Core/ProPanelModels.cs`, `src/CorelMate.UI/ProPanelApiClient.cs`, `docs/PROPANEL_API.md`; updated `IdCardTemplateAnalyzer.cs`, `SystemOneSchema.cs`, `SystemOneHttpClient.cs`, `CorelDrawDockerBridge.cs`, `IdCardDockerPanel.xaml`, `IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `docs/PRINTFLOW_API.md`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 1. Removed all ProPanel models, HTTP client, Step 1 checklist UI, and target-guided cross-check gating.
 2. Added `CorelDrawDockerBridge.InsertFieldOnActivePage` (`+ Insert @Tag`, `+ Photo`) for blank/background-only card setup alongside `+ Add Field` (map existing selection).
 3. Made `Send to PrintFlow` the primary 1-click button (`AutoStartPrint` on, `ConfirmBeforeExport` off by default) to auto-generate Clean Empty PDF + PrintFlow v2.0 JSON and send straight to PrintFlow in the background.
@@ -129,6 +151,7 @@ Task: Completely remove the missing-font / Google Fonts Docker feature as reques
 Files/areas affected: Deleted `FontsDockerPanel.xaml`, `FontsDockerPanel.xaml.cs`, `GoogleFontsInstaller.cs`, `CdrFontInspector.cs`, `GoogleFontsCatalogParser.cs`; updated `CorelWorkspacePatcher.cs`, `CorelDrawDockerBridge.cs`, `assets/vba/CorelMate.bas`, `scripts/Install-Dev.ps1`, `tests/CorelMate.Tests/Program.cs`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 1. Deleted `FontsDockerPanel`, `GoogleFontsInstaller`, `CdrFontInspector`, and `GoogleFontsCatalogParser`.
 2. Removed `Fonts` Docker / menu / tray / `+` menu entries from `CorelWorkspacePatcher.cs`, `GenerateUserDrawXslt()`, `CorelMate.bas`, and `Install-Dev.ps1`, and added cleanup rules so existing `_default.cdws` workspaces drop any prior `Fonts` entries.
 3. Removed document font scanning / `.cdr` open-and-curve helpers from `CorelDrawDockerBridge.cs` and updated `CorelMate.Tests` to verify `Fonts` removal.
@@ -140,6 +163,7 @@ Task: Install .NET 10 SDK & .NET Framework 4.8.1 Developer Pack, remove all unus
 Files/areas affected: `CorelMate.sln`, `src/CorelMate.Core/`, `src/CorelMate.UI/`, `src/CorelMate.Dialogs/`, `src/CorelMate.HindiConverter/`, `scripts/Install-Dev.ps1`, `tests/CorelMate.Tests/`, `docs/`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 1. Installed `Microsoft.DotNet.SDK.10` (`10.0.405`) and `Microsoft.DotNet.Framework.DeveloperPack_4` (`4.8.1`) via `winget`.
 2. Removed retired projects (`CorelMate.AI`, `CorelMate.Badges`, `CorelMate.Curves`, `CorelMate.Infrastructure`, `CorelMate.Host`), retired `CorelMatePanel` and unused theme/icon/settings/profile files, `scripts/Build-Release.ps1`, `scripts/Build-Gms.py`, `scripts/Show-CorelMate.ps1`, `packaging/`, and `assets/gms/ConvertAllToCurves.gms` (keeping `CorelMate.gms` + `GlobalMacros.gms` + `CorelMate.bas` for navbar macro execution).
 3. Moved `GenerateUserDrawXslt()` into `CorelWorkspacePatcher`, fixed duplicate code/references in `CorelMate.Dialogs`, added `ApiSecretStore` (Windows DPAPI `CurrentUser` encryption + plaintext migration), added `PrintFlow` API key support, and enforced TLS 1.2 + URL/HTTPS transport checks across all 3 API clients.
@@ -151,6 +175,7 @@ Task: Start and verify `jaredpalmer/kev-0.8b` live on `http://127.0.0.1:8000/v1/
 Files/areas affected: `src/CorelMate.Core/SystemOneSchema.cs`, `scripts/Start-DecisionAI.ps1`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 1. Verified `jaredpalmer/kev-0.8b` + `Qwen/Qwen3.5-0.8B-Base` running live on CPU (`127.0.0.1:8000`, `16.3s` per pass) and tested real ID Card `/v1/systemone` inference end-to-end.
 2. Protected deterministic matches (`horizontal_key_value`, `stacked_key_above_value`, `paired_real_sample`, `field_label`) and `IsIdCardDetected` from being overturned by low-confidence AI predictions (`< 0.88` / `< 0.90`).
 3. Fixed `Start-DecisionAI.ps1 -Background` to launch `.venv\Scripts\python.exe -u -m kev.serve` directly with log redirection.
@@ -162,6 +187,7 @@ Task: Set up local Decision AI (`jaredpalmer/kev-0.8b`) on this PC and align `Sy
 Files/areas affected: `src/CorelMate.Core/SystemOneSchema.cs`, `scripts/Start-DecisionAI.ps1`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 1. Updated `SystemOneSchema` `noul` payload to `criteria` and added scalar `"noul"` + winning option `probabilities[choice]` extraction matching `kev/api.py`.
 2. Cloned `jaredpalmer/kev` into `%LOCALAPPDATA%\CorelMate\kev` and added `scripts/Start-DecisionAI.ps1` to launch local CPU inference on port `8000`.
 
@@ -172,6 +198,7 @@ Task: Fix missed real-sample fields, prevent keys from ever being classified as 
 Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 1. Added `IsDefinitelyKeyLabel`, `PromotePairedRealValuesForUnpairedKeys`, and `EnforceStrictFieldUniqueness` + uniqueness enforcement in `RebalanceAfterOverrides`.
 2. Added `CorelDrawDockerBridge.ReadSelectedShapesForIdCard` (`+ Add Sel`) and `stripDynamicInPdf` + `useMappingTagsInPdf` checkbox flags in `GenerateIdCardTemplate`.
 3. Decluttered `IdCardDockerPanel` by moving PrintFlow API and SystemOne AI controls into a collapsed `Advanced` expander, making actions checkbox-driven, and clearing stale state automatically across document/page changes or Refresh.
@@ -183,6 +210,7 @@ Task: Add optional small decision model (`/v1/systemone`) integration as request
 Files/areas affected: `src/CorelMate.Core/SystemOneSchema.cs`, `src/CorelMate.AI/DecisionModelProvider.cs`, `src/CorelMate.UI/SystemOneHttpClient.cs`, `src/CorelMate.UI/CorelMate.UI.csproj`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `scripts/Install-Dev.ps1`, `docs/SYSTEMONE_AI.md`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 1. Added `SystemOneSchema` (`BuildRequestJson`, `ParseResponseDecisions`, `ApplyDecisionsToPlan`) and `IDecisionModelProvider` / `SystemOneHttpClient` supporting `/v1/systemone` choice/noul decisions with configurable URL, model (`kev-0.8b` default), and optional Bearer key stored in `%LOCALAPPDATA%\CorelMate\systemone_config.txt`.
 2. Added compact `AI Decide` button + collapsible settings inside `IdCardDockerPanel`, saving AI-refined roles/tags into active overrides ahead of `IdCardConfirmWindow`.
 3. Updated `Install-Dev.ps1` lock warning to print active `CorelDRW.exe` PIDs when DLLs are locked during copy.
@@ -194,6 +222,7 @@ Task: Diagnose and fix screenshot bug where `IDCard` Docker displayed `0.1 x 0.1
 Files/areas affected: `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Inspected `IVGDocument.ToUnits(Value, FromUnit)` vs `IVGDocument.FromUnits(Value, ToUnit)` in `Corel.Interop.VGCore.dll`: `ToUnits` converts millimeters->inches (`2.126 / 25.4 = 0.0837`), causing `0.1 x 0.1 mm` coordinates. Updated `CorelDrawDockerBridge.ToMillimeters` to call `doc.FromUnits(valueInDocUnits, CdrMillimeter)`.
 2. Added `ParentGroupStaticId` tracking so ancestor groups containing `bestFrame` are excluded from `SampleContentShapeIds`.
 3. Added `StaticBannerIndicators` (`STAFF`, `ID CARD`, etc.) guard and prioritized `<<Name>>` below photo slot before stacked-above search.
@@ -205,6 +234,7 @@ Task: Ensure IDCard analysis works automatically on the active current page, sho
 Files/areas affected: `src/CorelMate.Core/PrintFlowPayload.cs`, `src/CorelMate.UI/PrintFlowApiClient.cs`, `src/CorelMate.UI/IdCardConfirmWindow.xaml`, `src/CorelMate.UI/IdCardConfirmWindow.xaml.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `docs/PRINTFLOW_API.md`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Added `IdCardConfirmWindow` showing Photo slot geometry, side-by-side lists of **Dynamic** fields (to be stripped/mapped) vs **Static** items (kept in background PDF), and Cancel / Confirm & Generate buttons, invoked automatically on `Generate Template...` after re-scanning the active page.
 2. Added `PrintFlowEndpointHelper` and `PrintFlowApiClient` sending `multipart/form-data` (`metadata`, `documentName`, `autoStartPrint`, `templatePdf`) on explicit user click to PrintFlow's configurable URL, documented in `docs/PRINTFLOW_API.md`.
 3. Added endpoint validation and API envelope JSON unit tests in `tests/CorelMate.Tests/Program.cs`.
@@ -216,6 +246,7 @@ Task: Upgrade `IDCard` Docker so it checks if the active page has an ID Card des
 Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Added pure `IdCardTemplateAnalyzer` in `CorelMate.Core` covering ID Card dimension/signal scoring, photo frame scoring (Rectangle/RoundedRectangle/Ellipse/Polygon/Curve + PowerClip/overlapping sample portrait extraction), inline/horizontal/stacked/below-photo dynamic-vs-static classification, label typo normalization (`DATE OF BITH`, `FATHER/HUS.`, `BLOOD GR.`), and PrintFlow v2.0 JSON generation with top-left mm coordinates.
 2. Updated `CorelDrawDockerBridge` to inspect text & graphic shape bounds/radii/alignment/colors and implement non-destructive `GenerateIdCardTemplate` (`BeginCommandGroup` -> strip/tag -> `PublishToPDF` -> immediate `doc.Undo()`).
 3. Updated `IdCardDockerPanel` UI with detection & photo banner, `Dynamic`/`Photo`/`Static` filterable list, interactive Role & `<<Tag>>` editor, Clean Empty vs Mapping Tags PDF mode selector, and `Generate Template` primary action.
@@ -227,6 +258,7 @@ Task: Implement Google Fonts auto-download/install for missing fonts in CorelDRA
 Files/areas affected: `src/CorelMate.Core/CdrFontInspector.cs`, `src/CorelMate.Core/GoogleFontsCatalogParser.cs`, `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.UI/GoogleFontsInstaller.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/FontsDockerPanel.xaml`, `src/CorelMate.UI/FontsDockerPanel.xaml.cs`, `src/CorelMate.UI/CorelMate.UI.csproj`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `assets/vba/CorelMate.bas`, `scripts/Install-Dev.ps1`, `scripts/Uninstall-Dev.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 1. Added `CdrFontInspector` in `CorelMate.Core` to read font lists directly from closed `.cdr` ZIP containers (`META-INF/metadata.xml` and `styles/document.cdss`) and normalize CorelDRAW font names into Google Font family candidates, plus `GoogleFontsCatalogParser` for keyless Google Fonts `metadata/fonts`, `download/list`, and CSS2 `.ttf` responses.
 2. Added `GoogleFontsInstaller` in `CorelMate.UI` (`net48`) supporting per-user installation (`%LOCALAPPDATA%\Microsoft\Windows\Fonts`, `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Fonts`, `AddFontResourceW`, `WM_FONTCHANGE`) from Google Fonts or an optional local font backup folder (`Vault Dir`).
 3. Extended `CorelDrawDockerBridge` with active document font inventory (`doc.FontList` + recursive page/group/PowerClip text shapes), `ForceUpdateFontTable()`, `OpenCdrDocument` with optional post-open curving (`Missing / unresolved fonts only` or `All text shapes`), active-doc `Curve Missing`, and safe clean `Reload`.
@@ -239,21 +271,23 @@ Task: Limit Hindi Text Converter to the 5 requested systems (Unicode, DevLys 010
 Files/areas affected: `src/CorelMate.HindiConverter/Core/EncodingRegistry.cs`, `src/CorelMate.HindiConverter/Core/AutoDetector.cs`, `src/CorelMate.HindiConverter/Profiles/KrutiDev010Profile.cs`, `src/CorelMate.HindiConverter/Profiles/ShreeDev0714Profile.cs`, `src/CorelMate.HindiConverter/Profiles/ShreeLipiProfile.cs`, `src/CorelMate.Dialogs/HindiConverterWindow.xaml`, `src/CorelMate.Dialogs/HindiConverterWindow.xaml.cs`, `tests/CorelMate.Tests/HindiConverterTests.cs`, `docs/HINDI_CONVERTER.md`, `.agent-memory/`, `CHANGELOG.md`.
 
 What changed:
+
 1. Restricted `EncodingRegistry.CreateDefault()` to strictly the 5 requested profiles (`UnicodeDevanagariProfile`, `DevLys010Profile`, `ShreeDev0714Profile`, `ShreeLipiProfile`, `KrutiDev010Profile`).
 2. Fixed visual TTF-verified mapping errors in `KrutiDev010Profile` (shared by `DevLys010Profile`): `£`=`ख्र`, `ð`=`ठ्ठ`, `ö`/`˜`=`द्भ`, `ó`=`स्त्र`, `ù`=`द्म`, removed false `Ü`->`ू` rule and added `Üo`=`श्व`, `Üz`=`श्र्`, `Ük\``=`शृ`, `¢`=`े`, `õ`/`›`=`र्ैं`, `b±`=`ईं`, `Bª`=`ठ्र`.
 3. Added complete right-stem joiners (`H$`, `Ho$`, `Qo>`, `ho>`, `D$`, `º$`, `¸$`, `\\$`) and rakar conjuncts (`N—>`, `Q—>`, `S—>`, `T—>`) plus digit encoding (`0–9`) to `ShreeDev0714Profile`; completed full Shree-Dev-Lipi keyboard/Alt-code coverage in `ShreeLipiProfile` (`¿`, `Â`, `Ä`, `Ç`, `Ö`, `æ`, `ç`, `ö`, `÷`, `ø`, `†`, `‡`, `L`, `G`, `i`, `ù`, `v`, `£`, `¤`, `x`, `z`, `›`, `@`, etc.) and added `Ÿ` (`त्त्`) + verified 0/196 contour diffs between installed `DevLys 010.ttf` & `Kruti Dev 010.ttf`.
 4. Refined `AutoDetector` and updated `HindiConverterWindow` so `Auto Detect` renders live previews immediately (e.g. `jks` -> `रो`) even when KrutiDev/DevLys layouts overlap, while keeping explicit confirmation before modifying CorelDRAW objects.
 
 Testing performed:
+
 - Release build passed cleanly (`0 Warning(s)`, `0 Error(s)`).
 - Full `CorelMate.Tests` and `HindiConverterTests` passed after all edits.
 - STA WPF smoke check verified `SourceFormatCombo`, `DestinationFormatCombo`, and live `jks` -> `रो` conversion.
 - Deployed updated Release binaries cleanly onto local CorelDRAW AppData/LocalAppData paths.
 
-
 ## 2026-11-17: Fix Docker Connection ("Offline" State), Light/Dark Auto-Theme & Declutter UI
 
 Task: Fix 3 reported issues in live CorelDRAW 2026 UI:
+
 1. Docker status showed "Offline" / "CorelDRAW is not connected" because connection failed on load.
 2. UI was dark while CorelDRAW was in light theme — theme must match CorelDRAW automatically.
 3. UI was cluttered with 6 squeezed tabs and nested cards — streamline to clean, spacious, easy-to-use interface.
@@ -264,6 +298,7 @@ Reason: User testing showed "Offline" warning, dark color mismatch with light Co
 Files/areas affected: `src/CorelMate.Host/ICorelDrawHost.cs`, `src/CorelMate.Host/CorelTextToCurvesConverter.cs`, `src/CorelMate.Host/CorelShapeTraversal.cs`, `src/CorelMate.UI/CorelMatePanel.cs`, `src/CorelMate.UI/CorelMatePanel.xaml`, `src/CorelMate.UI/Themes/CorelMateThemeManager.cs`, `src/CorelMate.UI/Themes/LightTheme.xaml`, `src/CorelMate.UI/Themes/DarkTheme.xaml`, `tests/CorelMate.Tests/Program.cs`, `.agent-memory/`, `CHANGELOG.md`.
 
 What changed:
+
 1. Fixed Connection Root Cause: `Marshal.GetActiveObject("CorelDRAW.Application")` failed with `MK_E_UNAVAILABLE` (0x800401E3) because CorelDRAW does not register in the Running Object Table (ROT). Replaced with single-instance COM activation via `Type.GetTypeFromProgID("CorelDRAW.Application")` and `Activator.CreateInstance()`, which connects instantly to the running CorelDRAW process without launching another instance.
 2. Connection Resilience & Auto-Reconnect: Added a deferred retry timer (up to 10 attempts) for graceful Docker initialization, plus on-demand reconnection on every user action button click.
 3. Adaptive Light/Dark Theme: Added `LightTheme.xaml` and `DarkTheme.xaml` palettes. Implemented `DetectSystemTheme()` in `CorelMateThemeManager` reading `AppsUseLightTheme` from Windows registry. Added a 1-click ☀️ / 🌙 theme toggle in the Docker header.
@@ -271,6 +306,7 @@ What changed:
 5. Hardened Curve Conversion: Added `UnlockLockedShapes` option to `CorelTextToCurvesConverter` and `CorelShapeTraversal` to automatically unlock locked text, plus secondary selection conversion fallback for deeply nested PowerClip elements.
 
 Testing performed:
+
 - Live COM connection test with running CorelDRAW v27.2.0.135 passed immediately.
 - System theme detection returned `Light` as expected.
 - All unit and smoke tests passed in `CorelMate.Tests`.
@@ -279,10 +315,10 @@ Testing performed:
 
 Follow-up: Merge via PR to `main`.
 
-
 ## 2026-11-17: Fix Docker UI Rendering & PowerClip/Group Curve Conversion Workflow
 
 Task: Fix 2 reported issues:
+
 1. Docker inside showing no UI (blank gray screen inside Docker panel).
 2. Clicking Convert Page to Curves did not convert text on page / inside PowerClips / groups.
 
@@ -291,6 +327,7 @@ Reason: Address user testing feedback with real prepress artwork (`academic heig
 Files/areas affected: `src/CorelMate.UI/CorelMatePanel.xaml`, `src/CorelMate.UI/CorelMatePanel.cs`, `src/CorelMate.Host/CorelShapeTraversal.cs`, `src/CorelMate.Host/CorelTextToCurvesConverter.cs`, `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `packaging/Install-CorelMate.ps1`, `scripts/Install-Dev.ps1`, `tests/CorelMate.Tests/Program.cs`, `.agent-memory/`, `CHANGELOG.md`.
 
 What changed:
+
 1. Identified root cause for blank Docker: `CorelMatePanel.xaml` had `Style="{StaticResource CorelMateRootStyle}"` on root `<UserControl>`, which threw `XamlParseException: Cannot find resource named 'CorelMateRootStyle'` because the resource dictionary is defined within the UserControl itself. Replaced with direct property setters on UserControl. Instantiation now verified 100% clean.
 2. Identified root cause for menu click doing nothing: In `_default.cdws`, `ItemConvertPageCurvesGuid` was declared as an unattached `type="button"` with no command binding. Changed to `check="*Docker('{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}')"` and bound native macro `ConvertAllToCurves.Converter.ConvertAllToCurves` to `ItemConvertAllCurvesGuid`.
 3. Added 1-click `Convert Page ⚡` button directly on the CorelMate Dashboard tab for instant active page conversion without having to navigate tabs.
@@ -299,6 +336,7 @@ What changed:
 6. Verified conversion against real user artwork (`academic heights public school.cdr`): Converted all 2 text objects on Page 1 in 123ms with 0 errors and 0 remaining text shapes.
 
 Testing performed:
+
 - Standalone WPF instantiation test passed (Grid content, background #FF18181B, all tabs and buttons found).
 - All unit and smoke tests passed in `CorelMate.Tests`.
 - Real document conversion test on `academic heights public school.cdr` passed cleanly.
@@ -309,6 +347,7 @@ Follow-up: Merge via PR to `main`.
 ## 2026-11-17: Fix Docker Title Caption, Main Navbar Integration & Closed Docker Accessibility
 
 Task: Fix 3 reported issues in live CorelDRAW 2026 UI:
+
 1. Docker title and tab strip displaying full C# class name `CorelMate.UI.CorelMatePanel` instead of `CorelMate`.
 2. CorelMate missing from top navigation bar (navbar: `File | Edit | ... | Window | Help | CorelMate`).
 3. Re-accessing Docker when closed: provide seamless UI entry points (navbar, Window menu, dockers tab tray, and helper script).
@@ -318,6 +357,7 @@ Reason: Address user testing feedback and screenshots showing Docker header and 
 Files/areas affected: `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.UI/CorelMatePanel.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `src/CorelMate.Host/CorelMate.Host.csproj`, `scripts/Install-Dev.ps1`, `scripts/Show-CorelMate.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/Program.cs`, `.agent-memory/`, `CHANGELOG.md`.
 
 What changed:
+
 1. Identified root cause in CorelDRAW active workspace `_default.cdws` (`content/workspace.xml`) where `AddDocker` generated `userCaption="CorelMate.UI.CorelMatePanel"`.
 2. Created `CorelWorkspacePatcher` in `CorelMate.Core` to safely patch active workspaces in-place:
    - Sets `userCaption="CorelMate"` and `caption="CorelMate"` on `<dockerData guid="{A63F9C4C-64A3-4E91-9AC9-3A15C783D5D7}" ...>`.
@@ -332,6 +372,7 @@ What changed:
 7. Verified live installation in CorelDRAW 2026 (v27.2.0.135).
 
 Testing performed:
+
 - All unit and smoke tests passed in `CorelMate.Tests` (including XML and zip archive tests).
 - Release build passed with 0 warnings and 0 errors.
 - Package build via `Build-Release.ps1` succeeded and validated.
@@ -348,6 +389,7 @@ Reason: Fulfill Master Engineering Prompt requirements to transition CorelMate i
 Files/areas affected: `CorelMate.Core`, `CorelMate.Host`, `CorelMate.UI`, `CorelMate.Infrastructure`, `tests/CorelMate.Tests`, `scripts/`, `packaging/`, `.agent-memory/`, `CHANGELOG.md`.
 
 What changed:
+
 1. Created `CorelVersion`, `CorelInstallationInfo`, and `CorelCompatibilityRegistry` supporting CorelDRAW 2017 through 2026 (v19–v28).
 2. Built `CorelVersionDetector` for multi-version registry and COM inspection.
 3. Designed and added 5 authentic version design profiles (`Theme2017.xaml`, `Theme2019.xaml`, `Theme2021.xaml`, `Theme2023.xaml`, `Theme2026.xaml`) managed dynamically by `CorelMateThemeManager`.
@@ -361,6 +403,7 @@ What changed:
 Important decisions: Modular boundary preserved; CorelDRAW COM types strictly isolated in `CorelMate.Host`; UI communicates via abstracted host properties; User AppData used for unprivileged installation.
 
 Testing performed:
+
 - All unit and smoke tests passed in `CorelMate.Tests`.
 - Release build passed with 0 warnings and 0 errors.
 - Real-host installation and Docker display in CorelDRAW 27.2.0.135 passed.
@@ -483,6 +526,7 @@ Reason: Transform the initial prototype UI into a visually polished, professiona
 Files/areas affected: `src/CorelMate.UI/Themes/CorelMateTheme.xaml`, `src/CorelMate.UI/CorelMatePanel.xaml`, `src/CorelMate.UI/CorelMatePanel.cs`, `src/CorelMate.UI/CorelMate.UI.csproj`, and agent documentation.
 
 What changed:
+
 - Created an Adaptive Pro WPF theme resource dictionary with modern typography, dark slate surfaces, emerald gradients, card borders, and refined control templates.
 - Added segmented tab navigation for Badges (`🏷️ Badges`), Text to Curves (`🔤 Curves`), and System Info (`⚙️ Info`).
 - Added live host connection indicator pill with color-coded status dot.
@@ -501,6 +545,7 @@ Reason: Fulfill user requirement to evaluate reference extension architecture, u
 Files/areas affected: `src/CorelMate.Curves/ConvertTextToCurvesService.cs`, `src/CorelMate.Host/CorelShapeTraversal.cs`, `src/CorelMate.Host/CorelTextToCurvesConverter.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `src/CorelMate.UI/CorelMatePanel.xaml`, `src/CorelMate.UI/CorelMatePanel.cs`, `tests/CorelMate.Tests/Program.cs`, `.agent-memory/`, `CHANGELOG.md`.
 
 What changed:
+
 - Extracted and reverse-engineered `CdrPreflight Installer X7-2020` (NSIS-3 extraction, MS-OVBA decompression of 11 VBA modules).
 - Analyzed technical structure: IE MSHTML browser docker, GMS automation, recursive `s.Shapes.All` and `s.PowerClip.Shapes.All` traversal, `BeginCommandGroup` + optimization flag boosting.
 - Enhanced `CorelMate.Curves`: Added `CurveConversionScope` (`SelectedObjects`, `CurrentPage`, `AllPages`), `CurveConversionOptions`, and extended `CurveConversionSummary` with detailed preflight/execution metrics.
@@ -521,6 +566,7 @@ Reason: User request to establish and publish the latest official release design
 Files/areas affected: `Directory.Build.props`, `scripts/Build-Release.ps1`, `src/CorelMate.UI/CorelMatePanel.xaml`, `README.md`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 - Promoted solution version from 0.2.0 to 1.18.1 in `Directory.Build.props`.
 - Updated release build script `Build-Release.ps1` to produce `CorelMate-1.18.1-docker.zip`.
 - Updated WPF Docker UI version label to `1.18.1 (Production Release)`.
@@ -537,6 +583,7 @@ Reason: User reported clicking navbar items showed a red loading/prohibited icon
 Files/areas affected: `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `tests/CorelMate.Tests/Program.cs`, `assets/gms/CorelMate.gms`, `assets/vba/CorelMate.bas`, `scripts/Install-Dev.ps1`, `packaging/Install-CorelMate.ps1`, `CHANGELOG.md`, `.agent-memory/CURRENT_STATE.md`, `.agent-memory/TASK_HISTORY.md`.
 
 What changed:
+
 - Diagnosed root cause: CorelDRAW's `dynamicCategory="2cc24a3e-fe24-4708-9a74-9c75406eebcd"` exclusively resolves macros indexed by `GMSManager` from `.gms` files in `Draw\GMS\`. CorelDRAW displayed the default unresolved macro icon (a hand with a red circle, interpreted as a "red load icon") and disabled execution.
 - Generated and verified precompiled `CorelMate.gms` (Project: `CorelMate`, Module: `Workflows`) deploying all 7 macros directly into `Draw\GMS\`.
 - Re-anchored dynamic commands across `CorelWorkspacePatcher.cs`, `CorelMenuIntegration.cs`, and `UserDraw.xslt` to `CorelMate.Workflows.*`.
@@ -555,6 +602,7 @@ Reason: User requested cleaner navbar UX (no icons), easier steps from the nav m
 Files/areas affected: `src/CorelMate.Core/ModalDialogProtocol.cs`, `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `src/CorelMate.Dialogs/*`, `CorelMate.sln`, `assets/vba/CorelMate.bas`, `assets/gms/CorelMate.gms`, `scripts/Install-Dev.ps1`, `scripts/Build-Release.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/Program.cs`, `.agent-memory/`, `CHANGELOG.md`.
 
 What changed:
+
 - Flattened the `CorelMate` navbar menu (before `Help`) to 3 clean text-only items (`Curves...`, `Export...`, `Color...`) using `noBmpOnMenu="true"` and removing `userSmallBitmap` elements and legacy nested submenus.
 - Added `CorelMate.Dialogs` (`net48` WPF `WinExe`) providing modern auto Light/Dark themed Confirmation/Options modals (`ActionModalWindow`) and Result modals (`ResultModalWindow` with structured details card and `Open Folder` action), centered on CorelDRAW's window handle.
 - Added `ModalDialogProtocol` in `CorelMate.Core` for UTF-16 Unicode-safe key-value communication between VBA and WPF modals.
@@ -574,6 +622,7 @@ Reason: Enable CorelDRAW users to accurately convert Hindi text across Kruti Dev
 Files/areas affected: `src/CorelMate.HindiConverter/*`, `src/CorelMate.Host/CorelHindiConverterService.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.Dialogs/HindiConverterWindow.*`, `src/CorelMate.Dialogs/CorelDrawTextBridge.cs`, `src/CorelMate.Dialogs/App.xaml.cs`, `assets/vba/CorelMate.bas`, `assets/gms/CorelMate.gms`, `scripts/Install-Dev.ps1`, `scripts/Build-Release.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/HindiConverterTests.cs`, `tests/CorelMate.Tests/Program.cs`, `docs/HINDI_CONVERTER.md`, `.agent-memory/`, `CHANGELOG.md`.
 
 What changed:
+
 - Built offline `CorelMate.HindiConverter` (`netstandard2.0`) routing every conversion through canonical Unicode Devanagari (`ConversionEngine`, `EncodingRegistry`, `CharacterMapper`, `UnicodeNormalizer`, `MatraReordering`, `ConjunctHandler`, `ValidationEngine`, `AutoDetector`).
 - Empirically verified `Kruti Dev 010.ttf`, `DevLys 010.ttf` (190/190 match), `Abbasi Chanakya New Normal.TTF`, `Abbasi Akshar Bold.TTF`, and Symbol PUA `ABBASI72/96.TTF` (safely blocked as unsupported). Verified `Shree Dev 0714`, `Shree Lipi (Classic V4/V6)`, and `Chanakya` (including CP1252 C1 half-consonant slots 0x81/0x8D/0x8F/0x90).
 - Integrated `Hindi Text Converter...` as a clean text-only item in the `CorelMate` navbar menu (`OpenHindiConverterModal`) launching modeless `HindiConverterWindow` with live CorelDRAW selection read, preview, formatting-preserving atomic CommandGroup apply, and Undo.
@@ -592,6 +641,7 @@ Reason: User screenshot showed `Arial` text misclassified as Kruti Dev, separate
 Files/areas affected: `src/CorelMate.HindiConverter/Profiles/EnglishPhoneticProfile.cs`, `src/CorelMate.HindiConverter/Core/EncodingRegistry.cs`, `src/CorelMate.HindiConverter/Core/ConversionEngine.cs`, `src/CorelMate.HindiConverter/Core/AutoDetector.cs`, `src/CorelMate.Dialogs/*`, `scripts/Install-Dev.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/HindiConverterTests.cs`, `docs/HINDI_CONVERTER.md`, `.agent-memory/`, `CHANGELOG.md`.
 
 What changed:
+
 - Added `EnglishPhoneticProfile` (`English (Type in Hindi)`) + Latin font guard in `AutoDetector`.
 - Redesigned `HindiConverterWindow`, `ActionModalWindow`, `ResultModalWindow`, and themes to crisp CorelDRAW-native extension UI (`ShowInTaskbar="False"`, 4px corners, `#0066CC` accent, live conversion, single-line status bar).
 - Added running-CorelDRAW warning in install scripts and added English-to-Hindi tests.
@@ -609,6 +659,7 @@ Reason: Designers need Hindi conversion and ID Card field inspection/export open
 Files/areas affected: `src/CorelMate.UI/CorelMate.UI.csproj`, `src/CorelMate.UI/Themes/CorelDockerTheme.xaml`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/HindiDockerPanel.*`, `src/CorelMate.UI/IdCardDockerPanel.*`, `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `assets/vba/CorelMate.bas`, `scripts/Install-Dev.ps1`, `packaging/Install-CorelMate.ps1`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 - Created `HindiDockerPanel` (`Hindi`) and `IdCardDockerPanel` (`IDCard`) public parameterless WPF `UserControl`s styled with `CorelDockerTheme.xaml` (`#F3F3F3` surface, compact `23px` controls, `2px` radius, `#0066CC` Corel accent).
 - Built `CorelDrawDockerBridge` providing late-bound COM support for Hindi selection read/apply/undo and ID Card field scanning/selection/renaming/PDF+JSON export.
 - Updated `CorelWorkspacePatcher` and `CorelMenuIntegration` with single-word menu items (`Curves`, `Export`, `Color`, `IDCard`, `Hindi`) and native `*Docker` / `wpfhost` / `RightDockTrayGuid` registrations, removing the old combined Docker.
@@ -627,6 +678,7 @@ Reason: Designers need Font Map mode by default so legacy Hindi conversions reta
 Files/areas affected: `src/CorelMate.HindiConverter/Profiles/EnglishPhoneticProfile.cs`, `src/CorelMate.HindiConverter/Core/EncodingRegistry.cs`, `src/CorelMate.HindiConverter/Core/ConversionEngine.cs`, `src/CorelMate.HindiConverter/Core/AutoDetector.cs`, `src/CorelMate.UI/HindiDockerPanel.*`, `tests/CorelMate.Tests/HindiConverterTests.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 - Upgraded `EnglishPhoneticProfile` with bidirectional Sanscript/ITRANS + natural Hinglish transliteration, Title-Case handling, vocalic `ri` context fix, DTP lexicon, and Devanagari -> Roman Hindi schwa deletion (`SupportsDecode = true`, `SupportsEncode = true`).
 - Added `EncodingRegistry.CreateWithEnglishPhonetic()` and excluded `english_phonetic` from `AutoDetector` font/legacy guessing so `Hindi Font Map` auto-detection remains pure.
 - Added `FontMapModeCheckBox` (default checked) and `EnglishHindiModeCheckBox` to `HindiDockerPanel` supporting both typed input and selected CorelDRAW objects.
@@ -645,6 +697,7 @@ Reason: Rule-based transliteration needs user-selectable word alternatives (shor
 Files/areas affected: `src/CorelMate.HindiConverter/Core/Models.cs`, `src/CorelMate.HindiConverter/Core/ConversionEngine.cs`, `src/CorelMate.HindiConverter/Profiles/EnglishPhoneticProfile.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/HindiDockerPanel.*`, `tests/CorelMate.Tests/HindiConverterTests.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 - Fixed `ri` vocalic trigger after vowels (`harish` -> `हरीश`), `m` anusvara overtriggering (`mamta` -> `ममता`), `-a`/`-i`/`-u`/`-ai` ending rules (`kavita` -> `कविता`, `desai` -> `देसाई`, `raju` -> `राजू`), and expanded lexicon.
 - Implemented `GetCandidatesForWord` and `GetUnicodeWordVariants` in `EnglishPhoneticProfile` plus `ConversionRequest.WordOverrides`.
 - Added cursor-tracking suggestion pill bar (`Click` + `Alt+1..6` shortcuts) in `HindiDockerPanel` with local persistence in `%LOCALAPPDATA%\CorelMate\hindi_word_overrides.txt` and override propagation into `DevLys`/`Kruti`/`Shree` and CorelDRAW selection apply.
@@ -663,6 +716,7 @@ Reason: Screenshot `media_1796381403131_b1352fa3.jpg` showed `Hindi` active on t
 Files/areas affected: `src/CorelMate.Core/CorelWorkspacePatcher.cs`, `src/CorelMate.Host/CorelMenuIntegration.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 - Identified CorelDRAW's `+` Dockers commandBar GUID `3eaa9bbe-28fd-4672-9128-02974ee96332` (`nonLocalizableName="Dockers"`) from `DrawUI.xml` and `_default.cdws`.
 - Appended `SeparatorItemGuid` (`266435b4-6e53-460f-9fa7-f45be187d400`) + `CmdIdCardDockerGuid` (`IDCard`) + `CmdHindiConverterModalGuid` (`Hindi`) at the bottom of `3eaa9bbe-28fd-4672-9128-02974ee96332` in both `CorelWorkspacePatcher` and `CorelMenuIntegration` (`UserDraw.xslt`).
 - Updated XML assertions in `tests/CorelMate.Tests/Program.cs`.
@@ -680,6 +734,7 @@ Reason: User requested cleaner `@`/`#` placeholder naming on designs and mapping
 Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `src/CorelMate.UI/IdCardConfirmWindow.xaml.cs`, `docs/PRINTFLOW_API.md`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 - Replaced `<<...>>` defaults and regex outputs in `IdCardTemplateAnalyzer` with `@Name`, `@DOB`, `@Photo`, `@Field` and added `@Tag` / `#Tag` recognition on CorelDRAW canvas text (e.g. `@Name`, `#FatherName`, `ROLL NO : @RollNo`) with negative lookbehind guarding email addresses (`info@school.com`).
 - Added `IdCardTemplateAnalyzer.FormatTagToken` and `InferTagForManualSelection` helpers.
 - Updated `CorelDrawDockerBridge`, `IdCardConfirmWindow`, `IdCardDockerPanel`, and `PRINTFLOW_API.md` to `@Tag` formatting, renamed `+ Add Sel` to `+ Add Field` with clear select-first messaging, auto-focused `PlaceholderTagTextBox`, and added Enter key handler to trigger `Update`.
@@ -698,6 +753,7 @@ Reason: Real cards often omit `XXXX` masks or omit keys completely on Name, Desi
 Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.Core/SystemOneSchema.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 - Expanded `KnownKeyLabels` and `NormalizePlaceholderFromLabel` with `@GuardianName`, `@ParentsName`, `@MotherName`, `Ft's Name` / `F's Name` -> `@FatherHusbandName`, and separate `Section` (`@Section`) vs `Class & Sec` (`@Class`).
 - Added `PromoteUnkeyedRealSampleValues` promoting real unkeyed Name below Photo and real Designation below Name or matching `StandaloneDesignationTitles`.
 - Added `ClassSectionValueRegex` and `IsUnkeyedClassOrSectionShape` recognizing `XII`, `X`, `10`, `10th`, `XII - "A"`, `LKG - "A"`, `UKG` both standalone and paired.
@@ -717,6 +773,7 @@ Reason: Multiple real causes combined to hide phone/contact numbers: `Phone`+`Co
 Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.Core/SystemOneSchema.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 - Separated `@Phone`, `@Contact`, `@Mobile`, `@WhatsApp`, `@EmergencyContact`, `@RollNo`, `@AdmissionNo`, `@House`, `@BusRoute`, `@Session` and allowed multiple phone-type fields per card.
 - Raised `PromotePairedRealValuesForUnpairedKeys` bottom threshold to `0.94 * PageHeightMm`, widened right-side gap to `36mm`, added `InlineDashLineRegex` (`-` / `–`), expanded `IsPhoneMask`, and promoted unkeyed card-body phone lines.
 - Normalized CorelDRAW `\u000b`/`\u0003` soft returns and added `PowerClip.Shapes.All()` traversal to `CollectAllPageShapesWithParentRecursive` and `FindShapeByStaticIdRecursive`.
@@ -725,7 +782,6 @@ What changed:
 Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests` (including new multi-phone/bottom-band/soft-break test #20), STA WPF instantiation smoke check for `IdCardDockerPanel`, and local deploy via `scripts\Install-Dev.ps1`.
 
 Follow-up: Merge through GitHub PR workflow to `main`.
-
 
 ## 2026-12-05: Left-Icon Key Pairing & Centered No-Key Stack Priority (5 ID Card Field Modes)
 
@@ -736,6 +792,7 @@ Reason: Many modern ID card designs replace text captions (`Phone:`, `Email:`, `
 Files/areas affected: `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.Core/SystemOneSchema.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 - Added `HasLeftFieldIcon` and `PromoteIconPairedValues` + `ClassifyIconPairedValue` detecting `1.2–9.5 mm` icon graphics immediately left of body text (center or top-line aligned for multi-line address boxes) while guarding static footer banners.
 - Added `IsCenteredText` and updated `PromoteUnkeyedRealSampleValues` so centered fields rank above off-center text and `Designation` resolves right below `Name` or directly below `Class` when `Name -> Class -> Designation` are stacked cleanly.
 - Updated `SystemOneSchema` `state.texts` (`hasLeftIcon`, `centered`), `role_{id}` 5-mode instructions, and `inferred_icon_value` confidence guard.
@@ -744,7 +801,6 @@ What changed:
 Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests`, and local deployment via `scripts\Install-Dev.ps1`.
 
 Follow-up: Merge through GitHub PR workflow to `main`.
-
 
 ## 2026-12-05: ProPanel Client Fields API, 2-Step Checklist, Target-Guided Scan & Strict Cross-Check
 
@@ -755,6 +811,7 @@ Reason: Knowing the exact expected client fields ahead of time prevents missed/w
 Files/areas affected: `src/CorelMate.Core/ProPanelModels.cs`, `src/CorelMate.Core/IdCardTemplateAnalyzer.cs`, `src/CorelMate.Core/SystemOneSchema.cs`, `src/CorelMate.UI/ProPanelApiClient.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/SystemOneHttpClient.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `docs/PROPANEL_API.md`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 - Added `ProPanelExpectedField`, `ProPanelClientProfile`, `ProPanelCrossCheckResult`, and `ProPanelSchemaHelper` (`TryBuildFetchUri`, `ParseClientFieldsResponse`, `EvaluateCrossCheck`) plus `ProPanelApiClient`.
 - Added target-guided `AnalyzePage(input, targetFields)` + `ApplyTargetFieldGuidance` (matching compatible targets like Phone/Mobile, rescuing missing targets via semantic rules, and demoting unchecked guesses) and `expectedFields` hints in `SystemOneSchema`.
 - Redesigned `IdCardDockerPanel` into an integrated 2-step flow: Step 1 Client ID Fetch + checkboxes + Next/Skip, Step 2 Cross-Check chip bar (`✓ @Tag` / `⚠ @Tag`), pre-filling first missing tag on `+ Add Field`, and strict `ExportButton` gating until all checked ProPanel fields match.
@@ -763,7 +820,6 @@ What changed:
 Testing performed: Release build (`0 Warnings, 0 Errors`), full `CorelMate.Tests` + `HindiConverterTests`, STA WPF instantiation smoke check for `IdCardDockerPanel` 2-step UI, and local deployment via `scripts\Install-Dev.ps1`.
 
 Follow-up: Merge through GitHub PR workflow to `main`.
-
 
 ## 2026-12-05: Interactive Ask-User Missing Field Resolver, Step 1 Presets & Direct Canvas Field Insertion
 
@@ -774,6 +830,7 @@ Reason: User requested that if ProPanel fields are missing or offline, CorelMate
 Files/areas affected: `src/CorelMate.Core/ProPanelModels.cs`, `src/CorelMate.UI/CorelDrawDockerBridge.cs`, `src/CorelMate.UI/IdCardDockerPanel.xaml`, `src/CorelMate.UI/IdCardDockerPanel.xaml.cs`, `tests/CorelMate.Tests/Program.cs`, `CHANGELOG.md`, `.agent-memory/`.
 
 What changed:
+
 - Added `ProPanelSchemaHelper.CreateCommonPresets()` and Step 1 `Presets` button alongside `Fetch` and `+ Add`.
 - Added `CorelDrawDockerBridge.FromMillimeters` and `CreateMissingFieldOnActivePage(...)` using `Layer.CreateRectangle` / `Layer.CreateArtisticText` wrapped in `doc.BeginCommandGroup(...)`.
 - Added `MissingFieldAskPanel` in `IdCardDockerPanel` with `Link Selection`, `+ Add on Card`, and `Not Needed`, plus an interactive cross-check prompt when `Generate Template` is clicked with missing fields.

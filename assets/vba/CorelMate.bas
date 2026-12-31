@@ -108,7 +108,7 @@ Public Sub ToggleHindiDocker()
 End Sub
 
 Public Sub ToggleIdCardDocker()
-    ToggleNativeDocker IDCARD_DOCKER_GUID, IDCARD_DOCKER_CLASS, "IDCard"
+    ToggleNativeDocker IDCARD_DOCKER_GUID, IDCARD_DOCKER_CLASS, "Template"
 End Sub
 
 Private Function TryOpenToolsDockerTab(tabKey As String) As Boolean

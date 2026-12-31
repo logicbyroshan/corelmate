@@ -559,6 +559,10 @@ internal static class CorelDrawDockerBridge
                     var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty))
                         .Replace('\u000b', '\r').Replace('\u0003', '\r');
                     var font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
+                if (string.IsNullOrWhiteSpace(font))
+                {
+                    font = ReadString(() => (string)(shape.Text.Story.Runs.Item(1).Font ?? string.Empty));
+                }
                     var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
                     var bold = ReadBool(() => (bool)shape.Text.Story.Bold);
                     var italic = ReadBool(() => (bool)shape.Text.Story.Italic);
@@ -1031,6 +1035,10 @@ internal static class CorelDrawDockerBridge
                 var text = ReadString(() => (string)(shape.Text.Story.Text ?? string.Empty))
                     .Replace('\u000b', '\r').Replace('\u0003', '\r');
                 var font = ReadString(() => (string)(shape.Text.Story.Font ?? string.Empty));
+                if (string.IsNullOrWhiteSpace(font))
+                {
+                    font = ReadString(() => (string)(shape.Text.Story.Runs.Item(1).Font ?? string.Empty));
+                }
                 var sizePt = ReadDouble(() => (double)shape.Text.Story.Size, 10.0);
                 var bold = ReadBool(() => (bool)shape.Text.Story.Bold);
                 var italic = ReadBool(() => (bool)shape.Text.Story.Italic);

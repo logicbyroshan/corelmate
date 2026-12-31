@@ -8,6 +8,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using CorelMate.Core;
+using CorelMate.HindiConverter.Core;
+using CorelMate.HindiConverter.Profiles;
 
 namespace CorelMate.UI;
 
@@ -16,6 +19,7 @@ internal sealed class CorelMeetInspectResult
     public bool Ok { get; set; }
     public List<string> Headers { get; } = new();
     public List<string> Kinds { get; } = new();
+    public List<List<string>> Rows { get; } = new();
     public int RowCount { get; set; }
     public string Error { get; set; } = string.Empty;
 }
@@ -26,6 +30,8 @@ internal sealed class CorelMeetMergeRequest
     public string BackgroundCdrPath { get; set; } = string.Empty;
     public int SourcePageIndex { get; set; } = 1;
     public string DataPath { get; set; } = string.Empty;
+    public List<string> InlineHeaders { get; set; } = new();
+    public List<List<string>> InlineRows { get; set; } = new();
     public string PhotosDir { get; set; } = string.Empty;
     public string PhotoScale { get; set; } = "fill";
     public int PhotoAnchor { get; set; } = 4;
@@ -180,7 +186,10 @@ internal static class CorelMeetClient
         return (false, string.Empty, "CorelMeet background service timed out waiting for /health.");
     }
 
-    public static async Task<CorelMeetInspectResult> InspectDataAsync(string dataPath, CancellationToken ct = default)
+    public static async Task<CorelMeetInspectResult> InspectDataAsync(
+        string dataPath,
+        bool includeRows = false,
+        CancellationToken ct = default)
     {
         var ensured = await EnsureRunningAsync(ct);
         if (!ensured.Ok)
@@ -188,7 +197,7 @@ internal static class CorelMeetClient
             return new CorelMeetInspectResult { Ok = false, Error = ensured.Message };
         }
 
-        var payload = $"{{\"dataPath\":\"{EscapeJson(dataPath)}\"}}";
+        var payload = $"{{\"dataPath\":\"{EscapeJson(dataPath)}\",\"includeRows\":{(includeRows ? "true" : "false")}}}";
         using var content = new StringContent(payload, Encoding.UTF8, "application/json");
         using var resp = await Http.PostAsync($"{ensured.Url}/inspect-data", content, ct);
         var raw = await resp.Content.ReadAsStringAsync();
@@ -201,6 +210,10 @@ internal static class CorelMeetClient
         };
         ExtractStringArray(raw, "headers", result.Headers);
         ExtractStringArray(raw, "kinds", result.Kinds);
+        if (includeRows)
+        {
+            ExtractNestedStringArray(raw, "rows", result.Rows);
+        }
         if (!result.Ok && string.IsNullOrWhiteSpace(result.Error))
         {
             result.Error = ExtractString(raw, "message");
@@ -221,7 +234,33 @@ internal static class CorelMeetClient
         sb.Append($"\"templateJsonPath\":\"{EscapeJson(req.TemplateJsonPath)}\",");
         sb.Append($"\"backgroundCdrPath\":\"{EscapeJson(req.BackgroundCdrPath)}\",");
         sb.Append($"\"sourcePageIndex\":{req.SourcePageIndex},");
-        sb.Append($"\"dataPath\":\"{EscapeJson(req.DataPath)}\",");
+        if (req.InlineHeaders.Count > 0 && req.InlineRows.Count > 0)
+        {
+            sb.Append("\"inlineHeaders\":[");
+            for (var c = 0; c < req.InlineHeaders.Count; c++)
+            {
+                if (c > 0) sb.Append(',');
+                sb.Append($"\"{EscapeJson(req.InlineHeaders[c])}\"");
+            }
+            sb.Append("],\"inlineRows\":[");
+            for (var r = 0; r < req.InlineRows.Count; r++)
+            {
+                if (r > 0) sb.Append(',');
+                sb.Append('[');
+                var row = req.InlineRows[r];
+                for (var c = 0; c < row.Count; c++)
+                {
+                    if (c > 0) sb.Append(',');
+                    sb.Append($"\"{EscapeJson(row[c])}\"");
+                }
+                sb.Append(']');
+            }
+            sb.Append("],");
+        }
+        else
+        {
+            sb.Append($"\"dataPath\":\"{EscapeJson(req.DataPath)}\",");
+        }
         sb.Append($"\"photosDir\":\"{EscapeJson(req.PhotosDir)}\",");
         sb.Append($"\"photoScale\":\"{EscapeJson(req.PhotoScale)}\",");
         sb.Append($"\"photoAnchor\":{req.PhotoAnchor},");
@@ -248,6 +287,147 @@ internal static class CorelMeetClient
             res.Message = res.Ok ? $"Merged {res.PagesCreated} page(s)." : $"CorelMeet merge failed (HTTP {(int)resp.StatusCode}).";
         }
         return res;
+    }
+
+    public static async Task<(bool HasOverrides, List<string> Headers, List<List<string>> Rows)> TryPrepareHindiMappedInlineDataAsync(
+        IdCardTemplatePlan plan,
+        string dataPath,
+        CancellationToken ct = default)
+    {
+        if (plan == null || string.IsNullOrWhiteSpace(dataPath))
+        {
+            return (false, new List<string>(), new List<List<string>>());
+        }
+
+        var registry = EncodingRegistry.CreateDefault();
+        var colTargetProfiles = new Dictionary<int, string>();
+        var engine = new ConversionEngine(registry);
+
+        // Quick check if any dynamic field uses a non-Unicode legacy Hindi font (DevLys/Kruti/ShreeDev/ShreeLipi)
+        var legacyFields = new List<(IdCardFieldPlanItem Field, string ProfileId)>();
+        foreach (var field in plan.DynamicFields)
+        {
+            if (string.IsNullOrWhiteSpace(field.Font)) continue;
+            var profile = registry.FindByFontName(field.Font);
+            if (profile != null &&
+                !string.Equals(profile.Id, UnicodeDevanagariProfile.ProfileId, StringComparison.OrdinalIgnoreCase))
+            {
+                legacyFields.Add((field, profile.Id));
+            }
+        }
+
+        if (legacyFields.Count == 0)
+        {
+            return (false, new List<string>(), new List<List<string>>());
+        }
+
+        var inspected = await InspectDataAsync(dataPath, includeRows: true, ct);
+        if (!inspected.Ok || inspected.Headers.Count == 0 || inspected.Rows.Count == 0)
+        {
+            return (false, new List<string>(), new List<List<string>>());
+        }
+
+        foreach (var (field, profileId) in legacyFields)
+        {
+            var colIdx = FindMatchingColumnIndex(field, inspected.Headers);
+            if (colIdx >= 0 && !colTargetProfiles.ContainsKey(colIdx))
+            {
+                colTargetProfiles[colIdx] = profileId;
+            }
+        }
+
+        if (colTargetProfiles.Count == 0)
+        {
+            return (false, new List<string>(), new List<List<string>>());
+        }
+
+        var convertedAny = false;
+        var outRows = new List<List<string>>(inspected.Rows.Count);
+        foreach (var row in inspected.Rows)
+        {
+            var copy = new List<string>(row);
+            foreach (var kv in colTargetProfiles)
+            {
+                var idx = kv.Key;
+                if (idx >= copy.Count) continue;
+                var cell = copy[idx];
+                if (string.IsNullOrEmpty(cell) || !ContainsDevanagariUnicode(cell)) continue;
+
+                var conv = engine.Convert(new ConversionRequest
+                {
+                    InputText = cell,
+                    SourceProfileId = UnicodeDevanagariProfile.ProfileId,
+                    DestinationProfileId = kv.Value
+                });
+                if (conv.Success && !string.IsNullOrEmpty(conv.OutputText))
+                {
+                    copy[idx] = conv.OutputText;
+                    convertedAny = true;
+                }
+            }
+            outRows.Add(copy);
+        }
+
+        return convertedAny
+            ? (true, inspected.Headers, outRows)
+            : (false, new List<string>(), new List<List<string>>());
+    }
+
+    private static bool ContainsDevanagariUnicode(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c >= '\u0900' && c <= '\u097F') return true;
+        }
+        return false;
+    }
+
+    private static int FindMatchingColumnIndex(IdCardFieldPlanItem field, IReadOnlyList<string> headers)
+    {
+        var targets = new[]
+        {
+            (field.Placeholder ?? string.Empty).Trim().TrimStart('@', '#'),
+            (field.Label ?? string.Empty).Trim(),
+            (field.Key ?? string.Empty).Trim()
+        };
+
+        foreach (var t in targets)
+        {
+            if (string.IsNullOrEmpty(t)) continue;
+            for (var i = 0; i < headers.Count; i++)
+            {
+                if (string.Equals(headers[i].Trim(), t, StringComparison.OrdinalIgnoreCase))
+                {
+                    return i;
+                }
+            }
+        }
+
+        static string Norm(string s)
+        {
+            var sb = new StringBuilder(s.Length);
+            foreach (var ch in s.Trim().TrimStart('@', '#'))
+            {
+                if (char.IsLetterOrDigit(ch)) sb.Append(char.ToLowerInvariant(ch));
+            }
+            return sb.ToString();
+        }
+
+        foreach (var t in targets)
+        {
+            var nt = Norm(t);
+            if (string.IsNullOrEmpty(nt)) continue;
+            for (var i = 0; i < headers.Count; i++)
+            {
+                if (string.Equals(Norm(headers[i]), nt, StringComparison.Ordinal))
+                {
+                    return i;
+                }
+            }
+        }
+
+        return -1;
     }
 
     private static string EscapeJson(string? value)
@@ -286,14 +466,89 @@ internal static class CorelMeetClient
         if (!m.Success) return;
         foreach (Match item in Regex.Matches(m.Groups[1].Value, "\"((?:\\\\.|[^\"\\\\])*)\""))
         {
-            try
-            {
-                target.Add(Regex.Unescape(item.Groups[1].Value));
-            }
-            catch
-            {
-                target.Add(item.Groups[1].Value);
-            }
+            target.Add(UnescapeJsonString(item.Groups[1].Value));
         }
+    }
+
+    private static void ExtractNestedStringArray(string json, string key, List<List<string>> target)
+    {
+        var keyIdx = json.IndexOf($"\"{key}\"", StringComparison.Ordinal);
+        if (keyIdx < 0) return;
+        var arrStart = json.IndexOf('[', keyIdx);
+        if (arrStart < 0) return;
+
+        var i = arrStart + 1;
+        while (i < json.Length)
+        {
+            var ch = json[i];
+            if (ch == ']') break;
+            if (ch != '[')
+            {
+                i++;
+                continue;
+            }
+
+            i++;
+            var row = new List<string>();
+            while (i < json.Length)
+            {
+                var c2 = json[i];
+                if (c2 == ']')
+                {
+                    i++;
+                    break;
+                }
+                if (c2 == '"')
+                {
+                    i++;
+                    var valSb = new StringBuilder();
+                    while (i < json.Length)
+                    {
+                        var sc = json[i++];
+                        if (sc == '\\' && i < json.Length)
+                        {
+                            var esc = json[i++];
+                            switch (esc)
+                            {
+                                case '"': valSb.Append('"'); break;
+                                case '\\': valSb.Append('\\'); break;
+                                case '/': valSb.Append('/'); break;
+                                case 'n': valSb.Append('\n'); break;
+                                case 'r': valSb.Append('\r'); break;
+                                case 't': valSb.Append('\t'); break;
+                                case 'u' when i + 4 <= json.Length:
+                                    if (ushort.TryParse(json.Substring(i, 4), System.Globalization.NumberStyles.HexNumber, null, out var uc))
+                                    {
+                                        valSb.Append((char)uc);
+                                    }
+                                    i += 4;
+                                    break;
+                                default: valSb.Append(esc); break;
+                            }
+                        }
+                        else if (sc == '"')
+                        {
+                            break;
+                        }
+                        else
+                        {
+                            valSb.Append(sc);
+                        }
+                    }
+                    row.Add(valSb.ToString());
+                }
+                else
+                {
+                    i++;
+                }
+            }
+            target.Add(row);
+        }
+    }
+
+    private static string UnescapeJsonString(string raw)
+    {
+        try { return Regex.Unescape(raw); }
+        catch { return raw; }
     }
 }

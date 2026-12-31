@@ -44,8 +44,8 @@ public partial class IdCardDockerPanel : UserControl
     private string _lastMergedCdrPath = string.Empty;
     private IdCardDockTab _activeTab = IdCardDockTab.Template;
 
-    public string Title => "IDCard";
-    public string Caption => "IDCard";
+    public string Title => "Template";
+    public string Caption => "Template";
 
     public IdCardDockerPanel()
     {
@@ -58,7 +58,12 @@ public partial class IdCardDockerPanel : UserControl
         OutputFolderTextBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
         MergeOutputFolderTextBox.Text = OutputFolderTextBox.Text;
         LoadSystemOneConfigSetting();
-        Loaded += (_, _) => RefreshDocumentState(preserveCustomFolder: false, forceResetOverrides: false);
+        Loaded += async (_, _) =>
+        {
+            RefreshDocumentState(preserveCustomFolder: false, forceResetOverrides: false);
+            var ensured = await CorelMeetClient.EnsureRunningAsync();
+            if (ensured.Ok) RefreshCorelMeetBadge();
+        };
     }
 
     private void RefreshDocumentState(bool preserveCustomFolder, bool forceResetOverrides)
@@ -1000,7 +1005,7 @@ public partial class IdCardDockerPanel : UserControl
             }
 
             SetMergeStatus("normal", "Running Print Merge in CorelMeet...");
-            var mergeResult = await CorelMeetClient.RunMergeAsync(new CorelMeetMergeRequest
+            var mergeReq = new CorelMeetMergeRequest
             {
                 TemplateJsonPath = templateJsonPath,
                 BackgroundCdrPath = backgroundCdrPath,
@@ -1011,7 +1016,19 @@ public partial class IdCardDockerPanel : UserControl
                 PhotoAnchor = 4,
                 TargetCdrVersion = targetVersion,
                 OutputCdrPath = outputCdrPath
-            });
+            };
+
+            if (AutoHindiFontMapCheckBox.IsChecked == true)
+            {
+                var mapped = await CorelMeetClient.TryPrepareHindiMappedInlineDataAsync(_currentSnapshot.Plan, dataPath);
+                if (mapped.HasOverrides)
+                {
+                    mergeReq.InlineHeaders = mapped.Headers;
+                    mergeReq.InlineRows = mapped.Rows;
+                }
+            }
+
+            var mergeResult = await CorelMeetClient.RunMergeAsync(mergeReq);
 
             RefreshCorelMeetBadge();
             if (!mergeResult.Ok)
