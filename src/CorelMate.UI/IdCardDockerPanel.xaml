@@ -36,10 +36,12 @@
                 ToolTip="Refresh" />
       </Grid>
 
-      <!-- Segmented Tab Bar: Template | Split Cards -->
+      <!-- Segmented Tab Bar: Template | Split | Merge -->
       <Border Style="{StaticResource DockerTabTrackStyle}" Margin="0,0,0,10">
         <Grid>
           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="2" />
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="2" />
             <ColumnDefinition Width="*" />
@@ -51,7 +53,12 @@
                   Style="{StaticResource DockerTabActiveStyle}" />
           <Button x:Name="SplitTabButton"
                   Grid.Column="2"
-                  Content="Split Cards"
+                  Content="Split"
+                  Click="TabButton_Click"
+                  Style="{StaticResource DockerTabInactiveStyle}" />
+          <Button x:Name="MergeTabButton"
+                  Grid.Column="4"
+                  Content="Merge"
                   Click="TabButton_Click"
                   Style="{StaticResource DockerTabInactiveStyle}" />
         </Grid>
@@ -182,6 +189,23 @@
                   IsEnabled="False"
                   Click="UpdateMappingButton_Click"
                   Style="{StaticResource DockerSecondaryButtonStyle}" />
+        </Grid>
+
+        <Grid Margin="0,5,0,0">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="36" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Align" Style="{StaticResource DockerFieldLabelStyle}" />
+          <ComboBox x:Name="ItemAlignComboBox"
+                    Grid.Column="1"
+                    IsEnabled="False"
+                    Style="{StaticResource DockerComboBoxStyle}">
+            <ComboBoxItem Content="Left" Tag="left" />
+            <ComboBoxItem Content="Center" Tag="center" />
+            <ComboBoxItem Content="Right" Tag="right" />
+            <ComboBoxItem Content="Justify" Tag="justify" />
+          </ComboBox>
         </Grid>
 
         <Grid Margin="0,6,0,0">
@@ -492,6 +516,162 @@
                   Content="Undo"
                   Height="30"
                   Click="SplitUndoButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
+        </Grid>
+
+      </StackPanel>
+
+      <!-- TAB 3: CorelMeet Print Merge -->
+      <StackPanel x:Name="MergeTabPanel" Visibility="Collapsed">
+
+        <Border Style="{StaticResource DockerCardBorderStyle}" Margin="0,0,0,8">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="6" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+              <TextBlock x:Name="CorelMeetStatusBannerText"
+                         Text="CorelMeet: Checking..."
+                         FontSize="11"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource CorelDockerTextSecondary}"
+                         TextTrimming="CharacterEllipsis" />
+              <TextBlock x:Name="MergeTemplateSummaryText"
+                         Text="Template: Scan card first"
+                         FontSize="10"
+                         Foreground="{StaticResource CorelDockerTextMuted}"
+                         TextTrimming="CharacterEllipsis"
+                         Margin="0,2,0,0" />
+            </StackPanel>
+            <Button x:Name="CorelMeetConnectButton"
+                    Grid.Column="2"
+                    Content="Start"
+                    Height="24"
+                    Padding="8,0"
+                    Click="CorelMeetConnectButton_Click"
+                    Style="{StaticResource DockerSecondaryButtonStyle}" />
+          </Grid>
+        </Border>
+
+        <TextBlock Text="Data File (CSV / XLSX)" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+        <Grid Margin="0,0,0,4">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="4" />
+            <ColumnDefinition Width="28" />
+          </Grid.ColumnDefinitions>
+          <TextBox x:Name="MergeDataPathTextBox"
+                   Grid.Column="0"
+                   Style="{StaticResource DockerCompactTextBoxStyle}" />
+          <Button x:Name="BrowseMergeDataButton"
+                  Grid.Column="2"
+                  Content="..."
+                  Padding="0"
+                  Click="BrowseMergeDataButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
+        </Grid>
+        <TextBlock x:Name="MergeDataSummaryText"
+                   Text="Select a CSV or Excel (.xlsx) file."
+                   FontSize="10"
+                   Foreground="{StaticResource CorelDockerTextMuted}"
+                   TextTrimming="CharacterEllipsis"
+                   Margin="0,0,0,6" />
+
+        <TextBlock Text="Photos Folder (Optional)" Style="{StaticResource DockerSectionHeaderTextStyle}" Margin="0,0,0,4" />
+        <Grid Margin="0,0,0,8">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="4" />
+            <ColumnDefinition Width="28" />
+          </Grid.ColumnDefinitions>
+          <TextBox x:Name="MergePhotosDirTextBox"
+                   Grid.Column="0"
+                   Style="{StaticResource DockerCompactTextBoxStyle}" />
+          <Button x:Name="BrowseMergePhotosButton"
+                  Grid.Column="2"
+                  Content="..."
+                  Padding="0"
+                  Click="BrowseMergePhotosButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
+        </Grid>
+
+        <Grid Margin="0,0,0,6">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="52" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Photo" Style="{StaticResource DockerFieldLabelStyle}" />
+          <ComboBox x:Name="MergePhotoScaleComboBox"
+                    Grid.Column="1"
+                    Style="{StaticResource DockerComboBoxStyle}">
+            <ComboBoxItem Content="Fill Frame" Tag="fill" IsSelected="True" />
+            <ComboBoxItem Content="Fit Inside" Tag="fit" />
+          </ComboBox>
+        </Grid>
+
+        <Grid Margin="0,0,0,6">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="52" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Version" Style="{StaticResource DockerFieldLabelStyle}" />
+          <ComboBox x:Name="MergeCdrVersionComboBox"
+                    Grid.Column="1"
+                    Style="{StaticResource DockerComboBoxStyle}">
+            <ComboBoxItem Content="Auto (Host)" Tag="0" IsSelected="True" />
+            <ComboBoxItem Content="CorelDRAW 2026 (v27)" Tag="27" />
+            <ComboBoxItem Content="CorelDRAW 2023 (v24)" Tag="24" />
+            <ComboBoxItem Content="CorelDRAW 2019 (v21)" Tag="21" />
+            <ComboBoxItem Content="CorelDRAW 2017 (v19)" Tag="19" />
+          </ComboBox>
+        </Grid>
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="52" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="4" />
+            <ColumnDefinition Width="28" />
+          </Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="Output" Style="{StaticResource DockerFieldLabelStyle}" />
+          <TextBox x:Name="MergeOutputFolderTextBox"
+                   Grid.Column="1"
+                   Style="{StaticResource DockerCompactTextBoxStyle}" />
+          <Button x:Name="BrowseMergeOutputButton"
+                  Grid.Column="3"
+                  Content="..."
+                  Padding="0"
+                  Click="BrowseMergeOutputButton_Click"
+                  Style="{StaticResource DockerSecondaryButtonStyle}" />
+        </Grid>
+
+        <Border Style="{StaticResource DockerDividerStyle}" />
+
+        <TextBlock x:Name="MergeStatusLineText"
+                   Text="Ready."
+                   FontSize="11"
+                   Foreground="{StaticResource CorelDockerTextSecondary}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8" />
+
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="6" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <Button x:Name="RunPrintMergeButton"
+                  Grid.Column="0"
+                  Content="Run Print Merge"
+                  Click="RunPrintMergeButton_Click"
+                  Style="{StaticResource DockerPrimaryButtonStyle}" />
+          <Button x:Name="OpenMergeFolderButton"
+                  Grid.Column="2"
+                  Content="Folder"
+                  Height="30"
+                  Click="OpenMergeFolderButton_Click"
                   Style="{StaticResource DockerSecondaryButtonStyle}" />
         </Grid>
 

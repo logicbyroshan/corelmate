@@ -29,6 +29,15 @@ if ($LASTEXITCODE -ne 0) { throw 'CorelMate build failed.' }
 dotnet run --project (Join-Path $root 'tests\CorelMate.Tests\CorelMate.Tests.csproj') -c $Configuration --no-build
 if ($LASTEXITCODE -ne 0) { throw 'CorelMate tests failed.' }
 
+$corelMeetRoot = Join-Path (Split-Path -Parent $root) 'CorelMeet'
+$corelMeetCargo = Join-Path $corelMeetRoot 'Cargo.toml'
+$corelMeetExe = Join-Path $corelMeetRoot 'target\release\corelmeet.exe'
+if (Test-Path $corelMeetCargo) {
+    Write-Host 'Building CorelMeet background print-merge worker (Release)...' -ForegroundColor Cyan
+    cargo build --release --manifest-path $corelMeetCargo --bin corelmeet
+    if ($LASTEXITCODE -ne 0) { throw 'CorelMeet build failed.' }
+}
+
 $requiredFiles = @(
     (Join-Path $uiOutputDir 'CorelMate.UI.dll'),
     $coreDll,
@@ -49,6 +58,9 @@ foreach ($file in $requiredFiles) {
     }
     Copy-Item $file (Join-Path $staging (Split-Path $file -Leaf)) -Force
 }
+if (Test-Path $corelMeetExe -PathType Leaf) {
+    Copy-Item $corelMeetExe (Join-Path $staging 'corelmeet.exe') -Force
+}
 
 @"
 CorelMate $Version Installer Package
@@ -56,8 +68,8 @@ Supported Hosts: CorelDRAW Graphics Suite 2017 (v19) through 2026+ (v28) (32-bit
 Requirement: Windows 10/11 with .NET Framework 4.8+
 
 Included Tools:
-- Tools Docker  (Curves | Export | Color tabs)
-- IDCard Docker (Template PDF/JSON Export | Multi-Card Sheet Splitter)
+- Tools Docker  (Curves | Export | Color | Copy | Images tabs)
+- IDCard Docker (Template | Split | Merge powered by CorelMeet)
 - Hindi Docker  (Unicode / DevLys 010 / Shree Dev 0714 / Shree Lipi / Kruti Dev 010 + English <-> Hindi)
 
 Install:

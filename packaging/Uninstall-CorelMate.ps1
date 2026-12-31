@@ -67,6 +67,11 @@ if (Test-Path $corelAppData) {
 
 # 4. Remove LocalAppData binaries and Apps & Features registry key
 $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+Get-Process -Name 'corelmeet' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+$localMeetDir = Join-Path $localAppData 'CorelMeet'
+if (Test-Path $localMeetDir) {
+    Remove-Item -Path $localMeetDir -Recurse -Force -ErrorAction SilentlyContinue
+}
 $localDir = Join-Path $localAppData 'CorelMate'
 if (Test-Path $localDir) {
     Get-ChildItem -Path $localDir -Include '*.dll','*.exe','*.pdb','*.config','Uninstall-CorelMate.*' -File -ErrorAction SilentlyContinue | ForEach-Object {

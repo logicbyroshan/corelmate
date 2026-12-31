@@ -18,12 +18,21 @@ internal sealed class IdCardMappingRowViewModel
     public IdCardFieldPlanItem Item { get; set; } = null!;
     public string Title => Item.DisplayTitle;
     public string RoleBadge => Item.RoleBadge;
-    public string SubLine => $"{Item.MetaLine} • {Item.PreviewLine}";
+    public string SubLine => Item.Role == IdCardItemRole.DynamicValue && !string.IsNullOrWhiteSpace(Item.Alignment)
+        ? $"{Item.MetaLine} • {Item.Alignment} • {Item.PreviewLine}"
+        : $"{Item.MetaLine} • {Item.PreviewLine}";
     public Brush BadgeBrush { get; set; } = Brushes.Gray;
 }
 
 public partial class IdCardDockerPanel : UserControl
 {
+    private enum IdCardDockTab
+    {
+        Template,
+        Split,
+        Merge
+    }
+
     private IdCardDocumentSnapshot? _currentSnapshot;
     private CardSheetSnapshot? _currentSheetSnapshot;
     private string _activePageContextKey = string.Empty;
@@ -32,6 +41,8 @@ public partial class IdCardDockerPanel : UserControl
     private bool _isSendingApi;
     private bool _userPinnedTab;
     private bool _suppressSelectionSelect;
+    private string _lastMergedCdrPath = string.Empty;
+    private IdCardDockTab _activeTab = IdCardDockTab.Template;
 
     public string Title => "IDCard";
     public string Caption => "IDCard";
@@ -45,6 +56,7 @@ public partial class IdCardDockerPanel : UserControl
             .ToArray();
         InsertFieldComboBox.Text = "@Name";
         OutputFolderTextBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        MergeOutputFolderTextBox.Text = OutputFolderTextBox.Text;
         LoadSystemOneConfigSetting();
         Loaded += (_, _) => RefreshDocumentState(preserveCustomFolder: false, forceResetOverrides: false);
     }
@@ -76,11 +88,16 @@ public partial class IdCardDockerPanel : UserControl
             if (!preserveCustomFolder || string.IsNullOrWhiteSpace(OutputFolderTextBox.Text))
             {
                 OutputFolderTextBox.Text = snapshot.DefaultOutputDir;
+                if (string.IsNullOrWhiteSpace(MergeOutputFolderTextBox.Text) || !preserveCustomFolder)
+                {
+                    MergeOutputFolderTextBox.Text = snapshot.DefaultOutputDir;
+                }
             }
 
             UpdateDetectionSummary(snapshot.Plan);
             BindMappingRows();
             UpdateActionButtonsState();
+            UpdateMergeTemplateSummary(snapshot.Plan);
 
             var dynCount = snapshot.Plan.DynamicFields.Count;
             SetStatus(
@@ -99,10 +116,12 @@ public partial class IdCardDockerPanel : UserControl
             FieldsListBox.ItemsSource = null;
             UpdateActionButtonsState();
             ClearSelectionEditor();
+            UpdateMergeTemplateSummary(null);
             SetStatus("warning", snapshot.StatusMessage);
         }
 
         RefreshCardSheetState(autoSwitchIfMultiCard: !_userPinnedTab);
+        RefreshCorelMeetBadge();
     }
 
     private void UpdateActionButtonsState()
@@ -116,6 +135,8 @@ public partial class IdCardDockerPanel : UserControl
         AddSelectedButton.IsEnabled = canAct;
         DetectCardsButton.IsEnabled = canAct;
         SplitUndoButton.IsEnabled = canAct;
+        RunPrintMergeButton.IsEnabled = canAct;
+        CorelMeetConnectButton.IsEnabled = !_isSendingApi;
         var splittable = _currentSheetSnapshot?.Plan.SplitCandidateCards ?? 0;
         SplitToPagesButton.IsEnabled = canAct && splittable > 0;
     }
@@ -143,6 +164,10 @@ public partial class IdCardDockerPanel : UserControl
                 existing.Label = ov.Label;
                 existing.ValueType = ov.ValueType;
                 existing.PairingMode = ov.PairingMode;
+                if (!string.IsNullOrWhiteSpace(ov.Alignment))
+                {
+                    existing.Alignment = ov.Alignment;
+                }
                 changed = true;
             }
             else
@@ -224,6 +249,8 @@ public partial class IdCardDockerPanel : UserControl
         PlaceholderTagComboBox.SelectedIndex = -1;
         PlaceholderTagComboBox.Text = string.Empty;
         PlaceholderTagComboBox.IsEnabled = false;
+        ItemAlignComboBox.SelectedIndex = -1;
+        ItemAlignComboBox.IsEnabled = false;
         UpdateMappingButton.IsEnabled = false;
     }
 
@@ -429,6 +456,20 @@ public partial class IdCardDockerPanel : UserControl
                 ? IdCardTemplateAnalyzer.NormalizePlaceholderFromLabel(item.OriginalText, out _, out _)
                 : item.Placeholder;
             PlaceholderTagComboBox.IsEnabled = true;
+
+            var curAlign = string.IsNullOrWhiteSpace(item.Alignment) ? "left" : item.Alignment.Trim().ToLowerInvariant();
+            ItemAlignComboBox.IsEnabled = item.Role != IdCardItemRole.PhotoFrame;
+            ItemAlignComboBox.SelectedIndex = 0;
+            for (var i = 0; i < ItemAlignComboBox.Items.Count; i++)
+            {
+                if (ItemAlignComboBox.Items[i] is ComboBoxItem cbi &&
+                    string.Equals(cbi.Tag?.ToString(), curAlign, StringComparison.OrdinalIgnoreCase))
+                {
+                    ItemAlignComboBox.SelectedIndex = i;
+                    break;
+                }
+            }
+
             UpdateMappingButton.IsEnabled = true;
 
             CorelDrawDockerBridge.SelectShapeOnActivePage(item.ShapeStaticId);
@@ -450,6 +491,16 @@ public partial class IdCardDockerPanel : UserControl
             item.Role = chosenRole;
         }
 
+        if (ItemAlignComboBox.SelectedItem is ComboBoxItem alignItem &&
+            !string.IsNullOrWhiteSpace(alignItem.Tag?.ToString()))
+        {
+            item.Alignment = alignItem.Tag!.ToString()!;
+            if (!item.IsInlineKeyValuePart && item.Role == IdCardItemRole.DynamicValue)
+            {
+                CorelDrawDockerBridge.UpdateShapeAlignment(_currentSnapshot.Plan.PageIndex, item.ShapeStaticId, item.Alignment);
+            }
+        }
+
         var rawTag = (PlaceholderTagComboBox.Text ?? string.Empty).Trim();
         if (!string.IsNullOrEmpty(rawTag))
         {
@@ -467,7 +518,8 @@ public partial class IdCardDockerPanel : UserControl
         IdCardTemplateAnalyzer.RebalanceAfterOverrides(_currentSnapshot.Plan);
         UpdateDetectionSummary(_currentSnapshot.Plan);
         BindMappingRows();
-        SetStatus("success", $"Updated '{item.Placeholder}' ({item.RoleBadge}).");
+        UpdateMergeTemplateSummary(_currentSnapshot.Plan);
+        SetStatus("success", $"Updated '{item.Placeholder}' ({item.RoleBadge}, {item.Alignment}).");
     }
 
     private void PlaceholderTagComboBox_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -728,23 +780,307 @@ public partial class IdCardDockerPanel : UserControl
     private void TabButton_Click(object sender, RoutedEventArgs e)
     {
         _userPinnedTab = true;
-        var showSplit = ReferenceEquals(sender, SplitTabButton);
-        ApplyActiveTabVisual(showSplit);
-        if (showSplit && _currentSheetSnapshot == null)
+        var nextTab = ReferenceEquals(sender, SplitTabButton)
+            ? IdCardDockTab.Split
+            : ReferenceEquals(sender, MergeTabButton)
+                ? IdCardDockTab.Merge
+                : IdCardDockTab.Template;
+        ApplyActiveTabVisual(nextTab);
+        if (nextTab == IdCardDockTab.Split && _currentSheetSnapshot == null)
         {
             RefreshCardSheetState(autoSwitchIfMultiCard: false);
         }
+        else if (nextTab == IdCardDockTab.Merge)
+        {
+            RefreshCorelMeetBadge();
+            UpdateMergeTemplateSummary(_currentSnapshot?.Plan);
+        }
     }
 
-    private void ApplyActiveTabVisual(bool showSplitTab)
+    private void ApplyActiveTabVisual(IdCardDockTab tab)
     {
-        TemplateTabPanel.Visibility = showSplitTab ? Visibility.Collapsed : Visibility.Visible;
-        SplitTabPanel.Visibility = showSplitTab ? Visibility.Visible : Visibility.Collapsed;
+        _activeTab = tab;
+        TemplateTabPanel.Visibility = tab == IdCardDockTab.Template ? Visibility.Visible : Visibility.Collapsed;
+        SplitTabPanel.Visibility = tab == IdCardDockTab.Split ? Visibility.Visible : Visibility.Collapsed;
+        MergeTabPanel.Visibility = tab == IdCardDockTab.Merge ? Visibility.Visible : Visibility.Collapsed;
 
         var activeStyle = (Style)FindResource("DockerTabActiveStyle");
         var inactiveStyle = (Style)FindResource("DockerTabInactiveStyle");
-        TemplateTabButton.Style = showSplitTab ? inactiveStyle : activeStyle;
-        SplitTabButton.Style = showSplitTab ? activeStyle : inactiveStyle;
+        TemplateTabButton.Style = tab == IdCardDockTab.Template ? activeStyle : inactiveStyle;
+        SplitTabButton.Style = tab == IdCardDockTab.Split ? activeStyle : inactiveStyle;
+        MergeTabButton.Style = tab == IdCardDockTab.Merge ? activeStyle : inactiveStyle;
+    }
+
+    private void RefreshCorelMeetBadge()
+    {
+        if (!IsLoaded) return;
+        if (CorelMeetClient.TryGetRunningUrl(out _, out var pid))
+        {
+            CorelMeetStatusBannerText.Text = $"CorelMeet: Connected (PID {pid})";
+            CorelMeetStatusBannerText.Foreground = (Brush)FindResource("CorelDockerSuccessFg");
+            CorelMeetConnectButton.Content = "Active";
+        }
+        else if (!string.IsNullOrWhiteSpace(CorelMeetClient.FindExecutablePath()))
+        {
+            CorelMeetStatusBannerText.Text = "CorelMeet: Ready (background)";
+            CorelMeetStatusBannerText.Foreground = (Brush)FindResource("CorelDockerTextPrimary");
+            CorelMeetConnectButton.Content = "Start";
+        }
+        else
+        {
+            CorelMeetStatusBannerText.Text = "CorelMeet: corelmeet.exe missing";
+            CorelMeetStatusBannerText.Foreground = (Brush)FindResource("CorelDockerWarningFg");
+            CorelMeetConnectButton.Content = "Check";
+        }
+    }
+
+    private void UpdateMergeTemplateSummary(IdCardTemplatePlan? plan)
+    {
+        if (!IsLoaded) return;
+        if (plan == null)
+        {
+            MergeTemplateSummaryText.Text = "Template: No open document";
+            return;
+        }
+        var photoNote = plan.PhotoSlot.Found ? " + Photo" : string.Empty;
+        MergeTemplateSummaryText.Text = $"Template: {plan.DynamicFields.Count} field(s){photoNote}";
+    }
+
+    private async void CorelMeetConnectButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isSendingApi) return;
+        _isSendingApi = true;
+        UpdateActionButtonsState();
+        SetMergeStatus("normal", "Connecting to CorelMeet background service...");
+        try
+        {
+            var res = await CorelMeetClient.EnsureRunningAsync();
+            RefreshCorelMeetBadge();
+            SetMergeStatus(res.Ok ? "success" : "error", res.Message);
+        }
+        finally
+        {
+            _isSendingApi = false;
+            UpdateActionButtonsState();
+        }
+    }
+
+    private async void BrowseMergeDataButton_Click(object sender, RoutedEventArgs e)
+    {
+        using var dialog = new System.Windows.Forms.OpenFileDialog
+        {
+            Title = "Select CSV or Excel Data File",
+            Filter = "Data files (*.csv;*.xlsx)|*.csv;*.xlsx|CSV files (*.csv)|*.csv|Excel files (*.xlsx)|*.xlsx|All files (*.*)|*.*"
+        };
+
+        if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK ||
+            string.IsNullOrWhiteSpace(dialog.FileName))
+        {
+            return;
+        }
+
+        MergeDataPathTextBox.Text = dialog.FileName;
+        if (string.IsNullOrWhiteSpace(MergePhotosDirTextBox.Text))
+        {
+            MergePhotosDirTextBox.Text = Path.GetDirectoryName(dialog.FileName) ?? string.Empty;
+        }
+
+        MergeDataSummaryText.Text = "Inspecting data...";
+        MergeDataSummaryText.Foreground = (Brush)FindResource("CorelDockerTextSecondary");
+        try
+        {
+            var inspect = await CorelMeetClient.InspectDataAsync(dialog.FileName);
+            RefreshCorelMeetBadge();
+            if (inspect.Ok)
+            {
+                MergeDataSummaryText.Text = $"{inspect.RowCount} record(s) • {string.Join(", ", inspect.Headers)}";
+                MergeDataSummaryText.Foreground = (Brush)FindResource("CorelDockerSuccessFg");
+                SetMergeStatus("success", $"Loaded {inspect.RowCount} record(s) in CorelMeet.");
+            }
+            else
+            {
+                MergeDataSummaryText.Text = string.IsNullOrWhiteSpace(inspect.Error) ? "Failed to inspect file." : inspect.Error;
+                MergeDataSummaryText.Foreground = (Brush)FindResource("CorelDockerErrorFg");
+            }
+        }
+        catch (Exception ex)
+        {
+            MergeDataSummaryText.Text = ex.Message;
+            MergeDataSummaryText.Foreground = (Brush)FindResource("CorelDockerErrorFg");
+        }
+    }
+
+    private void BrowseMergePhotosButton_Click(object sender, RoutedEventArgs e)
+    {
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = "Select folder containing ID Card photos",
+            ShowNewFolderButton = false
+        };
+        var current = (MergePhotosDirTextBox.Text ?? string.Empty).Trim();
+        if (!string.IsNullOrWhiteSpace(current) && Directory.Exists(current))
+        {
+            dialog.SelectedPath = current;
+        }
+        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK &&
+            !string.IsNullOrWhiteSpace(dialog.SelectedPath))
+        {
+            MergePhotosDirTextBox.Text = dialog.SelectedPath;
+        }
+    }
+
+    private void BrowseMergeOutputButton_Click(object sender, RoutedEventArgs e)
+    {
+        using var dialog = new System.Windows.Forms.FolderBrowserDialog
+        {
+            Description = "Select merged CDR output folder",
+            ShowNewFolderButton = true
+        };
+        var current = (MergeOutputFolderTextBox.Text ?? string.Empty).Trim();
+        if (!string.IsNullOrWhiteSpace(current) && Directory.Exists(current))
+        {
+            dialog.SelectedPath = current;
+        }
+        if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK &&
+            !string.IsNullOrWhiteSpace(dialog.SelectedPath))
+        {
+            MergeOutputFolderTextBox.Text = dialog.SelectedPath;
+        }
+    }
+
+    private async void RunPrintMergeButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isSendingApi) return;
+
+        RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: false);
+        if (_currentSnapshot == null || !_currentSnapshot.HasActiveDocument)
+        {
+            SetMergeStatus("warning", "Open a template page in CorelDRAW first.");
+            return;
+        }
+
+        var dataPath = (MergeDataPathTextBox.Text ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(dataPath) || !File.Exists(dataPath))
+        {
+            SetMergeStatus("warning", "Select a valid CSV or XLSX data file first.");
+            return;
+        }
+
+        var outDir = (MergeOutputFolderTextBox.Text ?? string.Empty).Trim();
+        var photosDir = (MergePhotosDirTextBox.Text ?? string.Empty).Trim();
+        var scale = MergePhotoScaleComboBox.SelectedItem is ComboBoxItem sbi && sbi.Tag != null
+            ? sbi.Tag.ToString()!
+            : "fill";
+        var targetVersion = CorelDrawDockerBridge.DetectHostCdrMajorVersion();
+        if (MergeCdrVersionComboBox.SelectedItem is ComboBoxItem vbi &&
+            int.TryParse(vbi.Tag?.ToString(), out var chosenVer) &&
+            chosenVer >= 19)
+        {
+            targetVersion = chosenVer;
+        }
+
+        _isSendingApi = true;
+        UpdateActionButtonsState();
+        string backgroundCdrPath = string.Empty;
+
+        try
+        {
+            SetMergeStatus("normal", "Preparing template & clean background...");
+            if (!CorelDrawDockerBridge.PrepareTemplateForCorelMeet(
+                    _currentSnapshot,
+                    outDir,
+                    out var templateJsonPath,
+                    out backgroundCdrPath,
+                    out var outputCdrPath,
+                    out var pageIndex,
+                    out var prepErr))
+            {
+                SetMergeStatus("error", prepErr);
+                return;
+            }
+
+            SetMergeStatus("normal", "Running Print Merge in CorelMeet...");
+            var mergeResult = await CorelMeetClient.RunMergeAsync(new CorelMeetMergeRequest
+            {
+                TemplateJsonPath = templateJsonPath,
+                BackgroundCdrPath = backgroundCdrPath,
+                SourcePageIndex = pageIndex,
+                DataPath = dataPath,
+                PhotosDir = photosDir,
+                PhotoScale = scale,
+                PhotoAnchor = 4,
+                TargetCdrVersion = targetVersion,
+                OutputCdrPath = outputCdrPath
+            });
+
+            RefreshCorelMeetBadge();
+            if (!mergeResult.Ok)
+            {
+                SetMergeStatus("error", mergeResult.Message);
+                return;
+            }
+
+            _lastMergedCdrPath = mergeResult.OutputCdrPath;
+            SetMergeStatus("normal", "Opening merged CDR in CorelDRAW...");
+            if (CorelDrawDockerBridge.OpenMergedDocumentSafely(mergeResult.OutputCdrPath, out var openMsg))
+            {
+                var warnSuffix = mergeResult.Warnings.Count > 0 ? $" ({mergeResult.Warnings.Count} warning(s))" : string.Empty;
+                SetMergeStatus("success", $"{openMsg}{warnSuffix}", mergeResult.OutputCdrPath);
+            }
+            else
+            {
+                SetMergeStatus("warning", $"{mergeResult.Message} ({openMsg})", mergeResult.OutputCdrPath);
+            }
+        }
+        catch (Exception ex)
+        {
+            SetMergeStatus("error", $"Print Merge failed: {ex.Message}");
+        }
+        finally
+        {
+            if (!string.IsNullOrWhiteSpace(backgroundCdrPath))
+            {
+                try { File.Delete(backgroundCdrPath); } catch { }
+            }
+            _isSendingApi = false;
+            UpdateActionButtonsState();
+        }
+    }
+
+    private void OpenMergeFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dir = (MergeOutputFolderTextBox.Text ?? string.Empty).Trim();
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(_lastMergedCdrPath) && File.Exists(_lastMergedCdrPath))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{_lastMergedCdrPath}\"")
+                {
+                    UseShellExecute = true
+                });
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(dir)) return;
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            SetMergeStatus("error", $"Cannot open folder: {ex.Message}");
+        }
+    }
+
+    private void SetMergeStatus(string level, string text, string? tooltip = null)
+    {
+        MergeStatusLineText.Text = text;
+        MergeStatusLineText.ToolTip = tooltip ?? text;
+        MergeStatusLineText.Foreground = level switch
+        {
+            "error" => (Brush)FindResource("CorelDockerErrorFg"),
+            "warning" => (Brush)FindResource("CorelDockerWarningFg"),
+            "success" => (Brush)FindResource("CorelDockerSuccessFg"),
+            _ => (Brush)FindResource("CorelDockerTextSecondary")
+        };
     }
 
     private SheetScopeMode GetSelectedSheetScope()
@@ -774,7 +1110,7 @@ public partial class IdCardDockerPanel : UserControl
 
         var plan = sheetSnapshot.Plan;
         var splittable = plan.SplitCandidateCards;
-        SplitTabButton.Content = splittable > 0 ? $"Split Cards ({splittable})" : "Split Cards";
+        SplitTabButton.Content = splittable > 0 ? $"Split ({splittable})" : "Split";
 
         if (!sheetSnapshot.HasActiveDocument)
         {
@@ -833,9 +1169,9 @@ public partial class IdCardDockerPanel : UserControl
             SplitToPagesButton.Content = $"Move {splittable} Card(s) → Pages";
             SetSplitStatus("success", $"{plan.StatusSummary} Click to move each card onto its own page.");
 
-            if (autoSwitchIfMultiCard && splittable >= 2)
+            if (autoSwitchIfMultiCard && splittable >= 2 && _activeTab != IdCardDockTab.Merge)
             {
-                ApplyActiveTabVisual(showSplitTab: true);
+                ApplyActiveTabVisual(IdCardDockTab.Split);
             }
         }
         else
@@ -856,9 +1192,9 @@ public partial class IdCardDockerPanel : UserControl
             SplitToPagesButton.Content = "Move to Separate Pages";
             SetSplitStatus("normal", sheetSnapshot.StatusMessage);
 
-            if (autoSwitchIfMultiCard)
+            if (autoSwitchIfMultiCard && _activeTab != IdCardDockTab.Merge)
             {
-                ApplyActiveTabVisual(showSplitTab: false);
+                ApplyActiveTabVisual(IdCardDockTab.Template);
             }
         }
 
@@ -899,7 +1235,7 @@ public partial class IdCardDockerPanel : UserControl
         {
             _userPinnedTab = true;
             RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: true);
-            ApplyActiveTabVisual(showSplitTab: true);
+            ApplyActiveTabVisual(IdCardDockTab.Split);
             SetSplitStatus("success", res.Message);
         }
         else
@@ -913,7 +1249,7 @@ public partial class IdCardDockerPanel : UserControl
         if (CorelDrawDockerBridge.UndoLastCorelAction(out var msg))
         {
             RefreshDocumentState(preserveCustomFolder: true, forceResetOverrides: true);
-            ApplyActiveTabVisual(showSplitTab: true);
+            ApplyActiveTabVisual(IdCardDockTab.Split);
             SetSplitStatus("success", msg);
         }
         else

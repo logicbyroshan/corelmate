@@ -164,11 +164,14 @@ if ($runningCorel.Count -gt 0) {
     }
 }
 
-# 3. Load CorelWorkspacePatcher and stage runtime paths
+# 3. Stop running CorelMeet worker (if any) and load CorelWorkspacePatcher
+Get-Process -Name 'corelmeet' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+
 $coreDll = Join-Path $rootPath 'CorelMate.Core.dll'
 $uiDll = Join-Path $rootPath 'CorelMate.UI.dll'
 $hindiDll = Join-Path $rootPath 'CorelMate.HindiConverter.dll'
 $dialogsExe = Join-Path $rootPath 'CorelMate.Dialogs.exe'
+$corelMeetExe = Join-Path $rootPath 'corelmeet.exe'
 $srcGms = Join-Path $rootPath 'CorelMate.gms'
 $srcGlobalGms = Join-Path $rootPath 'GlobalMacros.gms'
 $srcBas = Join-Path $rootPath 'CorelMate.bas'
@@ -178,7 +181,7 @@ if (-not (Test-Path $coreDll) -or -not (Test-Path $uiDll)) {
 }
 
 Add-Type -Path $coreDll
-$runtimePayload = @($uiDll, $coreDll, $hindiDll, $dialogsExe) | Where-Object { Test-Path $_ }
+$runtimePayload = @($uiDll, $coreDll, $hindiDll, $dialogsExe, $corelMeetExe) | Where-Object { Test-Path $_ }
 
 function Deploy-CorelMateToAddonDir {
     param([string]$AddonDir, [string]$UiDllTargetPath)
@@ -249,11 +252,17 @@ foreach ($inst in $supportedInstalls) {
     }
 }
 
-# 6. Deploy fallback runtime + uninstaller to LocalAppData\CorelMate
+# 6. Deploy fallback runtime + uninstaller to LocalAppData\CorelMate (and CorelMeet background worker)
 $localModalDir = Join-Path $localAppData 'CorelMate'
 if (-not (Test-Path $localModalDir)) { New-Item -ItemType Directory -Path $localModalDir -Force | Out-Null }
 foreach ($f in $runtimePayload) {
     Copy-Item -Path $f -Destination (Join-Path $localModalDir (Split-Path $f -Leaf)) -Force
+}
+if (Test-Path $corelMeetExe) {
+    $localMeetDir = Join-Path $localAppData 'CorelMeet'
+    if (-not (Test-Path $localMeetDir)) { New-Item -ItemType Directory -Path $localMeetDir -Force | Out-Null }
+    Copy-Item -Path $corelMeetExe -Destination (Join-Path $localMeetDir 'corelmeet.exe') -Force
+    Write-Host "  [OK] CorelMeet worker staged in: $localMeetDir" -ForegroundColor Green
 }
 if (-not $firstDeployedUi) {
     $permanentFallbackUi = Join-Path $localModalDir 'CorelMate.UI.dll'
@@ -365,7 +374,7 @@ if ($stillRunning.Count -gt 0) {
 
 Write-Host "`n=== CorelMate Installation Complete! ===" -ForegroundColor Green
 Write-Host 'CorelMate Navbar menu (before Help) + right-side Dockers:' -ForegroundColor Cyan
-Write-Host '  CorelMate -> Tools  (Curves | Export | Color)' -ForegroundColor White
-Write-Host '  CorelMate -> IDCard (Template | Split Cards)' -ForegroundColor White
+Write-Host '  CorelMate -> Tools  (Curves | Export | Color | Copy | Images)' -ForegroundColor White
+Write-Host '  CorelMate -> IDCard (Template | Split | Merge via CorelMeet)' -ForegroundColor White
 Write-Host '  CorelMate -> Hindi  (Font Map | English <-> Hindi)' -ForegroundColor White
 Write-Host 'Open CorelDRAW now (or look under Window -> Dockers -> Tools / IDCard / Hindi).' -ForegroundColor Gray

@@ -142,3 +142,6 @@ Updated 2026-09-16 during bootstrap.
 - `Images` Inspector/Converter Tab & `Export` Page Range (Update 42):
   - Added `Tools` -> `Images` tab (`ScanImagesForTools`, `ConvertImagesDpiAndColor`, `FocusShapeByStaticId`, `ImageInspectionHelper`) to inspect all document/page/selection bitmaps (DPI + RGB/CMYK mode) and batch-resample DPI + convert color mode inside a single command group.
   - Added `Range` option (`ExportPageScope.Range` via `PageRangeParser.ResolveExportPages`) to `Tools` -> `Export` for both `PRINT PDF` and `Preview PDF`.
+- `CorelMeet` Background Print Merge Integration & Alignment UI (Update 43):
+  - Created sibling Rust workspace `../CorelMeet` (`corelmeet-print-merge` + `corelmeet.exe` daemon/CLI) extracting TraceDraw's CSV/XLSX/Counter/Random/Image/QR Print Merge & `.cdr` writer (v7..=27).
+  - Connected `IDCard` Docker (`Template | Split | Merge` tabs, `CorelMeetClient.cs`, `CorelDrawDockerBridge.PrepareTemplateForCorelMeet` / `OpenMergedDocumentSafely`) with field `Align` (`Left`/`Center`/`Right`/`Justify`) override support, non-destructive clean background capture (`SaveAsCopy` + `Undo()`), background merge execution, and safe `.cdr` reopen with `Merged Fields` strictly on top of `Background`.
